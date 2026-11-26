@@ -1,0 +1,17 @@
+# Local instructions and skills for Claude Code; kept out of the repository on purpose.
+CLAUDE.md
+.claude/
+
+# Test servers used during development.
+dev-servers/
+
+# macOS
+.DS_Store
+
+# Xcode: per-user state and build products
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
+.swiftpm/
