@@ -31,14 +31,13 @@ struct HistoryUITests {
 
         // Its page, and the readings behind its download speed.
         press(newest)
-        #expect(app.staticTexts["Responsiveness"].waitForExistence(timeout: 5))
-        #expect(app.staticTexts["Idle Delay"].exists)
-        // A row that leads to readings is a button labelled with its name and value.
-        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Speed")).firstMatch)
+        // A row that leads to readings is a button labelled with its name.
+        #expect(row("TCP Handshake").waitForExistence(timeout: 5))
+        press(row("Speed"))
         #expect(title("Speed").waitForExistence(timeout: 5))
         #expect(app.staticTexts["Readings"].exists)
         goBack()
-        #expect(app.staticTexts["Idle Delay"].waitForExistence(timeout: 5))
+        #expect(title("Speed").waitForNonExistence(timeout: 5))
         goBack()
 
         // Deleting one result leaves the others.
@@ -57,6 +56,7 @@ struct HistoryUITests {
         chooseFromMoreMenu("Delete All…")
         press(app.buttons["Delete All Results"].firstMatch)
         #expect(app.staticTexts["No Results"].waitForExistence(timeout: 5))
+        app.terminate()
     }
 
     private func chooseFromMoreMenu(_ item: String) {
@@ -67,6 +67,10 @@ struct HistoryUITests {
         app.buttons["More"].firstMatch.tap()
         app.buttons[item].firstMatch.tap()
         #endif
+    }
+
+    private func row(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
     private func element(containing text: String) -> XCUIElement {

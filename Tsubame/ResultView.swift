@@ -145,7 +145,7 @@ private struct ReadingsView: View {
                     } label: {
                         Text(
                             Measurement(value: reading.time, unit: UnitDuration.seconds),
-                            format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2)))
+                            format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...3)))
                         )
                     }
                 }

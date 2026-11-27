@@ -63,16 +63,6 @@ struct HistoryView: View {
                     moreMenu
                 }
             }
-            .confirmationDialog(
-                Text("Delete all results?", comment: "The title of the dialog that confirms deleting every result in History."),
-                isPresented: $isConfirmingDeleteAll
-            ) {
-                Button(role: .destructive) {
-                    deleteAll()
-                } label: {
-                    Text("Delete All Results", comment: "The button in the dialog that confirms deleting every result in History.")
-                }
-            }
             .fileExporter(
                 isPresented: $isExporting,
                 item: exportFile,
@@ -142,6 +132,17 @@ struct HistoryView: View {
                 Text("More", comment: "The button that opens History's menu, which holds Export and Delete All.")
             } icon: {
                 Image(systemName: "ellipsis")
+            }
+        }
+        // On the menu's button, so that where the dialog is a popover, it points there.
+        .confirmationDialog(
+            Text("Delete all results?", comment: "The title of the dialog that confirms deleting every result in History."),
+            isPresented: $isConfirmingDeleteAll
+        ) {
+            Button(role: .destructive) {
+                deleteAll()
+            } label: {
+                Text("Delete All Results", comment: "The button in the dialog that confirms deleting every result in History.")
             }
         }
     }
