@@ -1,24 +1,33 @@
 import Testing
 import XCUIAutomation
 
+/// Every interface test suite follows two rules, or it passes alone and on the
+/// Mac but fails on iOS after another suite: it uses `XCUIApplication.tsubame`
+/// rather than an `XCUIApplication()` of its own, and it carries
+/// `@Suite(.quitsAppAfterEachTest)`. `QuitsAppAfterEachTest` explains why.
 extension XCUIApplication {
     /// The app, shared by every interface test, so that the suites can quit
     /// it when each test ends.
     @MainActor static let tsubame = XCUIApplication()
 
     /// Launches the app as it is after the first launch, with the welcome
-    /// screen already seen. The arguments set the value in the app's user
-    /// defaults for this launch only. Tests that start at the three places
-    /// launch the app this way.
-    func launchPastWelcome() {
-        launchArguments = ["-welcomeSeen", "YES"]
+    /// screen already seen, adding `arguments` to the launch. The welcome
+    /// screen's argument sets its value in the app's user defaults for this
+    /// launch only. Tests that start at the three places launch the app this
+    /// way, from `XCUIApplication.tsubame` in a suite that quits the app after
+    /// each test.
+    func launchPastWelcome(_ arguments: [String] = []) {
+        launchArguments = ["-welcomeSeen", "YES"] + arguments
         launch()
     }
 
     /// Launches the app as on its first launch, so that it shows the welcome
-    /// screen. The app honours the argument in debug builds only.
-    func launchAsFirstLaunch() {
-        launchArguments = ["-resetWelcome"]
+    /// screen, adding `arguments` to the launch. The app honours the welcome
+    /// screen's argument in debug builds only. Like `launchPastWelcome(_:)`,
+    /// it is for `XCUIApplication.tsubame` in a suite that quits the app after
+    /// each test.
+    func launchAsFirstLaunch(_ arguments: [String] = []) {
+        launchArguments = ["-resetWelcome"] + arguments
         launch()
     }
 

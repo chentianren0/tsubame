@@ -65,16 +65,16 @@ nonisolated struct PrivacyPolicy {
         self.blocks = blocks
     }
 
-    /// The policy in a language, from the copy of the document in the bundle.
-    init(language: String, bundle: Bundle = .main) throws {
-        guard let url = bundle.url(forResource: language, withExtension: "md") else {
+    /// The policy in a language, from the copy of the document in the app.
+    init(language: String) throws {
+        guard let url = Bundle.main.url(forResource: language, withExtension: "md") else {
             throw Error.missingDocument(language: language)
         }
         try self.init(markdown: String(contentsOf: url, encoding: .utf8))
     }
 
     /// The policy in the language the app's interface is shown in.
-    static func inInterfaceLanguage(bundle: Bundle = .main) throws -> PrivacyPolicy {
-        try PrivacyPolicy(language: bundle.preferredLocalizations.first ?? "en", bundle: bundle)
+    static func inInterfaceLanguage() throws -> PrivacyPolicy {
+        try PrivacyPolicy(language: Bundle.main.preferredLocalizations.first ?? "en")
     }
 }

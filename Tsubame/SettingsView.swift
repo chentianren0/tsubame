@@ -17,13 +17,6 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .navigationTitle("Settings")
         }
-        #if os(macOS)
-        // The Settings window takes the size of its content, and a form has
-        // none of its own. Like other Settings windows it keeps one width,
-        // which also keeps the privacy policy's lines short enough to read.
-        .frame(width: 500)
-        .frame(minHeight: 360, idealHeight: 460)
-        #endif
     }
 }
 
