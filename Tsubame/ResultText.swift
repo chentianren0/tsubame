@@ -18,22 +18,27 @@ enum MetricGroup: CaseIterable {
         }
     }
 
-    /// The group's numbers, in the order they appear. Every metric is in one group.
+    /// The group's numbers, in the engine's order.
     var metrics: [Metric] {
-        switch self {
-        case .download:
-            [.downloadSpeed, .downloadResponsiveness, .downloadBusyPing, .downloadTCPHandshake,
-             .downloadTLSHandshake, .downloadNewConnectionRequest, .downloadLoadConnectionRequest]
-        case .upload:
-            [.uploadSpeed, .uploadResponsiveness, .uploadBusyPing, .uploadTCPHandshake,
-             .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest]
-        case .idle:
-            [.ping, .jitter, .idleDelay, .idleTCPHandshake, .idleTLSHandshake, .idleRequest]
-        }
+        Metric.allCases.filter { $0.group == self }
     }
 }
 
 extension Metric {
+    /// The group the metric appears in on a result's page.
+    var group: MetricGroup {
+        switch self {
+        case .downloadSpeed, .downloadBusyPing, .downloadResponsiveness, .downloadTCPHandshake,
+             .downloadTLSHandshake, .downloadNewConnectionRequest, .downloadLoadConnectionRequest:
+            .download
+        case .uploadSpeed, .uploadBusyPing, .uploadResponsiveness, .uploadTCPHandshake,
+             .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest:
+            .upload
+        case .ping, .jitter, .idleDelay, .idleTCPHandshake, .idleTLSHandshake, .idleRequest:
+            .idle
+        }
+    }
+
     /// The metric's name on a result's page, under its group's heading.
     var name: LocalizedStringResource {
         switch self {

@@ -140,7 +140,7 @@ struct HistoryView: View {
             isPresented: $isConfirmingDeleteAll
         ) {
             Button(role: .destructive) {
-                deleteAll()
+                delete(results)
             } label: {
                 Text("Delete All Results", comment: "The button in the dialog that confirms deleting every result in History.")
             }
@@ -159,14 +159,6 @@ struct HistoryView: View {
     private func delete(_ results: [StoredResult]) {
         do {
             try modelContext.deleteResults(results)
-        } catch {
-            deleteError = error
-        }
-    }
-
-    private func deleteAll() {
-        do {
-            try modelContext.deleteAllResults()
         } catch {
             deleteError = error
         }

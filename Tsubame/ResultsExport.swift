@@ -12,9 +12,7 @@ import UniformTypeIdentifiers
 nonisolated struct ResultsExport: Encodable {
     /// The version of the file's form. Raise it whenever the form changes,
     /// including through a change to the engine's result type.
-    static let currentVersion = 1
-
-    let version = currentVersion
+    let version = 1
     let results: [Entry]
 
     struct Entry: Encodable {

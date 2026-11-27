@@ -3,26 +3,15 @@ import SwiftUI
 
 @main
 struct TsubameApp: App {
-    /// The app's one store, which every scene shares.
+    /// The app's store, on the device only (spec 4).
     private let store: ModelContainer
 
     init() {
         do {
-            store = try .app(inMemory: Self.keepsStoreInMemory)
+            store = try ModelContainer(for: StoredResult.self, configurations: ModelConfiguration(cloudKitDatabase: .none))
         } catch {
             fatalError("The app's store could not be opened: \(error)")
         }
-    }
-
-    /// Whether the store lives in memory only. Interface tests pass this
-    /// argument so that they leave the history on the device alone. Debug
-    /// builds only.
-    private static var keepsStoreInMemory: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-inMemoryStore")
-        #else
-        false
-        #endif
     }
 
     var body: some Scene {
@@ -39,7 +28,6 @@ struct TsubameApp: App {
         Settings {
             SettingsView()
         }
-        .modelContainer(store)
         #else
         WindowGroup {
             ContentView()

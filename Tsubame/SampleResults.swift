@@ -20,8 +20,9 @@ enum SampleResults {
         try context.save()
     }
 
-    /// The sample results, newest first, the newest an hour before `now`.
-    static func all(now: Date = .now) -> [(result: TestResult, connection: ConnectionKind)] {
+    /// The sample results, newest first, the newest an hour ago.
+    static func all() -> [(result: TestResult, connection: ConnectionKind)] {
+        let now = Date.now
         let hour: TimeInterval = 3600
         return [
             (responsiveness(
