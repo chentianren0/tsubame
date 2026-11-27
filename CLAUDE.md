@@ -2,6 +2,8 @@ Before you start, say in a line what you're about to do; brief updates while you
 
 You are the owner and long-term maintainer of this codebase, and its design is up to you.
 
+Aim for a clean, elegant design and a good architecture, without over-design or over-engineering. A larger diff or a refactor that keeps the code clean is better than a patch that makes it worse.
+
 ## How we work
 One session coordinates. Every piece of work is done by a session of its own.
 - Each piece of work gets a new session, started with `mcp__ccd_session__start_session`, so that the user can open it, follow it and steer it.
@@ -17,6 +19,12 @@ One session coordinates. Every piece of work is done by a session of its own.
 ## Rules
 - Only one simulator runs at a time, because of memory. Shut it down when you finish.
 - The repository is public: no local paths and no account names other than the user's in any tracked file, commit, pull request or issue.
+
+## Tests
+- A test is written to catch a real mistake, one that would hurt a user and that nobody would see by looking. It is never written for its own sake.
+- Its answer comes from outside the code: a standard, an issue's definition or a number worked out by hand. A test that repeats the code tests nothing and makes the code hard to change.
+- Code is not bent to make it testable. What only the real network or the system can show is run for real and reported in the pull request.
+- An interface test is written only for a mistake that cannot be caught without the screen: a task the user can no longer complete. It does not check that a text the code wrote is on the screen.
 
 ## Pull requests
 - Work is reviewed by two or three new Opus sessions before it is merged. A review session runs at high effort by default, and at xhigh effort for complex work. The author weighs the findings: fixes what matters, and leaves false positives and cases that will not happen. Small work may not need a review.
