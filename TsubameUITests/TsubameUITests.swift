@@ -2,7 +2,7 @@ import Testing
 import XCUIAutomation
 
 /// The app's frame: the three places on iPhone and iPad, and on the Mac the
-/// sidebar, the Settings window and the Test menu.
+/// sidebar and the Settings window.
 @MainActor
 struct TsubameUITests {
     let app = XCUIApplication()
@@ -30,18 +30,6 @@ struct TsubameUITests {
         app.typeKey(",", modifierFlags: .command)
         #expect(app.windows.element(boundBy: 1).waitForExistence(timeout: 5))
         #expect(app.windows.count == 2)
-    }
-
-    @Test func testMenuHasStartAndStopDisabled() {
-        let menu = app.menuBars.menuBarItems["Test"]
-        #expect(menu.exists)
-        menu.click()
-        for item in ["Start", "Stop"] {
-            let menuItem = menu.menuItems[item]
-            #expect(menuItem.exists)
-            #expect(!menuItem.isEnabled)
-        }
-        app.typeKey(.escape, modifierFlags: [])
     }
     #else
     @Test func eachTabShowsItsPlace() {
