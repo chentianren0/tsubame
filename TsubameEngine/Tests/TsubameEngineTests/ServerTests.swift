@@ -53,6 +53,21 @@ struct ServerTests {
         #expect(json == #"{"kind":{"anyAddress":{"download":"https://nas.local/large","upload":"https://nas.local/upload"}},"skipsCertificateCheck":true}"#)
     }
 
+    @Test("The mark covers the hosts of the server's own addresses, and no other", arguments: [
+        (Server(.libreSpeed(address: URL(string: "http://127.0.0.1:8989")!)), []),
+        (Server(.libreSpeed(address: URL(string: "https://127.0.0.1:8989")!), skipsCertificateCheck: true), ["127.0.0.1"]),
+        (Server(.openSpeedTest(address: URL(string: "https://NAS.local:3000")!), skipsCertificateCheck: true), ["nas.local"]),
+        (Server(.anyAddress(download: URL(string: "https://[::1]:4043/large")!,
+                            upload: URL(string: "https://192.168.1.2/upload")!),
+                skipsCertificateCheck: true), ["::1", "192.168.1.2"]),
+        (Server(.appleFormat(settings: URL(string: "https://127.0.0.1:4043/.well-known/nq")!), skipsCertificateCheck: true),
+         ["127.0.0.1"]),
+        (Server(.apple, skipsCertificateCheck: true), []),
+    ] as [(Server, [String])])
+    func uncheckedHosts(server: Server, expected: [String]) {
+        #expect(server.uncheckedHosts == Set(expected))
+    }
+
     @Test("Apple's servers are built in, and their certificate is checked")
     func apple() {
         #expect(Server.apple.kind == .apple)

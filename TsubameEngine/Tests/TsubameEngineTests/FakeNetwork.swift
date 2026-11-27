@@ -2,10 +2,44 @@ import Foundation
 import Synchronization
 @testable import TsubameEngine
 
+/// A gate that opens once and then stays open.
+final class Latch: Sendable {
+    private struct State {
+        var isOpen = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    func open() {
+        let waiting = state.withLock { state in
+            state.isOpen = true
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for continuation in waiting { continuation.resume() }
+    }
+
+    /// Returns once the gate is open.
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let isOpen = state.withLock { state in
+                if !state.isOpen { state.waiting.append(continuation) }
+                return state.isOpen
+            }
+            if isOpen { continuation.resume() }
+        }
+    }
+}
+
 /// A clock whose time moves only when the engine sleeps on it.
 ///
-/// A moving clock jumps to the deadline at once, so a 20-second test runs in no time.
-/// A stopped clock never reaches it: a sleep ends only when its task is cancelled.
+/// A moving clock jumps to the deadline at once, so a 20-second test runs in no time. If it is given a gate,
+/// it first waits for the gate to open. A stopped clock never reaches the deadline: a sleep ends only when its task
+/// is cancelled.
+///
+/// It supports one task that sleeps on it, as the simple measurement has. Two tasks sleeping on it would each
+/// move the time for the other, so the tests of the classic and Responsiveness tests need a clock of their own.
 final class TestClock: Clock, Sendable {
     struct Instant: InstantProtocol {
         var offset: Duration
@@ -24,10 +58,12 @@ final class TestClock: Clock, Sendable {
     }
 
     private let moves: Bool
+    private let start: Latch?
     private let current = Mutex(Instant(offset: .zero))
 
-    init(moves: Bool = true) {
+    init(moves: Bool = true, after start: Latch? = nil) {
         self.moves = moves
+        self.start = start
     }
 
     var now: Instant {
@@ -47,6 +83,7 @@ final class TestClock: Clock, Sendable {
         guard moves else {
             while true { try await Task.sleep(for: .seconds(60)) }
         }
+        await start?.wait()
         try Task.checkCancellation()
         current.withLock { $0 = max($0, deadline) }
     }
@@ -54,8 +91,12 @@ final class TestClock: Clock, Sendable {
 
 /// A network for tests.
 ///
-/// Its connections receive bytes as a function of the test clock's time. Their download requests give the
-/// scripted responses in turn, and once those are used up, a request lasts until it is cancelled.
+/// Its connections receive bytes as a function of the test clock's time. Their download requests give the scripted
+/// responses in turn. Once those are used up, a request lasts until it is cancelled, and then `lateBytes` more
+/// arrive, as data already queued does after a cancel. Its moving clock starts once the first request has started.
+///
+/// It is made for one connection at a time, as the simple measurement opens: every connection follows the same
+/// script and receives the same bytes. The classic and Responsiveness tests, with many connections, need more.
 final class FakeNetwork: Network {
     enum Response: Sendable {
         case status(Int)
@@ -63,14 +104,24 @@ final class FakeNetwork: Network {
     }
 
     let clock: TestClock
+    /// Opens when the first download request starts.
+    let firstRequest: Latch
     private let bytes: @Sendable (_ seconds: Double) -> Int64
     private let responses: [Response]
+    private let lateBytes: Int64
     private let opened = Mutex<[FakeConnection]>([])
-    private let started = AsyncStream<FakeConnection>.makeStream()
 
-    init(clock: TestClock, responses: [Response] = [], bytes: @escaping @Sendable (_ seconds: Double) -> Int64 = { _ in 0 }) {
-        self.clock = clock
+    init(
+        clockMoves: Bool = true,
+        responses: [Response] = [],
+        lateBytes: Int64 = 0,
+        bytes: @escaping @Sendable (_ seconds: Double) -> Int64 = { _ in 0 }
+    ) {
+        let firstRequest = Latch()
+        self.firstRequest = firstRequest
+        clock = TestClock(moves: clockMoves, after: firstRequest)
         self.responses = responses
+        self.lateBytes = lateBytes
         self.bytes = bytes
     }
 
@@ -79,17 +130,13 @@ final class FakeNetwork: Network {
         opened.withLock { $0 }
     }
 
-    /// Each connection on which a download request starts, once for each request.
-    var requestsStarted: AsyncStream<FakeConnection> {
-        started.stream
-    }
-
-    func makeConnection(skipsCertificateCheck: Bool) -> any Connection {
+    func makeConnection(uncheckedHosts: Set<String>) -> any Connection {
         let connection = FakeConnection(
-            skipsCertificateCheck: skipsCertificateCheck,
+            uncheckedHosts: uncheckedHosts,
             responses: responses,
+            lateBytes: lateBytes,
             bytesReceived: { [clock, bytes] in bytes(clock.seconds) },
-            requestStarted: { [started] in started.continuation.yield($0) }
+            requestStarted: { [firstRequest] in firstRequest.open() }
         )
         opened.withLock { $0.append(connection) }
         return connection
@@ -97,9 +144,10 @@ final class FakeNetwork: Network {
 }
 
 final class FakeConnection: Connection {
-    let skipsCertificateCheck: Bool
+    let uncheckedHosts: Set<String>
+    private let lateBytes: Int64
     private let received: @Sendable () -> Int64
-    private let requestStarted: @Sendable (FakeConnection) -> Void
+    private let requestStarted: @Sendable () -> Void
     private let state: Mutex<State>
     private let closing = AsyncStream<Void>.makeStream()
 
@@ -107,16 +155,19 @@ final class FakeConnection: Connection {
         var responses: [FakeNetwork.Response]
         var requests: [URL] = []
         var cancelledRequests = 0
+        var bytesAfterCancel: Int64 = 0
         var isClosed = false
     }
 
     init(
-        skipsCertificateCheck: Bool,
+        uncheckedHosts: Set<String>,
         responses: [FakeNetwork.Response],
+        lateBytes: Int64,
         bytesReceived: @escaping @Sendable () -> Int64,
-        requestStarted: @escaping @Sendable (FakeConnection) -> Void
+        requestStarted: @escaping @Sendable () -> Void
     ) {
-        self.skipsCertificateCheck = skipsCertificateCheck
+        self.uncheckedHosts = uncheckedHosts
+        self.lateBytes = lateBytes
         self.received = bytesReceived
         self.requestStarted = requestStarted
         state = Mutex(State(responses: responses))
@@ -142,7 +193,7 @@ final class FakeConnection: Connection {
     }
 
     var bytesReceived: Int64 {
-        received()
+        received() + state.withLock { $0.bytesAfterCancel }
     }
 
     func download(_ address: URL) async throws -> Int {
@@ -150,7 +201,7 @@ final class FakeConnection: Connection {
             state.requests.append(address)
             return state.responses.isEmpty ? nil : state.responses.removeFirst()
         }
-        requestStarted(self)
+        requestStarted()
         switch response {
         case .status(let status):
             return status
@@ -160,7 +211,10 @@ final class FakeConnection: Connection {
             do {
                 while true { try await Task.sleep(for: .seconds(60)) }
             } catch {
-                state.withLock { $0.cancelledRequests += 1 }
+                state.withLock { state in
+                    state.cancelledRequests += 1
+                    state.bytesAfterCancel += lateBytes
+                }
                 throw error
             }
         }

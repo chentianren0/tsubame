@@ -3,8 +3,8 @@ import Synchronization
 
 /// The network through URLSession. Each connection is a session of its own.
 struct URLSessionNetwork: Network {
-    func makeConnection(skipsCertificateCheck: Bool) -> any Connection {
-        URLSessionConnection(skipsCertificateCheck: skipsCertificateCheck)
+    func makeConnection(uncheckedHosts: Set<String>) -> any Connection {
+        URLSessionConnection(uncheckedHosts: uncheckedHosts)
     }
 }
 
@@ -12,9 +12,16 @@ final class URLSessionConnection: Connection {
     private let session: URLSession
     private let delegate: SessionDelegate
 
-    init(skipsCertificateCheck: Bool) {
-        delegate = SessionDelegate(skipsCertificateCheck: skipsCertificateCheck)
+    init(uncheckedHosts: Set<String>) {
+        delegate = SessionDelegate(uncheckedHosts: uncheckedHosts)
         session = URLSession(configuration: Self.configuration(), delegate: delegate, delegateQueue: nil)
+    }
+
+    /// Whether to accept a server's certificate without checking it:
+    /// only for a server-trust challenge from one of the hosts whose certificates are not checked.
+    static func skipsCheck(of space: URLProtectionSpace, uncheckedHosts: Set<String>) -> Bool {
+        space.authenticationMethod == NSURLAuthenticationMethodServerTrust
+            && uncheckedHosts.contains(comparableHost(space.host))
     }
 
     var bytesReceived: Int64 {
@@ -59,7 +66,7 @@ final class URLSessionConnection: Connection {
 
 /// Receives the events of one session.
 private final class SessionDelegate: NSObject, URLSessionDataDelegate, Sendable {
-    private let skipsCertificateCheck: Bool
+    private let uncheckedHosts: Set<String>
     private let state = Mutex(State())
 
     private struct State {
@@ -74,8 +81,8 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, Sendable 
         case ended((any Error)?)
     }
 
-    init(skipsCertificateCheck: Bool) {
-        self.skipsCertificateCheck = skipsCertificateCheck
+    init(uncheckedHosts: Set<String>) {
+        self.uncheckedHosts = uncheckedHosts
     }
 
     var bytesReceived: Int64 {
@@ -110,8 +117,7 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, Sendable 
         didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
-        if skipsCertificateCheck,
-           challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+        if URLSessionConnection.skipsCheck(of: challenge.protectionSpace, uncheckedHosts: uncheckedHosts),
            let trust = challenge.protectionSpace.serverTrust {
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {

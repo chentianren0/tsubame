@@ -32,6 +32,28 @@ public struct Server: Sendable, Codable, Hashable {
     public static let apple = Server(.apple)
 }
 
+extension Server {
+    /// The hosts whose certificates are not checked: those of the server's addresses, if it carries the mark.
+    ///
+    /// A server that redirects to another host does not pass the mark on to it, and Apple's servers are always checked.
+    /// For a server in Apple's format, the host of the addresses in its settings file joins once the file is read (issue 5).
+    var uncheckedHosts: Set<String> {
+        guard skipsCertificateCheck else { return [] }
+        let addresses: [URL] = switch kind {
+        case .apple: []
+        case .appleFormat(let settings): [settings]
+        case .libreSpeed(let address), .openSpeedTest(let address): [address]
+        case .anyAddress(let download, let upload): [download, upload]
+        }
+        return Set(addresses.compactMap { $0.host().map(comparableHost) })
+    }
+}
+
+/// A host in a form that can be compared: in lowercase, and an IPv6 address without its brackets.
+func comparableHost(_ host: String) -> String {
+    host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+}
+
 extension Server.Kind {
     /// The address the simple measurement downloads from.
     ///

@@ -92,7 +92,7 @@ extension SpeedTest {
         guard let address = server.kind.downloadAddress else { throw TestError.unsupportedServer }
         let date = Date.now
         let start = clock.now
-        let connection = network.makeConnection(skipsCertificateCheck: server.skipsCertificateCheck)
+        let connection = network.makeConnection(uncheckedHosts: server.uncheckedHosts)
         defer { connection.close() }
 
         let measured = try await withThrowingTaskGroup(of: Measured.self) { group in

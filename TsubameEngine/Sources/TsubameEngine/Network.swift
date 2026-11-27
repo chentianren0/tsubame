@@ -5,7 +5,8 @@ import Foundation
 /// URLSession is behind it (``URLSessionNetwork``). Tests put a fake in its place.
 protocol Network: Sendable {
     /// Opens a connection of its own: with URLSession, a session of its own.
-    func makeConnection(skipsCertificateCheck: Bool) -> any Connection
+    /// It does not check the certificates of `uncheckedHosts`, and checks every other host's.
+    func makeConnection(uncheckedHosts: Set<String>) -> any Connection
 }
 
 /// A connection to a server.
