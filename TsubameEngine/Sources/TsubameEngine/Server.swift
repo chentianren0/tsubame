@@ -45,7 +45,8 @@ extension Server {
         case .libreSpeed(let address), .openSpeedTest(let address): [address]
         case .anyAddress(let download, let upload): [download, upload]
         }
-        return Set(addresses.compactMap { $0.host().map(comparableHost) })
+        // Without percent-encoding: a name typed with non-ASCII letters then comes back in the form the connection uses.
+        return Set(addresses.compactMap { $0.host(percentEncoded: false).map(comparableHost) })
     }
 }
 

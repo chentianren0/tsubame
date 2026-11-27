@@ -52,7 +52,7 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     case uploadBusyPing
 
     /// Responsiveness while the download loads the line, in round trips per minute. Responsiveness test.
-    /// Readings: the result each second once the speed is stable.
+    /// Readings: the result of each second in which one is computed.
     case downloadResponsiveness
     /// The TCP handshake of a new connection while the download runs, in milliseconds.
     /// Readings: its trimmed mean each time a responsiveness result is computed.
@@ -68,7 +68,7 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     case downloadLoadConnectionRequest
 
     /// Responsiveness while the upload loads the line, in round trips per minute. Responsiveness test.
-    /// Readings: the result each second once the speed is stable.
+    /// Readings: the result of each second in which one is computed.
     case uploadResponsiveness
     /// The TCP handshake of a new connection while the upload runs, in milliseconds.
     /// Readings: its trimmed mean each time a responsiveness result is computed.
@@ -96,7 +96,7 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
 
 /// One measured number: its value, how sure it is, and the readings over time behind it.
 public struct MetricResult: Sendable, Codable, Hashable {
-    /// The number, in its metric's unit. It is nil when the metric has readings but no value.
+    /// The number, in its metric's unit. It is nil when the test measured the metric but it has no value.
     public var value: Double?
     /// How sure the number is, for the metrics the draft gives one: speed and responsiveness (draft 5.4.1).
     public var confidence: Confidence?

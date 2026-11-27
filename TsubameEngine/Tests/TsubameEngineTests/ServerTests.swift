@@ -57,6 +57,8 @@ struct ServerTests {
         (Server(.libreSpeed(address: URL(string: "http://127.0.0.1:8989")!)), []),
         (Server(.libreSpeed(address: URL(string: "https://127.0.0.1:8989")!), skipsCertificateCheck: true), ["127.0.0.1"]),
         (Server(.openSpeedTest(address: URL(string: "https://NAS.local:3000")!), skipsCertificateCheck: true), ["nas.local"]),
+        (Server(.libreSpeed(address: URL(string: "https://bücher.local:8989")!), skipsCertificateCheck: true),
+         ["xn--bcher-kva.local"]),
         (Server(.anyAddress(download: URL(string: "https://[::1]:4043/large")!,
                             upload: URL(string: "https://192.168.1.2/upload")!),
                 skipsCertificateCheck: true), ["::1", "192.168.1.2"]),
