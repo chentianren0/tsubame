@@ -12,13 +12,13 @@ One session coordinates. Every piece of work is done by a session of its own.
 - A session runs the tests that cover its change, and one build if the app is touched.
 - Then it opens the pull request, tells the coordinating session, and stops. It writes earlier only for a real problem or question.
 - When its piece is merged, the session is archived, and its worktree and branch are removed.
-- The coordinating session manages the whole work: it plans the pieces, starts the sessions, gets important work reviewed, and merges. It does not build, and it does not repeat a session's checks.
+- The coordinating session manages the whole work: it plans the pieces, starts the sessions, gets the work reviewed, and merges. It does not build, and it does not repeat a session's checks.
 
 ## Rules
 - Only one simulator runs at a time, because of memory. Shut it down when you finish.
 - The repository is public: no local paths and no account names other than the user's in any tracked file, commit, pull request or issue.
 
 ## Pull requests
-- Important work is reviewed by a new Opus session before it is merged. The author weighs the findings: fixes what matters, and leaves false positives and cases that will not happen. Small work may not need a review.
-- A pull request is merged when its own tests have passed and its review, if it had one, is settled. It does not wait for a second run.
+- Work is reviewed by two or three new Opus sessions before it is merged. A review session runs at high effort by default, and at xhigh effort for complex work. The author weighs the findings: fixes what matters, and leaves false positives and cases that will not happen. Small work may not need a review.
+- A pull request is merged when its own tests have passed and its reviews, if it had any, are settled. It does not wait for a second run.
 - A change to this file is merged only after the user has reviewed it.
