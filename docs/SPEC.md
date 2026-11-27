@@ -75,6 +75,7 @@ A test can move hundreds of megabytes, and more than a gigabyte on a very fast l
 Three main places: **Test**, **History** and **Settings**.
 
 - **iPhone:** a tab bar at the bottom.
+- **iPhone Duo:** the tab bar where the system puts it for the screen in use, closed or open.
 - **iPad:** a tab bar at the top that can become a sidebar.
 - **Mac:** a sidebar with Test and History, one main window, Settings in its own window, and a Test menu with Start and Stop.
 
@@ -87,7 +88,7 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ## 4. Technology
 
-- **Interface:** SwiftUI, one interface adapted to each device. If SwiftUI proves buggy for some part, another framework can be used there.
+- **Interface:** SwiftUI, one interface adapted to each device. The layout follows the size of the window, not the kind of device, so it also fits a resized iPad window and an iPhone Duo. If SwiftUI proves buggy for some part, another framework can be used there.
 - **Language:** Swift 6 language mode.
 - **Storage:** SwiftData, on the device only.
 - **Networking:** URLSession. The Responsiveness test needs HTTP/2 and per-request timing, and URLSession provides both. It cannot do all that the draft asks, which we accept for a simpler engine: see section 3.1.
@@ -122,7 +123,7 @@ These are the facts the design rests on, checked on 26 November 2026. Terms and 
 - It uses HTTP/2 only over HTTPS. The draft allows a test over plain HTTP.
 - When a server's settings contain `test_endpoint`, the draft says the client MUST connect to that machine while forming its requests from the addresses as written. URLSession offers no way to choose where a name leads. Apple's settings contain the field.
 - The draft says the client SHOULD keep the data waiting to be sent on a connection to about 5 ms' worth. URLSession gives no access to that setting. Timing requests on a busy upload connection wait behind that data, so responsiveness during upload can read worse than the line is.
-- It appears to count upload bytes when it hands them to the system, not when they leave the device. Apple's documentation does not say.
+- It counts upload bytes when it hands them to the system, not when they leave the device. This was measured; Apple's documentation does not say. At 2 Mbit/s, the upload speed was off by up to about 20% for this reason.
 
 **Platform rules**
 
