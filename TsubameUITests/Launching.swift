@@ -20,27 +20,6 @@ extension XCUIApplication {
         launchArguments = ["-welcomeSeen", "YES"] + arguments
         launch()
     }
-
-    /// Launches the app as on its first launch, so that it shows the welcome
-    /// screen, adding `arguments` to the launch. The app honours the welcome
-    /// screen's argument in debug builds only. Like `launchPastWelcome(_:)`,
-    /// it is for `XCUIApplication.tsubame` in a suite that quits the app after
-    /// each test.
-    func launchAsFirstLaunch(_ arguments: [String] = []) {
-        launchArguments = ["-resetWelcome"] + arguments
-        launch()
-    }
-
-    /// The navigation title of the Test place, shown when the app has
-    /// launched: in the navigation bar on iPhone and iPad, and as the main
-    /// window's title on the Mac.
-    var testPlaceTitle: XCUIElement {
-        #if os(macOS)
-        windows["Test"]
-        #else
-        navigationBars["Test"]
-        #endif
-    }
 }
 
 extension XCUIElement {

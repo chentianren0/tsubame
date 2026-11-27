@@ -4,11 +4,6 @@ import SwiftUI
 /// user's IP address, and a link to the privacy policy. It counts as seen once
 /// it is closed, with Continue or in any other way the system offers.
 struct WelcomeView: View {
-    /// The key in user defaults that records that the welcome screen was seen.
-    /// Interface tests start past the welcome screen with the launch arguments
-    /// `-welcomeSeen YES`.
-    static let seenKey = "welcomeSeen"
-
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
