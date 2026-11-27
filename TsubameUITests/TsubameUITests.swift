@@ -4,11 +4,12 @@ import XCUIAutomation
 /// The app's frame: the three places on iPhone and iPad, and on the Mac the
 /// sidebar and the Settings window.
 @MainActor
+@Suite(.quitsAppAfterEachTest)
 struct TsubameUITests {
-    let app = XCUIApplication()
+    let app = XCUIApplication.tsubame
 
     init() {
-        app.launch()
+        app.launchPastWelcome()
     }
 
     #if os(macOS)
