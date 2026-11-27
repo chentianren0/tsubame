@@ -19,6 +19,6 @@ One session coordinates. Every piece of work is done by a session of its own.
 - The repository is public: no local paths and no account names other than the user's in any tracked file, commit, pull request or issue.
 
 ## Pull requests
-- Work is reviewed by two or three new Opus sessions before it is merged. A review session runs at high effort by default, and at xhigh effort for complex work. The author weighs the findings: fixes what matters, and leaves false positives and cases that will not happen.
-- A pull request is merged when its own tests have passed and its reviews are settled. It does not wait for a second run.
+- Work is reviewed by two or three new Opus sessions before it is merged. A review session runs at high effort by default, and at xhigh effort for complex work. The author weighs the findings: fixes what matters, and leaves false positives and cases that will not happen. Small work may not need a review.
+- A pull request is merged when its own tests have passed and its reviews, if it had any, are settled. It does not wait for a second run.
 - A change to this file is merged only after the user has reviewed it.
