@@ -1,14 +1,24 @@
 import SwiftUI
 
+/// The app's three places. The sidebar-adaptable style gives a tab bar at the
+/// bottom on iPhone, a tab bar at the top that can become a sidebar on iPad,
+/// and a sidebar on the Mac, where Settings has its own window instead.
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        TabView {
+            Tab(LocalizedStringResource("Test", comment: "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."), systemImage: "gauge.with.needle") {
+                TestView()
+            }
+            Tab(LocalizedStringResource("History", comment: "The place that lists the results of past tests: a tab, an item in the sidebar and the title of its screen."), systemImage: "clock") {
+                HistoryView()
+            }
+            #if !os(macOS)
+            Tab(LocalizedStringResource("Settings", comment: "The place for the app's settings: a tab and the title of its screen."), systemImage: "gear") {
+                SettingsView()
+            }
+            #endif
         }
-        .padding()
+        .tabViewStyle(.sidebarAdaptable)
     }
 }
 

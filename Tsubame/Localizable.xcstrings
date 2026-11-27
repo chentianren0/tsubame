@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "History" : {
+      "comment" : "The place that lists the results of past tests: a tab, an item in the sidebar and the title of its screen."
+    },
+    "Settings" : {
+      "comment" : "The place for the app's settings: a tab and the title of its screen."
+    },
+    "Start" : {
+      "comment" : "An item in the Test menu on the Mac that starts a speed test."
+    },
+    "Stop" : {
+      "comment" : "An item in the Test menu on the Mac that stops the running speed test."
+    },
+    "Test" : {
+      "comment" : "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."
+    },
+    "Tsubame" : {
+      "comment" : "The app's name, the title of its main window on the Mac."
+    }
+  },
+  "version" : "1.3"
+}
