@@ -3,7 +3,7 @@ import Testing
 @testable import TsubameEngine
 
 struct TestResultTests {
-    /// A result that holds every metric, as no single test does.
+    /// A result that holds every metric, as no single test does. Some have readings but no value.
     let result = TestResult(
         server: Server(.libreSpeed(address: URL(string: "http://127.0.0.1:8989")!)),
         date: Date(timeIntervalSinceReferenceDate: 816_000_000),
@@ -12,7 +12,7 @@ struct TestResultTests {
         bytesReceived: 900_000_000,
         metrics: Dictionary(uniqueKeysWithValues: Metric.allCases.enumerated().map { index, metric in
             (metric, MetricResult(
-                value: Double(index) + 0.5,
+                value: index % 5 == 0 ? nil : Double(index) + 0.5,
                 confidence: [nil, .low, .medium, .high][index % 4],
                 readings: [Reading(time: 1, value: Double(index)), Reading(time: 2.25, value: Double(index) + 1)]
             ))

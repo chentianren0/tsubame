@@ -60,8 +60,19 @@ extension Metric {
         case .downloadBusyPing: "ping while downloading"
         case .uploadBusyPing: "ping while uploading"
         case .downloadResponsiveness: "download responsiveness"
+        case .downloadTCPHandshake: "TCP handshake while downloading"
+        case .downloadTLSHandshake: "TLS handshake while downloading"
+        case .downloadNewConnectionRequest: "request on a new connection while downloading"
+        case .downloadLoadConnectionRequest: "request on a load connection while downloading"
         case .uploadResponsiveness: "upload responsiveness"
+        case .uploadTCPHandshake: "TCP handshake while uploading"
+        case .uploadTLSHandshake: "TLS handshake while uploading"
+        case .uploadNewConnectionRequest: "request on a new connection while uploading"
+        case .uploadLoadConnectionRequest: "request on a load connection while uploading"
         case .idleDelay: "idle delay"
+        case .idleTCPHandshake: "idle TCP handshake"
+        case .idleTLSHandshake: "idle TLS handshake"
+        case .idleRequest: "idle request"
         }
     }
 
@@ -69,7 +80,7 @@ extension Metric {
         switch self {
         case .downloadSpeed, .uploadSpeed: "Mbit/s"
         case .downloadResponsiveness, .uploadResponsiveness: "RPM"
-        case .ping, .jitter, .downloadBusyPing, .uploadBusyPing, .idleDelay: "ms"
+        default: "ms"
         }
     }
 }
@@ -108,9 +119,9 @@ func printResult(_ result: TestResult) {
     say("  sent       \(result.bytesSent) bytes")
     for metric in Metric.allCases {
         guard let measured = result.metrics[metric] else { continue }
+        let value = measured.value.map { "\(String(format: "%.1f", $0)) \(metric.unit)" } ?? "no value"
         let confidence = measured.confidence.map { ", confidence \($0.rawValue)" } ?? ""
-        say("  \(metric.label): \(String(format: "%.1f", measured.value)) \(metric.unit)"
-            + " from \(measured.readings.count) readings\(confidence)")
+        say("  \(metric.label): \(value) from \(measured.readings.count) readings\(confidence)")
     }
 }
 
