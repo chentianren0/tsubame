@@ -35,7 +35,10 @@ struct WelcomeUITests {
         #if os(macOS)
         app.typeKey(.escape, modifierFlags: [])
         #else
-        title.swipeDown(velocity: .fast)
+        // A swipe on the title is only as long as the title is tall, too
+        // short to close a sheet, so drag the sheet most of the way down.
+        let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 500)), withVelocity: .fast, thenHoldForDuration: 0)
         #endif
         #expect(title.waitForNonExistence(timeout: 5))
 
