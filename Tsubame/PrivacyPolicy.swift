@@ -2,10 +2,10 @@ import Foundation
 
 /// The privacy policy as the app shows it.
 ///
-/// Its one source is the document in the repository, `docs/privacy`, which
-/// the app bundles: one Markdown file for each language the app is translated
-/// into, named after the language's `.lproj` folder (`en.md`, `fr.md`,
-/// `zh-Hans.md`).
+/// Its one source is the document in the repository,
+/// `docs/privacy/PRIVACY.md`, which the app bundles. The policy is in English
+/// only, like the README and the licence, so the app shows it in English
+/// whatever language its interface is in.
 nonisolated struct PrivacyPolicy {
     /// A heading or a paragraph of the document.
     struct Block: Identifiable {
@@ -20,8 +20,8 @@ nonisolated struct PrivacyPolicy {
     }
 
     enum Error: Swift.Error {
-        /// The app bundles no document for this language.
-        case missingDocument(language: String)
+        /// The app does not bundle the document.
+        case missingDocument
         /// The document does not start with a level-one heading.
         case missingTitle
         /// The document holds a kind of block the app does not show, such as a
@@ -65,16 +65,14 @@ nonisolated struct PrivacyPolicy {
         self.blocks = blocks
     }
 
-    /// The policy in a language, from the copy of the document in the app.
-    init(language: String) throws {
-        guard let url = Bundle.main.url(forResource: language, withExtension: "md") else {
-            throw Error.missingDocument(language: language)
-        }
-        try self.init(markdown: String(contentsOf: url, encoding: .utf8))
+    /// The copy of the document the app bundles.
+    static var documentURL: URL? {
+        Bundle.main.url(forResource: "PRIVACY", withExtension: "md")
     }
 
-    /// The policy in the language the app's interface is shown in.
-    static func inInterfaceLanguage() throws -> PrivacyPolicy {
-        try PrivacyPolicy(language: Bundle.main.preferredLocalizations.first ?? "en")
+    /// The policy, from the copy of the document in the app.
+    static func bundled() throws -> PrivacyPolicy {
+        guard let url = documentURL else { throw Error.missingDocument }
+        return try PrivacyPolicy(markdown: String(contentsOf: url, encoding: .utf8))
     }
 }

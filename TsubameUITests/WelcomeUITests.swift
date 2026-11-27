@@ -25,6 +25,26 @@ struct WelcomeUITests {
         #expect(!continueButton.waitForExistence(timeout: 2))
     }
 
+    /// Closing the welcome screen without Continue counts as seen too: with
+    /// Escape on the Mac, with a swipe down on iPhone and iPad.
+    @Test func closingTheWelcomeScreenAnotherWayCountsAsSeen() {
+        app.launchAsFirstLaunch()
+        let title = app.staticTexts["Welcome to Tsubame"]
+        #expect(title.waitForExistence(timeout: 5))
+
+        #if os(macOS)
+        app.typeKey(.escape, modifierFlags: [])
+        #else
+        title.swipeDown(velocity: .fast)
+        #endif
+        #expect(title.waitForNonExistence(timeout: 5))
+
+        app.launchArguments = []
+        app.launch()
+        #expect(app.testPlaceTitle.waitForExistence(timeout: 5))
+        #expect(!title.waitForExistence(timeout: 2))
+    }
+
     @Test func welcomeScreenLinksToThePrivacyPolicy() {
         app.launchAsFirstLaunch()
         app.buttons["Privacy Policy"].press()

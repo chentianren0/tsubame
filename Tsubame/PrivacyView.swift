@@ -3,9 +3,8 @@ import SwiftUI
 /// The privacy policy, from the About page and the welcome screen. It shows
 /// the document in the repository, title and all.
 struct PrivacyView: View {
-    // The interface language does not change while the app runs, so the
-    // document is read once.
-    private static let policy = try? PrivacyPolicy.inInterfaceLanguage()
+    // The document does not change while the app runs, so it is read once.
+    private static let policy = try? PrivacyPolicy.bundled()
 
     var body: some View {
         ScrollView {

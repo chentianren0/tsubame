@@ -3,34 +3,14 @@ import Testing
 @testable import Tsubame
 
 /// The privacy policy in the app is the document in the repository,
-/// `docs/privacy`, which the app bundles and shows in full.
+/// `docs/privacy/PRIVACY.md`, which the app bundles and shows in full.
 struct PrivacyPolicyTests {
-    /// The languages the app's interface can be shown in.
-    private static let languages = Bundle.main.localizations.filter { $0 != "Base" }
-
-    @Test func everyLanguageHasItsPolicy() throws {
-        #expect(Self.languages.contains("en"))
-        for language in Self.languages {
-            #expect(throws: Never.self, "No privacy policy for \(language)") {
-                try PrivacyPolicy(language: language)
-            }
-        }
-    }
-
-    /// The app looks the policy up by the language its interface is shown in,
-    /// whichever language that is on the machine running the tests.
-    @Test func theInterfaceLanguageHasItsPolicy() throws {
-        let policy = try PrivacyPolicy.inInterfaceLanguage()
-        #expect(!policy.title.isEmpty)
-    }
-
     /// Compares the text the app shows with the document's words, read without
     /// the parser: every line, less the Markdown for headings and links.
-    @Test(arguments: languages)
-    func showsAllOfTheDocument(language: String) throws {
-        let url = try #require(Bundle.main.url(forResource: language, withExtension: "md"))
+    @Test func showsAllOfTheDocument() throws {
+        let policy = try PrivacyPolicy.bundled()
+        let url = try #require(PrivacyPolicy.documentURL)
         let markdown = try String(contentsOf: url, encoding: .utf8)
-        let policy = try PrivacyPolicy(markdown: markdown)
 
         let shown = ([policy.title] + policy.blocks.map { String($0.text.characters) })
             .joined(separator: "\n")

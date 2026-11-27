@@ -54,12 +54,15 @@ extension XCUIElement {
     }
 }
 
-/// Quits the app when each test of a suite ends.
+/// Quits the app when each test of a suite ends, and runs the tests of every
+/// suite with this trait one at a time.
 ///
 /// In the iOS 27.3 simulator, a test that launches the app while an earlier
 /// test left it running loses it: the system log shows the app running, but
 /// the test reports it as not running and cannot reach it. A test that
-/// starts with the app quit does not.
+/// starts with the app quit does not. Tests that overlapped would launch the
+/// app before the previous one quit it, so each test waits for its turn,
+/// whatever the test runner's setting for running tests in parallel.
 struct QuitsAppAfterEachTest: SuiteTrait, TestTrait, TestScoping {
     var isRecursive: Bool { true }
 
@@ -68,13 +71,43 @@ struct QuitsAppAfterEachTest: SuiteTrait, TestTrait, TestScoping {
         testCase: Test.Case?,
         performing function: @concurrent @Sendable () async throws -> Void
     ) async throws {
+        await Turns.shared.take()
+        var failure: (any Error)?
         do {
             try await function()
         } catch {
-            await XCUIApplication.tsubame.terminate()
-            throw error
+            failure = error
         }
         await XCUIApplication.tsubame.terminate()
+        await Turns.shared.give()
+        if let failure {
+            throw failure
+        }
+    }
+}
+
+/// Gives the interface tests their turns, one test at a time.
+private actor Turns {
+    static let shared = Turns()
+
+    private var taken = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func take() async {
+        if taken {
+            await withCheckedContinuation { waiting.append($0) }
+        } else {
+            taken = true
+        }
+    }
+
+    /// Hands the turn to the next waiting test, or frees it.
+    func give() {
+        if waiting.isEmpty {
+            taken = false
+        } else {
+            waiting.removeFirst().resume()
+        }
     }
 }
 
