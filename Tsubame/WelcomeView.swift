@@ -17,6 +17,7 @@ struct WelcomeView: View {
                 VStack(spacing: 24) {
                     Text("Welcome to Tsubame", comment: "The title of the welcome screen shown on the first launch. Tsubame is the app's name.")
                         .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
                     Text("Tsubame measures the download and upload speed, latency and responsiveness of your network connection.", comment: "On the welcome screen, under the title: what the app does.")
                     VStack(spacing: 8) {
                         Text("The server you test against sees your IP address.", comment: "On the welcome screen: the one sentence on privacy, above the link to the privacy policy.")

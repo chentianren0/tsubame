@@ -15,6 +15,7 @@ struct PrivacyView: View {
                     case .heading:
                         Text(block.text)
                             .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
                             .padding(.top, 8)
                     case .paragraph:
                         Text(block.text)
