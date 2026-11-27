@@ -5,7 +5,7 @@ You are the owner and long-term maintainer of this codebase, and its design is u
 ## How we work
 One session coordinates. Every piece of work is done by a session of its own.
 - Each piece of work gets a new session, started with `mcp__ccd_session__start_session`, so that the user can open it, follow it and steer it.
-- A session runs on Opus at high effort by default. More complex or difficult work can use Opus at xhigh effort. Complex design work can use Fable at high or xhigh effort, which is seldom needed.
+- A session runs on Opus at xhigh effort by default. More complex or difficult work can use Opus at max effort. The most complex design work can use Fable at xhigh effort, which is seldom needed.
 - The `Agent` tool is not for work or for reviews, because the user cannot open or steer an agent. It is for a one-time check or a simple lookup of information.
 - Pieces that do not depend on each other are built at the same time.
 - A session works on the piece it was started for and on nothing else. Fixes after a review and corrections to that piece stay with it. Every other piece gets a new session, even when a session has nothing to do: a session is good at its piece through what it has learned about it.
