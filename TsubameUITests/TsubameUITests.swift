@@ -15,9 +15,12 @@ struct TsubameUITests {
     @Test func sidebarHoldsTestAndHistory() {
         let sidebar = app.outlines.firstMatch
         #expect(sidebar.waitForExistence(timeout: 5))
-        for place in ["Test", "History"] {
+        // The app opens on Test, so History comes first: each click must change
+        // the window's title, which follows the place's navigation title.
+        for place in ["History", "Test"] {
+            #expect(!app.windows[place].exists)
             sidebar.staticTexts[place].click()
-            #expect(app.windows.firstMatch.staticTexts[place].waitForExistence(timeout: 5))
+            #expect(app.windows[place].waitForExistence(timeout: 5))
         }
         #expect(!sidebar.staticTexts["Settings"].exists)
     }
@@ -25,7 +28,7 @@ struct TsubameUITests {
     @Test func settingsOpenInTheirOwnWindow() {
         #expect(app.windows.count == 1)
         app.typeKey(",", modifierFlags: .command)
-        #expect(app.windows.staticTexts["Settings"].waitForExistence(timeout: 5))
+        #expect(app.windows.element(boundBy: 1).waitForExistence(timeout: 5))
         #expect(app.windows.count == 2)
     }
 

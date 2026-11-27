@@ -14,7 +14,6 @@ struct TsubameApp: App {
 
         Settings {
             SettingsView()
-                .frame(minWidth: 450, minHeight: 300)
         }
         #else
         WindowGroup {

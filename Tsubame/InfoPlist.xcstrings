@@ -14,7 +14,7 @@
       }
     },
     "NSLocalNetworkUsageDescription" : {
-      "comment" : "Privacy - Local Network Usage Description",
+      "comment" : "The system shows this text when it asks the user to let Tsubame use the local network, the first time the app connects to a test server on the same Wi-Fi or Ethernet network.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
