@@ -68,16 +68,12 @@ A welcome screen says what the app does. It carries one plain sentence on privac
 
 ### 3.4 Mobile data
 
-A test can move hundreds of megabytes. How many depends on the speed it is about to measure, so the amount cannot be known beforehand. On mobile data and on a personal hotspot the app therefore sets a limit: the test stops when it has used that much, and the result says that it stopped at the limit.
-
-Before a test on such a connection, the app shows a pop-up that states the limit as the most the test can use, with two buttons, Run and Cancel. It appears every time until the user turns it off in Settings.
-
-The size of the limit, and whether the user can change it or turn it off, are not decided: see section 6.
+A test can move hundreds of megabytes. Before a test on mobile data, the app shows a pop-up with the expected data use and two buttons, Run and Cancel. It appears every time until the user turns it off in Settings.
 
 ### 3.5 Results and history
 
 - **Full data.** The app shows everything it measured, for transparency. The layout is not decided: see section 6.
-- **What a result records.** Date and time; the server and the test; what measured it (this app or the macOS built-in tool); the kind of connection (Wi-Fi, mobile or wired); every measured number; the readings over time that the numbers were worked out from, where the test gives them; the settings the test ran with; whether it stopped at the data limit; the data used; the duration. The readings are kept because a result that did not store them can never show them later.
+- **What a result records.** Date and time; the server and the test; what measured it (this app or the macOS built-in tool); the kind of connection (Wi-Fi, mobile or wired); every measured number; the readings over time that the numbers were worked out from, where the test gives them; the settings the test ran with; the data used; the duration. The readings are kept because a result that did not store them can never show them later.
 - **A result keeps its own copy of the server's details.** Editing or deleting a server later does not change old results.
 - **History.** Results are kept on the device. The user can review them, delete one or all, and export them as JSON. The export carries a version number and names the test each result came from, so that the format can grow. There is no iCloud sync.
 
@@ -130,10 +126,9 @@ These are settled by trying them in the debug build:
 - Whether History is its own place, or recent results sit under the Start button.
 - Whether Settings is a tab on iPhone and iPad, or a button that opens a sheet.
 
-These are settled by measuring, once the engine runs:
+This is settled by measuring, once the engine runs:
 
 - How far Tsubame's numbers are from the Mac's built-in tool's on the same line, above all responsiveness during upload.
-- The size of the data limit on mobile data and personal hotspots, and whether the user can change it or turn it off.
 
 ## 7. Technical notes
 
