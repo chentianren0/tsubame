@@ -28,12 +28,12 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 **Apple's Responsiveness test.** The method is the IETF draft "Responsiveness under Working Conditions" (`draft-ietf-ippm-responsiveness`, version 09 at the time of writing), which Apple ships as the Mac's `networkQuality` tool. One run gives download speed, upload speed, idle delay, and responsiveness for each direction: how quickly the connection reacts while it is busy, in round trips per minute and in milliseconds.
 
 - We write our own implementation from the draft. Apple's is closed, and the open implementation nearest to Apple is nearly three years behind the draft.
-- It follows the draft except in three ways. It uses Apple's 1-second steps. It does not send every connection to the one machine a server's settings may name, and it does not limit the data waiting to be sent on a connection, because URLSession allows neither (section 6). Because of the last two, its numbers will not match Apple's tool exactly. The difference is measured when the engine first runs.
+- It follows the draft except in three ways. It uses Apple's 1-second steps. It does not send every connection to the one machine a server's settings may name, and it cannot set a limit on the data waiting to be sent on a connection, because URLSession allows neither (section 6). Because of the last two, its numbers will not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
 - The draft's timing settings are still changing, so ours are adjustable in code.
 
 **The classic test.** For servers that do not speak Apple's format, the app runs a download and upload test with the same engine. It gives download speed, upload speed, ping, jitter, and ping while the line is busy.
 
-**How a test runs.** A test measures download first and then upload. Apple's tool measures both at once, which makes download read lower on a line where upload is much slower than download. The Responsiveness test uses Apple's 1-second steps, and a test stops after about 20 seconds for each direction. The draft's 5-second steps would make it last about a minute for each direction.
+**How a test runs.** A test measures download first and then upload. Apple's tool measures both at once, which makes download read lower on a line where upload is much slower than download. A test stops after about 20 seconds for each direction. The draft's 5-second steps would make it last about a minute for each direction.
 
 **What the numbers mean.** Every number has one defined method, taken from a recognised standard where there is one, and the classic test uses it on every server. The definitions are in the issue for the engine.
 
@@ -51,7 +51,7 @@ LibreSpeed and OpenSpeedTest are conveniences on top of "any address": the app a
 
 A server on the local network may use plain HTTP, because home servers rarely have certificates and a test carries no private data. A server on the internet needs HTTPS, and so does a server in Apple's format wherever it is, because the test needs HTTP/2 and URLSession uses HTTP/2 only over HTTPS.
 
-iOS and macOS judge "local" by how the address is written: an IP address, a name without dots (`nas`) or a name ending in `.local`. A home server with any other name, such as `nas.lan`, is added by its IP address.
+For plain HTTP, and for a certificate they cannot verify, iOS and macOS judge "local" by how the address is written: an IP address, a name without dots (`nas`) or a name ending in `.local`. A home server with any other name, such as `nas.lan`, is added by its IP address.
 
 A home server on HTTPS usually has a certificate it made for itself. When the user adds such a server at a local address, the app says that the certificate cannot be verified and lets the user choose to use the server anyway. After that the app does not check that server's certificate.
 
@@ -111,15 +111,15 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ## 6. Technical notes
 
-These are the facts the design rests on, checked on 26 November 2026 unless marked. Terms and addresses change, so re-check before relying on one.
+These are the facts the design rests on, checked on 26 November 2026. Terms and addresses change, so re-check before relying on one.
 
-- The draft: <https://datatracker.ietf.org/doc/draft-ietf-ippm-responsiveness/>. It sets steps of 5 seconds; Apple's tool keeps 1 second.
+- The draft: <https://datatracker.ietf.org/doc/draft-ietf-ippm-responsiveness/>.
 - Apple's settings address is `https://mensura.cdn-apple.com/api/v1/gm/config`. Apple publishes no terms for other apps using it.
 - Open client implementation: `cloudflare/networkquality-rs` (Rust). Its calculations match the draft; its control logic is incomplete.
 
 **What URLSession cannot do**
 
-- It uses HTTP/2 only over HTTPS. The draft allows a test over plain HTTP, but the test needs HTTP/2.
+- It uses HTTP/2 only over HTTPS. The draft allows a test over plain HTTP.
 - When a server's settings contain `test_endpoint`, the draft says the client MUST connect to that machine while forming its requests from the addresses as written. URLSession offers no way to choose where a name leads. Apple's settings contain the field.
 - The draft says the client SHOULD keep the data waiting to be sent on a connection to about 5 ms' worth. URLSession gives no access to that setting. Timing requests on a busy upload connection wait behind that data, so responsiveness during upload can read worse than the line is.
 - It appears to count upload bytes when it hands them to the system, not when they leave the device. Apple's documentation does not say.
