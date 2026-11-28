@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (%@)" : {
+      "comment" : "On the About page: the app's version, then its build number in parentheses, for example 1.0 (1).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "%@ Mbps" : {
+      "comment" : "A speed in megabits per second, such as 412.3 Mbps."
+    },
+    "%@ RPM" : {
+      "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
+    },
     "%@ · %@" : {
       "comment" : "In History, below a result's date: the server, then the kind of connection, such as Apple · Wi-Fi.",
       "localizations" : {
@@ -12,11 +29,11 @@
         }
       }
     },
-    "%@ Mbps" : {
-      "comment" : "A speed in megabits per second, such as 412.3 Mbps."
+    "About" : {
+      "comment" : "On iPhone and iPad: an item in Settings and the title of the page it opens, which shows the app's version, source code, licence and privacy policy."
     },
-    "%@ RPM" : {
-      "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
+    "About Tsubame" : {
+      "comment" : "On the Mac: the item in the app menu that opens the About window, and the title of that window. Tsubame is the app's name."
     },
     "Address" : {
       "comment" : "On the page of a result's server: the address of the server."
@@ -44,6 +61,9 @@
     },
     "Connection" : {
       "comment" : "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi."
+    },
+    "Continue" : {
+      "comment" : "The button that closes the welcome screen."
     },
     "Couldn't Delete" : {
       "comment" : "The title of the alert shown when results in History cannot be deleted."
@@ -81,6 +101,9 @@
     "Export…" : {
       "comment" : "An item in History's menu that exports every result as a JSON file."
     },
+    "GNU GPL 3.0 or later" : {
+      "comment" : "On the About page and in the Mac's About window: the name of the app's licence, the GNU General Public License, version 3 or any later version."
+    },
     "High" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
     },
@@ -98,6 +121,9 @@
     },
     "LibreSpeed" : {
       "comment" : "A kind of server, on the page of a result's server: a LibreSpeed server. A product name."
+    },
+    "Licence" : {
+      "comment" : "On the About page: the label of the app's licence."
     },
     "Loaded Ping" : {
       "comment" : "A number on a result's page, under Download or Upload: the ping while the test loads the connection."
@@ -138,6 +164,9 @@
     "Ping" : {
       "comment" : "A number on a result's page, under Idle: the time a small request takes before the connection is loaded."
     },
+    "Privacy Policy" : {
+      "comment" : "The privacy policy: a link that opens it on the welcome screen and the About page, and on the Mac the title of its window."
+    },
     "Readings" : {
       "comment" : "The heading of the readings behind one number of a result."
     },
@@ -161,6 +190,9 @@
     },
     "Settings Address" : {
       "comment" : "On the page of a result's server: the address of the settings file of a server in Apple's format."
+    },
+    "Source Code" : {
+      "comment" : "On the About page: the label of the address of the app's source code."
     },
     "Speed" : {
       "comment" : "A number on a result's page, under Download or Upload: the speed, in megabits per second."
@@ -186,6 +218,9 @@
     "The server did not offer HTTP/2, so responsiveness was not measured." : {
       "comment" : "Below the details of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test."
     },
+    "The server you test against sees your IP address." : {
+      "comment" : "On the welcome screen: the one sentence on privacy, above the link to the privacy policy."
+    },
     "Time" : {
       "comment" : "The horizontal axis of a chart of readings, for VoiceOver: when each reading was taken."
     },
@@ -199,7 +234,10 @@
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
     "Tsubame" : {
-      "comment" : "The app's name, the title of its main window on the Mac."
+      "comment" : "The app's name: on the Mac, the title of its main window and the name in its About window."
+    },
+    "Tsubame measures the download and upload speed, latency and responsiveness of your network connection." : {
+      "comment" : "On the welcome screen, under the title: what the app does."
     },
     "Tsubame Results" : {
       "comment" : "The suggested name of the file that History exports."
@@ -215,6 +253,23 @@
     },
     "Uploaded" : {
       "comment" : "A row on a result's page: the data the test sent."
+    },
+    "Version" : {
+      "comment" : "On the About page: the label of the app's version."
+    },
+    "Version %@ (%@)" : {
+      "comment" : "In the Mac's About window: the app's version, then its build number in parentheses, for example Version 1.0 (1).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Welcome to Tsubame" : {
+      "comment" : "The title of the welcome screen shown on the first launch. Tsubame is the app's name."
     },
     "Wi-Fi" : {
       "comment" : "The kind of connection a test ran on, in History and on a result's page."

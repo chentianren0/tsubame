@@ -19,6 +19,7 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 - **The app collects nothing.** Results stay on the device. Before testing, the user is told who will see their IP address.
 - **No sensitive permission the app can do without.** The app does not ask for location. As a result it records the kind of connection but not the Wi-Fi network's name.
 - **Plain text.** Every server gets the same kind of privacy notice: who sees the user's IP address and what happens to the results. No warning-style or hedging sentences.
+- **The app does not send the user elsewhere.** An address is shown as text that can be copied. Nothing in the app opens the browser or another app.
 - **Our own app, built from open-source parts** where good ones exist. Copyleft code is acceptable.
 
 ## 3. Version 1.0
@@ -49,11 +50,13 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 
 LibreSpeed and OpenSpeedTest are conveniences on top of "any address": the app already knows where each keeps its download, upload and ping addresses.
 
+A server in Apple's format that does not offer HTTP/2, Apple's own included, gets the classic test instead (section 6).
+
 A server on the local network may use plain HTTP, because home servers rarely have certificates and a test carries no private data. A server on the internet needs HTTPS, and so does a server in Apple's format wherever it is, because the test needs HTTP/2 and URLSession uses HTTP/2 only over HTTPS.
 
-For plain HTTP, and for a certificate they cannot verify, iOS and macOS judge "local" by how the address is written: an IP address, a name without dots (`nas`) or a name ending in `.local`. A home server with any other name, such as `nas.lan`, is added by its IP address.
+For plain HTTP, and for a certificate they cannot verify, iOS and macOS judge "local" by how the address is written: a private IP address, a name without dots (`nas`) or a name ending in `.local`. A home server with any other name, such as `nas.lan`, is added by its IP address. The app keeps no copy of this rule, which Apple documents only in part (section 6). It asks the system, by trying the server when it is added.
 
-A home server on HTTPS usually has a certificate it made for itself. When the user adds such a server at a local address, the app says that the certificate cannot be verified and lets the user choose to use the server anyway. After that the app does not check that server's certificate.
+A home server on HTTPS usually has a certificate it made for itself. When the user adds a server whose certificate cannot be verified, the app says so and lets the user choose to use the server anyway. The system allows this only at a local address. Where it does, the app no longer checks that server's certificate. Where it refuses, the app says so.
 
 ### 3.3 First launch
 
@@ -61,7 +64,7 @@ A welcome screen says what the app does. It carries one plain sentence on privac
 
 ### 3.4 Mobile data
 
-A test can move hundreds of megabytes, and more than a gigabyte on a very fast line. Before a test on mobile data, the app shows a pop-up that says so, with two buttons, Run and Cancel. It appears every time until the user turns it off in Settings.
+A test can move hundreds of megabytes, and more than a gigabyte on a very fast line. Before a test on mobile data, the app shows a pop-up that says so, with two buttons, Run and Cancel. It appears every time until the user turns it off in Settings. A connection through an iPhone's Personal Hotspot counts as mobile data.
 
 ### 3.5 Results and history
 
@@ -83,8 +86,8 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ### 3.7 About and privacy
 
-- **In the app.** Settings has an About page with the version, a link to the source repository, the licence, and the privacy text.
-- **Privacy policy.** It is a document in this repository.
+- **In the app.** An About page shows the version, the address of the source repository, the licence, and the privacy text. On iPhone and iPad it is in Settings. On the Mac it is the app's own About window, as in Apple's apps.
+- **Privacy policy.** It is a document in this repository, in English only, and the app shows it untranslated.
 
 ## 4. Technology
 
@@ -112,21 +115,22 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ## 6. Technical notes
 
-These are the facts the design rests on, checked on 26 November 2026. Terms and addresses change, so re-check before relying on one.
+These are the facts the design rests on, checked on 26 and 27 November 2026. Terms and addresses change, so re-check before relying on one.
 
 - The draft: <https://datatracker.ietf.org/doc/draft-ietf-ippm-responsiveness/>.
-- Apple's settings address is `https://mensura.cdn-apple.com/api/v1/gm/config`. Apple publishes no terms for other apps using it.
+- Apple's settings address is `https://mensura.cdn-apple.com/api/v1/gm/config`. Apple publishes no terms for other apps using it. It leads to different networks by place and by hour, and one of them offers only HTTP/1.1.
 - Open client implementation: `cloudflare/networkquality-rs` (Rust). Its calculations match the draft; its control logic is incomplete.
 
 **What URLSession cannot do**
 
 - It uses HTTP/2 only over HTTPS. The draft allows a test over plain HTTP.
+- Over HTTP/1.1 a timing request cannot share a busy connection, so the draft lets a client use the system's own round-trip estimate instead. URLSession does not give it, so responsiveness can be measured only over HTTP/2.
 - When a server's settings contain `test_endpoint`, the draft says the client MUST connect to that machine while forming its requests from the addresses as written. URLSession offers no way to choose where a name leads. Apple's settings contain the field.
 - The draft says the client SHOULD keep the data waiting to be sent on a connection to about 5 ms' worth. URLSession gives no access to that setting. Timing requests on a busy upload connection wait behind that data, so responsiveness during upload can read worse than the line is.
 - It counts upload bytes when it hands them to the system, not when they leave the device. This was measured; Apple's documentation does not say. At 2 Mbit/s, the upload speed was off by up to about 20% for this reason.
 
 **Platform rules**
 
-- With `NSAllowsLocalNetworking` set, the system allows plain HTTP, and lets an app accept a certificate it cannot verify, only for an IP address, a name without dots or a name ending in `.local`.
+- With `NSAllowsLocalNetworking` set, the system allows plain HTTP, and lets an app accept a certificate it cannot verify, only for a private IP address, a name without dots or a name ending in `.local`. Apple's documentation says only "IP addresses"; the limit to private ones was measured.
 - The first connection to a device on the same Wi-Fi or Ethernet network brings the Local Network permission prompt, whatever its address looks like, and the system remembers the answer.
 - Reading the Wi-Fi network's name needs location permission.

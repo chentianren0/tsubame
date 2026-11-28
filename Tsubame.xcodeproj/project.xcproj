@@ -34,6 +34,7 @@
     },
     { "kind": "folder", "path": "TsubameTests", "target-membership": [ "TsubameTests" ] },
     { "kind": "folder", "path": "TsubameUITests", "target-membership": [ "TsubameUITests" ] },
+    { "kind": "folder", "path": "docs/privacy", "target-membership": [ "Tsubame" ] },
     {
       "kind": "group",
       "name": "Products",
