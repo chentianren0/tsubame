@@ -32,7 +32,7 @@ public struct TestResult: Sendable, Codable, Hashable {
     }
 }
 
-/// A number that a test measures. The classic test (issue 4) and the Responsiveness test (issue 5) define how.
+/// A number that a test measures. The classic test (#23) and the Responsiveness test (#24) define how.
 ///
 /// Each case says the metric's unit and what its readings are.
 public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseIterable {
@@ -42,7 +42,7 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     /// Upload speed, in megabits per second. Readings: the average each second.
     case uploadSpeed
 
-    /// Ping before any load, in milliseconds. Classic test. Readings: its 20 readings.
+    /// Ping before any load, in milliseconds. Classic test. Readings: its readings, 20 when none failed.
     case ping
     /// Jitter, in milliseconds. Classic test. Readings: none of its own; they are the ping's.
     case jitter
@@ -52,45 +52,49 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     case uploadBusyPing
 
     /// Responsiveness while the download loads the line, in round trips per minute. Responsiveness test.
-    /// Readings: the result of each second in which one is computed.
+    /// Readings: the result of each second that has one.
     case downloadResponsiveness
-    /// The TCP handshake of a new connection while the download runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// The TCP handshake of a new connection while the download runs, in milliseconds. Its value is the trimmed mean
+    /// behind the final responsiveness. Readings: every timing request of the download.
     case downloadTCPHandshake
     /// The TLS handshake of a new connection while the download runs, divided by its number of round trips,
-    /// in milliseconds. Readings: its trimmed mean each time a responsiveness result is computed.
+    /// in milliseconds. Its value is the trimmed mean behind the final responsiveness.
+    /// Readings: every timing request of the download.
     case downloadTLSHandshake
-    /// A request on a new connection while the download runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a new connection while the download runs, in milliseconds. Its value is the trimmed mean behind
+    /// the final responsiveness. Readings: every timing request of the download.
     case downloadNewConnectionRequest
-    /// A request on a connection that carries the download, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a connection that carries the download, in milliseconds. Its value is the trimmed mean behind
+    /// the final responsiveness. Readings: every timing request of the download.
     case downloadLoadConnectionRequest
 
     /// Responsiveness while the upload loads the line, in round trips per minute. Responsiveness test.
-    /// Readings: the result of each second in which one is computed.
+    /// Readings: the result of each second that has one.
     case uploadResponsiveness
-    /// The TCP handshake of a new connection while the upload runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// The TCP handshake of a new connection while the upload runs, in milliseconds. Its value is the trimmed mean
+    /// behind the final responsiveness. Readings: every timing request of the upload.
     case uploadTCPHandshake
     /// The TLS handshake of a new connection while the upload runs, divided by its number of round trips,
-    /// in milliseconds. Readings: its trimmed mean each time a responsiveness result is computed.
+    /// in milliseconds. Its value is the trimmed mean behind the final responsiveness.
+    /// Readings: every timing request of the upload.
     case uploadTLSHandshake
-    /// A request on a new connection while the upload runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a new connection while the upload runs, in milliseconds. Its value is the trimmed mean behind
+    /// the final responsiveness. Readings: every timing request of the upload.
     case uploadNewConnectionRequest
-    /// A request on a connection that carries the upload, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a connection that carries the upload, in milliseconds. Its value is the trimmed mean behind
+    /// the final responsiveness. Readings: every timing request of the upload.
     case uploadLoadConnectionRequest
 
     /// Idle delay, in milliseconds. Responsiveness test. Readings: none of its own; they are in its three times.
     case idleDelay
-    /// The TCP handshake of a new connection before any load, in milliseconds. Readings: its 20 readings.
+    /// The TCP handshake of a new connection before any load, in milliseconds. Its value is the trimmed mean of its
+    /// readings. Readings: its 8 readings.
     case idleTCPHandshake
     /// The TLS handshake of a new connection before any load, divided by its number of round trips, in milliseconds.
-    /// Readings: its 20 readings.
+    /// Its value is the trimmed mean of its readings. Readings: its 8 readings.
     case idleTLSHandshake
-    /// A request on a new connection before any load, in milliseconds. Readings: its 20 readings.
+    /// A request on a new connection before any load, in milliseconds. Its value is the trimmed mean of its readings.
+    /// Readings: its 8 readings.
     case idleRequest
 }
 
