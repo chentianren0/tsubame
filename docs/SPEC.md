@@ -85,7 +85,7 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ### 3.7 About and privacy
 
-- **In the app.** Settings has an About page with the version, a link to the source repository, the licence, and the privacy text.
+- **In the app.** An About page shows the version, a link to the source repository, the licence, and the privacy text. On iPhone and iPad it is in Settings. On the Mac it is the app's own About window, as in Apple's apps.
 - **Privacy policy.** It is a document in this repository, in English only, and the app shows it untranslated.
 
 ## 4. Technology
