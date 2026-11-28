@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "comment" : "In History, below a result's date: the server, then the kind of connection, such as Apple · Wi-Fi.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ (%@)" : {
       "comment" : "On the About page: the app's version, then its build number in parentheses, for example 1.0 (1).",
       "localizations" : {
@@ -15,19 +26,14 @@
     "%@ Mbps" : {
       "comment" : "A speed in megabits per second, such as 412.3 Mbps."
     },
+    "%@ megabits per second" : {
+      "comment" : "A speed as VoiceOver reads it, such as 412.3 megabits per second."
+    },
+    "%@ round trips per minute" : {
+      "comment" : "Responsiveness as VoiceOver reads it, such as 1,250 round trips per minute."
+    },
     "%@ RPM" : {
       "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
-    },
-    "%@ · %@" : {
-      "comment" : "In History, below a result's date: the server, then the kind of connection, such as Apple · Wi-Fi.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$@"
-          }
-        }
-      }
     },
     "About" : {
       "comment" : "On iPhone and iPad: an item in Settings and the title of the page it opens, which shows the app's version, source code, licence and privacy policy."
@@ -53,9 +59,6 @@
     "Certificate" : {
       "comment" : "A row on the page of a result's server: whether the server's certificate was checked."
     },
-    "Classic" : {
-      "comment" : "The name of the classic download and upload test, on a result's page."
-    },
     "Confidence" : {
       "comment" : "A row on the page of a speed or a responsiveness: how sure the number is, high, medium or low."
     },
@@ -65,11 +68,14 @@
     "Continue" : {
       "comment" : "The button that closes the welcome screen."
     },
-    "Couldn't Delete" : {
+    "Couldn't Delete Results" : {
       "comment" : "The title of the alert shown when results in History cannot be deleted."
     },
     "Couldn't Export Results" : {
       "comment" : "The title of the alert shown when the results in History cannot be exported."
+    },
+    "Data Used" : {
+      "comment" : "A row on a result's page: all the data the test received and sent."
     },
     "Delete" : {
       "comment" : "An item in the menu of a result in History that deletes the result."
@@ -79,6 +85,9 @@
     },
     "Delete all results?" : {
       "comment" : "The title of the alert that confirms deleting every result in History."
+    },
+    "Delete All Results…" : {
+      "comment" : "An item in the Edit menu on the Mac that deletes every result in History, after a confirmation."
     },
     "Delete All…" : {
       "comment" : "An item in History's menu that deletes every result, after a confirmation."
@@ -90,13 +99,13 @@
       "comment" : "On the page of a result's server: the address the test downloads from."
     },
     "Downloaded" : {
-      "comment" : "A row on a result's page: the data the test received."
+      "comment" : "A row on the page of the download speed: the data the test received."
     },
     "Duration" : {
       "comment" : "A row on a result's page: how long the test took."
     },
-    "Each reading's time is counted from the start of the test." : {
-      "comment" : "Below the readings behind one number of a result."
+    "Export Results…" : {
+      "comment" : "An item in the File menu on the Mac that exports every result in History as a JSON file."
     },
     "Export…" : {
       "comment" : "An item in History's menu that exports every result as a JSON file."
@@ -177,7 +186,7 @@
       "comment" : "A time behind responsiveness or idle delay: the time a small request takes on a connection made for it."
     },
     "Responsiveness" : {
-      "comment" : "A number on a result's page, under Download or Upload: how quickly the connection reacts while it is loaded, in round trips per minute.\nThe name of Apple's Responsiveness test, on a result's page."
+      "comment" : "A number on a result's page, under Download or Upload: how quickly the connection reacts while it is loaded, in round trips per minute."
     },
     "RPM" : {
       "comment" : "The unit of responsiveness, round trips per minute, beside the axis of a chart."
@@ -209,9 +218,6 @@
     "Test" : {
       "comment" : "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."
     },
-    "Test Type" : {
-      "comment" : "A row on a result's page: which of the two tests ran, Responsiveness or Classic."
-    },
     "The results of your tests appear here." : {
       "comment" : "The description of History when it holds no result."
     },
@@ -221,11 +227,11 @@
     "The server you test against sees your IP address." : {
       "comment" : "On the welcome screen: the one sentence on privacy, above the link to the privacy policy."
     },
-    "Time" : {
-      "comment" : "The horizontal axis of a chart of readings, for VoiceOver: when each reading was taken."
-    },
     "Time per Round Trip" : {
       "comment" : "A row on the page of a responsiveness: the same number as the time one round trip takes, in milliseconds."
+    },
+    "Time Since the Test Started" : {
+      "comment" : "The title of the time axis of a chart of readings: each reading's time is counted from the start of the test."
     },
     "Times" : {
       "comment" : "The heading, on the page of a responsiveness or the idle delay, of the times the number combines."
@@ -252,7 +258,7 @@
       "comment" : "On the page of a result's server: the address the test uploads to."
     },
     "Uploaded" : {
-      "comment" : "A row on a result's page: the data the test sent."
+      "comment" : "A row on the page of the upload speed: the data the test sent."
     },
     "Version" : {
       "comment" : "On the About page: the label of the app's version."

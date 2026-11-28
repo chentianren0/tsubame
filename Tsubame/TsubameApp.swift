@@ -24,6 +24,7 @@ struct TsubameApp: App {
         .commands {
             AboutCommands()
             TestCommands()
+            HistoryCommands()
         }
         .modelContainer(store)
 

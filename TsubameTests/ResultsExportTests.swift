@@ -7,7 +7,9 @@ import TsubameEngine
 @MainActor
 struct ResultsExportTests {
     /// The file's form, written out by hand. When this test fails because the
-    /// form changed, raise the version in `ResultsExport`.
+    /// form changed, raise the version in `ResultsExport`. Once the app has
+    /// shipped, such a change may also break results already stored, which a
+    /// new version does not mend: see `StoredResult`.
     @Test func exportHasItsDocumentedForm() throws {
         let newer = StoredResult(
             TestResult(

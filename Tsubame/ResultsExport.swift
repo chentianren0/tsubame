@@ -31,15 +31,6 @@ nonisolated struct ResultsExport: Codable, Transferable {
             .map { Entry(connection: $0.connection, test: $0.result) }
     }
 
-    /// Reads a file in this form.
-    init(json: Data) throws {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { decoder in
-            try Self.dateFormat.parse(decoder.singleValueContainer().decode(String.self))
-        }
-        self = try decoder.decode(Self.self, from: json)
-    }
-
     /// The file's contents.
     func json() throws -> Data {
         let encoder = JSONEncoder()
@@ -79,7 +70,11 @@ extension ResultsExport {
         guard let url = Bundle.main.url(forResource: "SampleResults", withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)
         }
-        return try ResultsExport(json: Data(contentsOf: url))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            try dateFormat.parse(decoder.singleValueContainer().decode(String.self))
+        }
+        return try decoder.decode(ResultsExport.self, from: Data(contentsOf: url))
     }
 }
 #endif

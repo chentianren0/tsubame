@@ -104,36 +104,52 @@ extension Metric {
         }
     }
 
-    /// A value of the metric, in its unit, such as "412.3 Mbps".
-    func text(_ value: Double) -> Text {
+    /// Whether the metric is a speed, which leads its direction on a result's page.
+    var isSpeed: Bool {
+        self == .downloadSpeed || self == .uploadSpeed
+    }
+
+    /// A value of the metric in its unit, such as "412.3 Mbps", or "No Value"
+    /// for a number that was measured but has no value. VoiceOver reads the
+    /// unit in words.
+    func text(_ value: Double?) -> Text {
+        guard let value else { return .noValue }
         switch self {
         case .downloadSpeed, .uploadSpeed:
-            Text("\(value, format: .number.precision(.fractionLength(1))) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
+            // One decimal, and two significant digits below 1 Mbps, so that a
+            // very slow line does not read 0.0.
+            let number: FloatingPointFormatStyle<Double> = value < 1
+                ? .number.precision(.significantDigits(1...2))
+                : .number.precision(.fractionLength(1))
+            return Text("\(value, format: number) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
+                .accessibilityLabel(Text("\(value, format: number) megabits per second", comment: "A speed as VoiceOver reads it, such as 412.3 megabits per second."))
         case .downloadResponsiveness, .uploadResponsiveness:
-            Text("\(value, format: .number.precision(.fractionLength(0))) RPM", comment: "Responsiveness in round trips per minute, such as 1,250 RPM.")
+            let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
+            return Text("\(value, format: number) RPM", comment: "Responsiveness in round trips per minute, such as 1,250 RPM.")
+                .accessibilityLabel(Text("\(value, format: number) round trips per minute", comment: "Responsiveness as VoiceOver reads it, such as 1,250 round trips per minute."))
         case .ping, .jitter, .downloadBusyPing, .uploadBusyPing,
              .downloadTCPHandshake, .downloadTLSHandshake, .downloadNewConnectionRequest, .downloadLoadConnectionRequest,
              .uploadTCPHandshake, .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest,
              .idleDelay, .idleTCPHandshake, .idleTLSHandshake, .idleRequest:
-            Self.millisecondsText(value)
+            return Self.millisecondsText(value)
         }
     }
 
-    /// A responsiveness also given as milliseconds: the time of one round trip.
-    func millisecondsText(_ value: Double) -> Text? {
-        guard self == .downloadResponsiveness || self == .uploadResponsiveness, value > 0 else { return nil }
+    /// A responsiveness as the time of one round trip, in milliseconds.
+    func roundTripText(_ value: Double?) -> Text? {
+        guard self == .downloadResponsiveness || self == .uploadResponsiveness, let value, value > 0 else { return nil }
         return Self.millisecondsText(60_000 / value)
     }
 
     private static func millisecondsText(_ milliseconds: Double) -> Text {
-        Text(
-            Measurement(value: milliseconds, unit: UnitDuration.milliseconds),
-            format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1)))
-        )
+        let measurement = Measurement(value: milliseconds, unit: UnitDuration.milliseconds)
+        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+        return Text(measurement, format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: number))
+            .accessibilityLabel(Text(measurement, format: .measurement(width: .wide, usage: .asProvided, numberFormatStyle: number)))
     }
 }
 
-extension Text {
+private extension Text {
     /// In place of a number that a test measured but that has no value.
     static var noValue: Text {
         Text("No Value", comment: "In place of a number that a test measured but that has no value, in History and on a result's page.")
@@ -166,38 +182,30 @@ extension ConnectionKind {
     }
 }
 
-/// The two tests (spec 3.1).
-enum TestKind {
-    case responsiveness
-    case classic
-
-    var name: LocalizedStringResource {
-        switch self {
-        case .responsiveness:
-            LocalizedStringResource("Responsiveness", comment: "The name of Apple's Responsiveness test, on a result's page.")
-        case .classic:
-            LocalizedStringResource("Classic", comment: "The name of the classic download and upload test, on a result's page.")
-        }
-    }
-}
-
 extension TestResult {
     /// The times behind a number that the result holds.
     func times(behind metric: Metric) -> [Metric] {
         metric.times.filter { metrics[$0] != nil }
     }
 
-    /// The test that ran, which the result's numbers tell: a classic result
-    /// holds a ping.
-    var test: TestKind {
-        metrics[.ping] != nil ? .classic : .responsiveness
+    /// The data the test moved in a speed's direction, with its name, which
+    /// the speed's page shows.
+    func data(of metric: Metric) -> (name: LocalizedStringResource, bytes: Int64)? {
+        switch metric {
+        case .downloadSpeed:
+            (LocalizedStringResource("Downloaded", comment: "A row on the page of the download speed: the data the test received."), bytesReceived)
+        case .uploadSpeed:
+            (LocalizedStringResource("Uploaded", comment: "A row on the page of the upload speed: the data the test sent."), bytesSent)
+        default:
+            nil
+        }
     }
 
-    /// Whether the classic test ran against a server in Apple's format. It
-    /// does when the server does not offer HTTP/2, so responsiveness was not
-    /// measured (issue 24).
+    /// Whether the classic test ran against a server in Apple's format, as it
+    /// does when the server does not offer HTTP/2 (issue 24), so that
+    /// responsiveness was not measured. A classic result holds a ping.
     var isClassicInPlaceOfResponsiveness: Bool {
-        guard test == .classic else { return false }
+        guard metrics[.ping] != nil else { return false }
         switch server.kind {
         case .apple, .appleFormat:
             return true

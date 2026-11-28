@@ -8,13 +8,13 @@ import UniformTypeIdentifiers
 /// exports them as JSON.
 struct HistoryView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(StoredResult.list) private var results: [StoredResult]
+    @Query(sort: \StoredResult.date, order: .reverse) private var results: [StoredResult]
 
     @State private var exportFile: ResultsExport?
     @State private var isExporting = false
     @State private var isConfirmingDeleteAll = false
-    @State private var exportError: (any Error)?
-    @State private var deleteError: (any Error)?
+    @State private var exportFailed = false
+    @State private var deleteFailed = false
 
     var body: some View {
         NavigationStack {
@@ -79,14 +79,16 @@ struct HistoryView: View {
                 }
                 #endif
             }
-            // An alert, not a dialog: a dialog that is a popover would point
-            // at the menu's button, which the system's overflow menu does
-            // not let it reach.
+            // Delete All confirms in an alert, not a dialog: a dialog that is a
+            // popover would point at the menu's button, which the system's
+            // overflow menu does not let it reach.
             .alert(
                 Text("Delete all results?", comment: "The title of the alert that confirms deleting every result in History."),
                 isPresented: $isConfirmingDeleteAll
             ) {
-                Button(role: .destructive) {
+                // Not in the destructive style: the user chose to delete all
+                // (HIG, Alerts).
+                Button {
                     delete(results)
                 } label: {
                     Text("Delete All Results", comment: "The button in the alert that confirms deleting every result in History.")
@@ -100,26 +102,29 @@ struct HistoryView: View {
                 defaultFilename: String(localized: "Tsubame Results", comment: "The suggested name of the file that History exports.")
             ) { outcome in
                 exportFile = nil
-                if case .failure(let error) = outcome {
-                    exportError = error
+                if case .failure = outcome {
+                    exportFailed = true
                 }
             } onCancellation: {
                 exportFile = nil
             }
+            // The titles alone: the system's error text is not written for
+            // the user.
             .alert(
-                LocalizedStringResource("Couldn't Export Results", comment: "The title of the alert shown when the results in History cannot be exported."),
-                item: $exportError
-            ) { _ in
-            } message: { error in
-                Text(error.localizedDescription)
-            }
+                Text("Couldn't Export Results", comment: "The title of the alert shown when the results in History cannot be exported."),
+                isPresented: $exportFailed
+            ) {}
             .alert(
-                LocalizedStringResource("Couldn't Delete", comment: "The title of the alert shown when results in History cannot be deleted."),
-                item: $deleteError
-            ) { _ in
-            } message: { error in
-                Text(error.localizedDescription)
-            }
+                Text("Couldn't Delete Results", comment: "The title of the alert shown when results in History cannot be deleted."),
+                isPresented: $deleteFailed
+            ) {}
+            #if os(macOS)
+            .focusedSceneValue(\.history, HistoryCommandActions(
+                hasResults: !results.isEmpty,
+                export: export,
+                deleteAll: { isConfirmingDeleteAll = true }
+            ))
+            #endif
         }
     }
 
@@ -127,8 +132,7 @@ struct HistoryView: View {
     @ViewBuilder
     private var menuItems: some View {
         Button {
-            exportFile = ResultsExport(results)
-            isExporting = true
+            export()
         } label: {
             Label {
                 Text("Export…", comment: "An item in History's menu that exports every result as a JSON file.")
@@ -160,11 +164,22 @@ struct HistoryView: View {
         #endif
     }
 
+    private func export() {
+        exportFile = ResultsExport(results)
+        isExporting = true
+    }
+
+    /// Deletes results. If the deletion cannot be saved, it is discarded, so
+    /// that what History shows stays what the store holds.
     private func delete(_ results: [StoredResult]) {
+        for result in results {
+            modelContext.delete(result)
+        }
         do {
-            try modelContext.deleteResults(results)
+            try modelContext.save()
         } catch {
-            deleteError = error
+            modelContext.rollback()
+            deleteFailed = true
         }
     }
 
@@ -187,27 +202,44 @@ struct HistoryView: View {
 private struct ResultRow: View {
     let stored: StoredResult
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(stored.date, format: .dateTime.day().month().year().hour().minute())
                 .font(.headline)
             Group {
                 if let connection = stored.connection {
+                    let server = stored.server.shortName
+                    let kind = String(localized: connection.name)
                     Text(
-                        "\(stored.server.shortName) · \(String(localized: connection.name))",
+                        "\(server) · \(kind)",
                         comment: "In History, below a result's date: the server, then the kind of connection, such as Apple · Wi-Fi."
                     )
+                    // A list, so that VoiceOver pauses between the two and
+                    // does not read the dot.
+                    .accessibilityLabel(Text([server, kind].formatted(.list(type: .and, width: .narrow))))
                 } else {
                     Text(stored.server.shortName)
                 }
             }
             .foregroundStyle(.secondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    speeds
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    speeds
+            // Side by side, each on one line, so that no number breaks
+            // across lines; one above the other at the accessibility sizes,
+            // where two do not fit on a line. (A ViewThatFits here chooses
+            // before the row's width is known.)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        speeds
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    HStack(spacing: 12) {
+                        speeds
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 }
             }
             .font(.subheadline)
@@ -221,11 +253,13 @@ private struct ResultRow: View {
     }
 
     private func speed(_ speed: Double?, of metric: Metric, systemImage: String) -> some View {
-        let value = speed.map(metric.text) ?? .noValue
-        return Label {
-            value
-        } icon: {
+        let value = metric.text(speed)
+        // Not a Label: in a list row at the accessibility sizes, a label
+        // wraps its title under its icon.
+        return HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: systemImage)
+                .foregroundStyle(.tint)
+            value
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(metric.group.title))

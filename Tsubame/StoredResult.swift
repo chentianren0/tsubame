@@ -4,10 +4,22 @@ import TsubameEngine
 
 /// A result kept in History (spec 3.5): what the engine measured, and the kind
 /// of connection the test ran on, which the engine does not know.
+///
+/// The store keeps `result` and `server` in the engine's own `Codable` form,
+/// and reads them back with the engine's types of the day. Once the app has
+/// shipped, results already stored must keep decoding:
+/// - Safe: a new optional property in the engine's types, a new case of an
+///   enum, and a new property of this model that is optional or has a default.
+/// - Breaks stored results: a new property that is not optional, a property,
+///   case or associated-value label renamed or removed, a type changed. A
+///   result that no longer decodes cannot be shown or exported; a server that
+///   no longer decodes breaks History's list.
+/// `SampleResults.json` is the guard: the store test decodes it, so keep the
+/// file of the shipped version as it is.
 @Model
 final class StoredResult {
     // What History's list shows, copied from the result into properties of
-    // their own, so that the list reads them without decoding each result.
+    // their own, so that the list reads neither the result nor its readings.
 
     /// When the test started. History sorts by it.
     private(set) var date: Date
@@ -22,12 +34,10 @@ final class StoredResult {
     /// Wi-Fi, mobile or wired.
     private(set) var connection: ConnectionKind?
 
-    /// What the test measured, with its own copy of the server's details, so
-    /// that editing or deleting a server does not change it. It can hold
-    /// thousands of readings.
-    ///
-    /// It is stored in the engine's own `Codable` form, as JSON.
-    @Attribute(.codable) private(set) var result: TestResult
+    /// What the test measured, in a model of its own. History's query
+    /// fetches every column of this model, and a related model is read only
+    /// when it is used, so the list never reads a result's readings.
+    @Relationship(deleteRule: .cascade) private var measured: StoredTestResult
 
     init(_ result: TestResult, connection: ConnectionKind?) {
         date = result.date
@@ -35,6 +45,24 @@ final class StoredResult {
         downloadSpeed = result.metrics[.downloadSpeed]?.value
         uploadSpeed = result.metrics[.uploadSpeed]?.value
         self.connection = connection
+        measured = StoredTestResult(result)
+    }
+
+    /// What the test measured, with its own copy of the server's details, so
+    /// that editing or deleting a server does not change it. It can hold
+    /// thousands of readings.
+    var result: TestResult {
+        measured.result
+    }
+}
+
+/// The engine's result of a test kept in History, in its own `Codable` form,
+/// as JSON. Only its `StoredResult` refers to it.
+@Model
+final class StoredTestResult {
+    @Attribute(.codable) private(set) var result: TestResult
+
+    init(_ result: TestResult) {
         self.result = result
     }
 }
@@ -44,30 +72,4 @@ nonisolated enum ConnectionKind: String, Codable {
     case wifi
     case mobile
     case wired
-}
-
-extension StoredResult {
-    /// History's list, newest first. It fetches only what the list shows, so
-    /// that a result's readings are read and decoded only when its page opens.
-    static var list: FetchDescriptor<StoredResult> {
-        var descriptor = FetchDescriptor<StoredResult>(sortBy: [SortDescriptor(\.date, order: .reverse)])
-        descriptor.propertiesToFetch = [\.date, \.server, \.downloadSpeed, \.uploadSpeed, \.connection]
-        return descriptor
-    }
-}
-
-extension ModelContext {
-    /// Deletes results from History. If the deletion cannot be saved, it is
-    /// discarded, so that what the app shows stays what the store holds.
-    func deleteResults(_ results: some Sequence<StoredResult>) throws {
-        for result in results {
-            delete(result)
-        }
-        do {
-            try save()
-        } catch {
-            rollback()
-            throw error
-        }
-    }
 }

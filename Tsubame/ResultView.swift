@@ -1,9 +1,10 @@
 import SwiftUI
 import TsubameEngine
 
-/// The page for one result (spec 3.5): the test's main numbers first, then
-/// the test, the server, the connection, the duration and the data used.
-/// Each number opens to the times behind it and its readings.
+/// The page for one result (spec 3.5): the test's main numbers first, each
+/// direction led by its speed, then the server, the connection, the duration
+/// and the data used. Each number opens to its readings and the times behind
+/// it; which numbers there are shows which test ran.
 struct ResultView: View {
     let result: TestResult
     let connection: ConnectionKind?
@@ -24,11 +25,6 @@ struct ResultView: View {
             }
 
             Section {
-                LabeledContent {
-                    Text(result.test.name)
-                } label: {
-                    Text("Test Type", comment: "A row on a result's page: which of the two tests ran, Responsiveness or Classic.")
-                }
                 ServerRow(server: result.server)
                 if let connection {
                     LabeledContent {
@@ -42,15 +38,11 @@ struct ResultView: View {
                 } label: {
                     Text("Duration", comment: "A row on a result's page: how long the test took.")
                 }
+                // Each speed's page shows the data of its direction.
                 LabeledContent {
-                    Text(result.bytesReceived, format: .byteCount(style: .file))
+                    Text(result.bytesReceived + result.bytesSent, format: .byteCount(style: .file))
                 } label: {
-                    Text("Downloaded", comment: "A row on a result's page: the data the test received.")
-                }
-                LabeledContent {
-                    Text(result.bytesSent, format: .byteCount(style: .file))
-                } label: {
-                    Text("Uploaded", comment: "A row on a result's page: the data the test sent.")
+                    Text("Data Used", comment: "A row on a result's page: all the data the test received and sent.")
                 }
             } footer: {
                 if result.isClassicInPlaceOfResponsiveness {
