@@ -43,6 +43,26 @@ struct Speed {
     }
 }
 
+/// The size of the next upload body: one whose request takes a quarter of a second plus the ping, at the rate at
+/// which the last request sent its body; at most twice the last body; and between 16 KiB and 20 MiB, to the nearest
+/// byte.
+///
+/// A request waits about a ping for its answer, so a quarter of a second alone would leave a long path too little
+/// time to send in. Doubling at most, one body that went fast, as through a buffer on the path, cannot start a body
+/// too large to end in time.
+///
+/// - Parameters:
+///   - size: The last body's size, in bytes.
+///   - sent: The bytes that the last request sent: nothing, when a server answered before the body started.
+///   - time: What the last request took: from sending it to the later of the end of sending and the end of its answer.
+///   - ping: The ping measured before the load, or zero when there is none.
+func nextUploadBodySize(after size: Int, sent: Int64, took time: Duration, ping: Duration) -> Int {
+    // A request that took no time at all would allow any size; it is held to twice the last.
+    let atLastRate = time > .zero ? Double(sent) * ((Settings.uploadBodyTime + ping) / time) : .infinity
+    let next = min(atLastRate, 2 * Double(size))
+    return Int(min(max(next, Double(Settings.smallestUploadBody)), Double(Settings.largestUploadBody)).rounded())
+}
+
 /// A rate in megabits per second, where a megabit is 1,000,000 bits.
 func megabitsPerSecond(_ bytes: Int64, in duration: Duration) -> Double {
     Double(bytes) * 8 / 1_000_000 / (duration / .seconds(1))

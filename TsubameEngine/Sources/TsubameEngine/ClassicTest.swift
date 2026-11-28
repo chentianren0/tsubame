@@ -31,8 +31,11 @@ struct ClassicTest: Sendable {
 
     func run() async throws -> TestResult {
         let pings = try await ping()
-        let download = try await measure(.download)
-        let upload = try await measure(.upload)
+        let ping = MetricResult(value: trimmedMean(of: pings.readings), confidence: nil, readings: pings.readings)
+        // The ping before the load sizes the upload bodies; there is none when every ping was answered wrongly.
+        let pingTime = Duration.milliseconds(ping.value ?? 0)
+        let download = try await measure(.download, ping: pingTime)
+        let upload = try await measure(.upload, ping: pingTime)
 
         let connections = [pings.connection] + download.connections + upload.connections
         return TestResult(
@@ -42,7 +45,7 @@ struct ClassicTest: Sendable {
             bytesSent: connections.reduce(0) { $0 + $1.bytesSent },
             bytesReceived: connections.reduce(0) { $0 + $1.bytesReceived },
             metrics: [
-                .ping: MetricResult(value: trimmedMean(of: pings.readings), confidence: nil, readings: pings.readings),
+                .ping: ping,
                 .jitter: MetricResult(value: jitter(of: pings.readings), confidence: nil, readings: []),
                 .downloadSpeed: download.speed,
                 .downloadBusyPing: download.busyPing,
@@ -77,7 +80,7 @@ struct ClassicTest: Sendable {
 
     /// One direction: one load connection, and one more each step up to 16, until the speed is stable or 20 steps
     /// have passed. Ping runs alongside on a connection of its own.
-    private func measure(_ direction: Direction) async throws -> Measured {
+    private func measure(_ direction: Direction, ping: Duration) async throws -> Measured {
         let begin = ContinuousClock.now
         let pinging = Connection(uncheckedHosts: uncheckedHosts)
         var loads: [Connection] = []
@@ -93,7 +96,7 @@ struct ClassicTest: Sendable {
             for step in 1...Settings.maximumSteps {
                 if loads.count < Settings.maximumLoadConnections {
                     let load = Connection(uncheckedHosts: uncheckedHosts)
-                    load.startLoading(direction, at: addresses.load(direction))
+                    load.startLoading(direction, at: addresses.load(direction), ping: ping)
                     loads.append(load)
                 }
                 try await Task.sleep(until: begin + Settings.step * step)

@@ -5,8 +5,7 @@ import Testing
 // (`draft-ietf-ippm-responsiveness`, sections 5.3.1, 5.4 and 5.4.1), on each side of each boundary.
 
 struct SpeedTests {
-    /// The body bytes that each load connection has moved by the end of steps 1 to 5. One more connection starts
-    /// each step, so a connection first appears at the end of its first second.
+    /// The body bytes that each load connection has moved by the end of steps 1 to 5, one more connection each step.
     let moved: [[Int64]] = [
         [1_000_000],
         [3_000_000, 1_000_000],
@@ -62,28 +61,42 @@ struct SpeedTests {
 }
 
 struct UploadBodyTests {
-    // Worked by hand from the rule: a body takes a quarter of a second at the rate of the body before it, at most
-    // twice that body, and between 16 KiB and 20 MiB.
+    // Worked by hand from the rule: a body's request takes a quarter of a second plus the ping, at the rate at which
+    // the last request sent its body; at most twice the last body; between 16 KiB and 20 MiB.
+    let kib = 1024
 
-    @Test func aBodyTakesAQuarterOfASecondAtTheLastRate() {
-        // 64 KiB took half a second: a quarter of a second at that rate is 32 KiB.
-        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.5) == 32 * 1024)
-        // 64 KiB took 0.2 s: 80 KiB, which is less than twice 64 KiB.
-        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.2) == 80 * 1024)
-        // Exactly a quarter of a second: the same size again.
-        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.25) == 64 * 1024)
+    @Test func aRequestTakesAQuarterOfASecondPlusThePing() {
+        // 64 KiB sent in half a second, with no ping: a quarter of a second at that rate is 32 KiB.
+        #expect(nextUploadBodySize(after: 64 * kib, sent: 65_536, took: .milliseconds(500), ping: .zero) == 32 * kib)
+        // 64 KiB sent in 0.2 s: 80 KiB, which is less than twice 64 KiB.
+        #expect(nextUploadBodySize(after: 64 * kib, sent: 65_536, took: .milliseconds(200), ping: .zero) == 80 * kib)
+        // With a ping of 300 ms, a request of 550 ms is a quarter of a second plus the ping: the same size again.
+        #expect(
+            nextUploadBodySize(after: 64 * kib, sent: 65_536, took: .milliseconds(550), ping: .milliseconds(300))
+                == 64 * kib
+        )
+    }
+
+    @Test func theRateIsWhatTheRequestSent() {
+        // A 64 KiB body of which 32 KiB went in a quarter of a second: 32 KiB.
+        #expect(nextUploadBodySize(after: 64 * kib, sent: 32_768, took: .milliseconds(250), ping: .zero) == 32 * kib)
+        // A request that sent nothing, as when a server answers before the body starts: the smallest body.
+        #expect(nextUploadBodySize(after: 64 * kib, sent: 0, took: .milliseconds(5), ping: .zero) == 16 * kib)
     }
 
     @Test func aBodyAtMostDoubles() {
-        // 64 KiB took 0.05 s: a quarter of a second at that rate would be 320 KiB, and twice 64 KiB is 128 KiB.
-        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.05) == 128 * 1024)
+        // 64 KiB sent in 0.05 s: 320 KiB at that rate, and twice 64 KiB is 128 KiB.
+        #expect(nextUploadBodySize(after: 64 * kib, sent: 65_536, took: .milliseconds(50), ping: .zero) == 128 * kib)
     }
 
     @Test func aBodyStaysBetween16KiBAnd20MiB() {
-        // 16 KiB took a second: 4 KiB at that rate, raised to 16 KiB.
-        #expect(Connection.nextBodySize(after: 16 * 1024, took: 1) == 16 * 1024)
-        // 16 MiB took 0.125 s: 32 MiB at that rate and twice the last, held to 20 MiB.
-        #expect(Connection.nextBodySize(after: 16 * 1024 * 1024, took: 0.125) == 20 * 1024 * 1024)
+        // 16 KiB sent in a second: 4 KiB at that rate, raised to 16 KiB.
+        #expect(nextUploadBodySize(after: 16 * kib, sent: 16_384, took: .seconds(1), ping: .zero) == 16 * kib)
+        // 16 MiB sent in 0.125 s: 32 MiB at that rate and twice the last, held to 20 MiB.
+        #expect(
+            nextUploadBodySize(after: 16 * 1024 * kib, sent: 16_777_216, took: .milliseconds(125), ping: .zero)
+                == 20 * 1024 * kib
+        )
     }
 }
 

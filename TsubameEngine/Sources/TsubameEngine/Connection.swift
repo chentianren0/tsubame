@@ -41,6 +41,8 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     private struct Load {
         let direction: Direction
         let address: URL
+        /// The ping measured before the load, which sizes the upload bodies.
+        let ping: Duration
     }
 
     private struct SmallRequestState {
@@ -122,8 +124,10 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
 
     /// Starts carrying load: a request in `direction` to `address`, and each time one ends without an error, the
     /// next one at once. A request that fails stops the load and sets ``failure``.
-    func startLoading(_ direction: Direction, at address: URL) {
-        let load = Load(direction: direction, address: address)
+    ///
+    /// The ping is the one measured before the load, or zero when there is none. It sizes the upload bodies.
+    func startLoading(_ direction: Direction, at address: URL, ping: Duration) {
+        let load = Load(direction: direction, address: address, ping: ping)
         let task = state.withLock { state -> URLSessionTask? in
             guard !state.isClosed else { return nil }
             state.load = load
@@ -234,17 +238,6 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     /// The body that every upload request takes a slice of: zeros, as large as the largest body.
     private static let uploadBody = Data(count: Settings.largestUploadBody)
 
-    /// The size of the next upload body: one that takes a quarter of a second at the rate at which the last body went,
-    /// at most twice the last body, and between 16 KiB and 20 MiB.
-    ///
-    /// Doubling at most, one body that went fast, as through a buffer on the path, cannot start a body too large to end
-    /// in time.
-    static func nextBodySize(after size: Int, took seconds: TimeInterval) -> Int {
-        let atLastRate = Double(size) * Settings.uploadBodyTime / seconds
-        let next = min(atLastRate, 2 * Double(size))
-        return Int(min(max(next, Double(Settings.smallestUploadBody)), Double(Settings.largestUploadBody)).rounded())
-    }
-
     /// A request to an address, with what every request asks.
     private static func request(_ method: String, to address: URL) -> URLRequest {
         var request = URLRequest(url: address)
@@ -335,14 +328,16 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         // request, whose time sizes the next upload body.
         guard let transaction = metrics.transactionMetrics.last,
               let start = transaction.requestStartDate,
-              let end = transaction.responseEndDate
+              let answered = transaction.responseEndDate
         else { return }
-        let seconds = end.timeIntervalSince(start)
         state.withLock { state in
             if state.smallRequests[task.taskIdentifier] != nil {
-                state.smallRequests[task.taskIdentifier]?.seconds = seconds
+                state.smallRequests[task.taskIdentifier]?.seconds = answered.timeIntervalSince(start)
             } else {
-                state.loadSeconds = seconds
+                // To the later of the end of sending the request and the end of its answer: a server that answers
+                // early answers before the body has gone.
+                let sent = transaction.requestEndDate ?? answered
+                state.loadSeconds = max(sent, answered).timeIntervalSince(start)
             }
         }
     }
@@ -375,9 +370,12 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
                 // Now that the server has answered, what the request sent is known to have arrived, and it counts in
                 // the second in which the request ends. A request that a server answers before the body starts ends
                 // with nothing sent, and counts nothing. A body sent again is counted once.
-                state.bytesUploaded += min(task.countOfBytesSent, Int64(state.bodySize))
+                let sent = min(task.countOfBytesSent, Int64(state.bodySize))
+                state.bytesUploaded += sent
                 if let seconds = state.loadSeconds {
-                    state.bodySize = Self.nextBodySize(after: state.bodySize, took: seconds)
+                    state.bodySize = nextUploadBodySize(
+                        after: state.bodySize, sent: sent, took: .seconds(seconds), ping: load.ping
+                    )
                 }
             }
             state.loadSeconds = nil

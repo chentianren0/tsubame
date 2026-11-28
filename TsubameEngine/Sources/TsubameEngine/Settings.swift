@@ -30,8 +30,8 @@ enum Settings {
     /// The shortest time from the start of one ping to the start of the next while the line is busy.
     static let busyPingInterval = Duration.milliseconds(100)
 
-    /// The time an upload body is sized to take, in seconds, at the rate at which the body before it went.
-    static let uploadBodyTime: TimeInterval = 0.25
+    /// The time, beyond the ping, that an upload body's request is sized to take at the rate of the request before it.
+    static let uploadBodyTime = Duration.milliseconds(250)
 
     /// The smallest upload body, and a connection's first: 16 KiB.
     static let smallestUploadBody = 16 * 1024
