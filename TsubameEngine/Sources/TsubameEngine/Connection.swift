@@ -3,9 +3,10 @@ import Synchronization
 
 /// One connection to a server: a URLSession of its own, and everything URLSession that the engine does.
 ///
-/// It makes two kinds of request. A load request moves a large body: once a connection carries load, it starts the
-/// next load request as soon as one ends without an error, until a request fails or the connection is closed.
-/// A small request moves almost nothing, and is timed.
+/// It makes two kinds of request. A load request is a download of a large answer, or an upload of a body sized to take
+/// about a quarter of a second. Once a connection carries load, it starts the next load request as soon as one ends
+/// without an error, until a request fails or the connection is closed. A small request moves almost nothing, and is
+/// timed.
 ///
 /// The connection is the delegate of each task it makes. Its session has no delegate of its own, so the session's
 /// challenges about the server's certificate come to the task's delegate too.
@@ -22,6 +23,13 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         var bytesSent: Int64 = 0
         /// The body bytes that its requests have received, as URLSession counts them.
         var bytesReceived: Int64 = 0
+        /// The body bytes that its upload requests sent and that are known to have arrived: what each request sent,
+        /// counted when it ends.
+        var bytesUploaded: Int64 = 0
+        /// The size of the upload body under way.
+        var bodySize = Settings.smallestUploadBody
+        /// The time of the load request under way, once its metrics have arrived.
+        var loadSeconds: TimeInterval?
         /// What its load requests ask for, while it carries load.
         var load: Load?
         /// Why its load stopped, when a load request failed.
@@ -96,11 +104,14 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         state.withLock { $0.bytesReceived }
     }
 
-    /// The body bytes that its requests have moved so far in a direction: received for download, sent for upload.
+    /// The body bytes that its load requests have moved so far in a direction: for download what URLSession has
+    /// received, and for upload what the requests that have ended sent, which only then is known to have arrived.
     func bytes(_ direction: Direction) -> Int64 {
-        switch direction {
-        case .download: bytesReceived
-        case .upload: bytesSent
+        state.withLock { state in
+            switch direction {
+            case .download: state.bytesReceived
+            case .upload: state.bytesUploaded
+            }
         }
     }
 
@@ -116,7 +127,7 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         let task = state.withLock { state -> URLSessionTask? in
             guard !state.isClosed else { return nil }
             state.load = load
-            return makeTask(Self.request(for: load))
+            return makeLoadTask(load, bodySize: state.bodySize)
         }
         task?.resume()
     }
@@ -196,31 +207,42 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         session.invalidateAndCancel()
     }
 
-    /// A task for a request, not yet started, with the connection as its delegate.
+    /// A task for a request, not yet started, with the connection as its delegate: an upload task when the request
+    /// has a body.
     ///
     /// It is made while the state is locked, so that `close()` cannot invalidate the session between the check that
     /// the connection is open and the making of the task.
-    private func makeTask(_ request: URLRequest) -> URLSessionTask {
-        let task = session.dataTask(with: request)
+    private func makeTask(_ request: URLRequest, body: Data? = nil) -> URLSessionTask {
+        let task = if let body { session.uploadTask(with: request, from: body) } else { session.dataTask(with: request) }
         task.delegate = self
         return task
     }
 
-    /// The request of a load request: a download, or an upload with its body.
-    private static func request(for load: Load) -> URLRequest {
+    /// The task of a load request: a download, or an upload of a body of `bodySize` bytes.
+    private func makeLoadTask(_ load: Load, bodySize: Int) -> URLSessionTask {
         switch load.direction {
         case .download:
-            return request("GET", to: load.address)
+            return makeTask(Self.request("GET", to: load.address))
         case .upload:
-            var request = request("POST", to: load.address)
-            // A body of a known length, read from a stream in the request, which URLSession starts sending with the
-            // headers. A stream given only through `needNewBodyStream` starts later, and on a short path an
-            // OpenSpeedTest server, which answers before it reads the body, then ended most requests with nothing sent.
-            request.httpBodyStream = UploadBody()
-            request.setValue(String(Settings.uploadBodySize), forHTTPHeaderField: "Content-Length")
+            var request = Self.request("POST", to: load.address)
             request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-            return request
+            // A slice of the one shared body, so that URLSession sets its length.
+            return makeTask(request, body: Self.uploadBody.prefix(bodySize))
         }
+    }
+
+    /// The body that every upload request takes a slice of: zeros, as large as the largest body.
+    private static let uploadBody = Data(count: Settings.largestUploadBody)
+
+    /// The size of the next upload body: one that takes a quarter of a second at the rate at which the last body went,
+    /// at most twice the last body, and between 16 KiB and 20 MiB.
+    ///
+    /// Doubling at most, one body that went fast, as through a buffer on the path, cannot start a body too large to end
+    /// in time.
+    static func nextBodySize(after size: Int, took seconds: TimeInterval) -> Int {
+        let atLastRate = Double(size) * Settings.uploadBodyTime / seconds
+        let next = min(atLastRate, 2 * Double(size))
+        return Int(min(max(next, Double(Settings.smallestUploadBody)), Double(Settings.largestUploadBody)).rounded())
     }
 
     /// A request to an address, with what every request asks.
@@ -285,15 +307,6 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         completionHandler(nil)
     }
 
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        needNewBodyStream completionHandler: @escaping @Sendable (InputStream?) -> Void
-    ) {
-        // URLSession asks for a new stream only to send an upload body again from its start.
-        completionHandler(UploadBody())
-    }
-
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         state.withLock { state in
             if !state.isClosed {
@@ -309,7 +322,7 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         totalBytesSent: Int64,
         totalBytesExpectedToSend: Int64
     ) {
-        // The same count as `countOfBytesSent`: bytes as URLSession hands them to the system.
+        // The same count as `countOfBytesSent`: bytes as URLSession hands them to the system, for the data used.
         state.withLock { state in
             if !state.isClosed {
                 state.bytesSent += bytesSent
@@ -318,12 +331,20 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        // The metrics arrive before the task ends, also for a cancelled task. Only small requests are timed.
+        // The metrics arrive before the task ends, also for a cancelled task. They time a small request, and a load
+        // request, whose time sizes the next upload body.
         guard let transaction = metrics.transactionMetrics.last,
               let start = transaction.requestStartDate,
               let end = transaction.responseEndDate
         else { return }
-        state.withLock { $0.smallRequests[task.taskIdentifier]?.seconds = end.timeIntervalSince(start) }
+        let seconds = end.timeIntervalSince(start)
+        state.withLock { state in
+            if state.smallRequests[task.taskIdentifier] != nil {
+                state.smallRequests[task.taskIdentifier]?.seconds = seconds
+            } else {
+                state.loadSeconds = seconds
+            }
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
@@ -350,74 +371,22 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
                 state.load = nil
                 return (nil, nil)
             }
-            return (nil, makeTask(Self.request(for: load)))
+            if load.direction == .upload {
+                // Now that the server has answered, what the request sent is known to have arrived, and it counts in
+                // the second in which the request ends. A request that a server answers before the body starts ends
+                // with nothing sent, and counts nothing. A body sent again is counted once.
+                state.bytesUploaded += min(task.countOfBytesSent, Int64(state.bodySize))
+                if let seconds = state.loadSeconds {
+                    state.bodySize = Self.nextBodySize(after: state.bodySize, took: seconds)
+                }
+            }
+            state.loadSeconds = nil
+            return (nil, makeLoadTask(load, bodySize: state.bodySize))
         }
         if let waiting {
             waiting.continuation.resume(returning: waiting.end)
         }
         nextTask?.resume()
-    }
-}
-
-/// The body of an upload request: 20 MiB of zeros, handed to URLSession at most 64 KiB at a time.
-///
-/// URLSession counts upload bytes when it takes them, ahead of what has left the device. From this stream it takes
-/// them in steps of about 256 KiB, and its lead of about 0.9 MB builds within a connection's first second, which is
-/// not counted. A `Data` body is taken in pieces of 1 MiB, and its lead of 2 to 3 MiB builds over several seconds:
-/// on a line of 2 Mbit/s that read as twice the speed.
-private final class UploadBody: InputStream {
-    private var remaining = Settings.uploadBodySize
-    private var status = Stream.Status.notOpen
-
-    init() {
-        super.init(data: Data())
-    }
-
-    override func open() {
-        status = .open
-    }
-
-    override func close() {
-        status = .closed
-    }
-
-    override var streamStatus: Stream.Status {
-        status == .open && remaining == 0 ? .atEnd : status
-    }
-
-    override var hasBytesAvailable: Bool {
-        remaining > 0
-    }
-
-    override func read(_ buffer: UnsafeMutablePointer<UInt8>, maxLength length: Int) -> Int {
-        let count = min(length, 64 * 1024, remaining)
-        buffer.update(repeating: 0, count: count)
-        remaining -= count
-        return count
-    }
-
-    override func getBuffer(
-        _ buffer: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>,
-        length: UnsafeMutablePointer<Int>
-    ) -> Bool {
-        false
-    }
-
-    override var delegate: (any StreamDelegate)? {
-        get { nil }
-        set {}
-    }
-
-    override func schedule(in runLoop: RunLoop, forMode mode: RunLoop.Mode) {}
-
-    override func remove(from runLoop: RunLoop, forMode mode: RunLoop.Mode) {}
-
-    override func property(forKey key: Stream.PropertyKey) -> Any? {
-        nil
-    }
-
-    override func setProperty(_ property: Any?, forKey key: Stream.PropertyKey) -> Bool {
-        false
     }
 }
 

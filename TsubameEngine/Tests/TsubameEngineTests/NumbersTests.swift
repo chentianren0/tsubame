@@ -15,23 +15,19 @@ struct SpeedTests {
         [9_000_000, 7_000_000, 6_000_000, 4_000_000, 2_000_000],
     ]
 
-    @Test func downloadAveragesTheLast4StepsOver4Seconds() {
-        // All bytes count. The totals are 1, 4, 10, 18 and 28 MB, and each average is its last 4 steps' bytes,
-        // times 8 bits, over 4 seconds, in the first 3 steps too: 1 MB over 4 s is 2 Mbit/s. At step 5 the bytes
-        // of step 1 leave the average: 27 MB over 4 s is 54 Mbit/s.
-        #expect(averages(.download) == [2, 8, 20, 36, 54])
-    }
-
-    @Test func uploadDoesNotCountAConnectionsFirstSecond() {
-        // What each connection had sent at the end of its first step is not counted: the counted totals are 0, 2, 6,
-        // 12 and 20 MB. At step 5 the first step leaves the average, but it counted nothing: 20 MB over 4 s.
-        #expect(averages(.upload) == [0, 4, 12, 24, 40])
+    @Test func averagesTheLast4StepsOver4Seconds() {
+        // The totals are 1, 4, 10, 18 and 28 MB, and each average is its last 4 steps' bytes, times 8 bits, over
+        // 4 seconds, in the first 3 steps too: 1 MB over 4 s is 2 Mbit/s. At step 5 the bytes of step 1 leave the
+        // average: 27 MB over 4 s is 54 Mbit/s.
+        var speed = Speed()
+        let averages = moved.enumerated().map { speed.addStep(moved: $1, at: Double($0 + 1)).value }
+        #expect(averages == [2, 8, 20, 36, 54])
     }
 
     @Test func aSteadyRateIsStableFromStep7() {
         // One connection moving 1,000,000 bytes each second averages 2, 4, 6 and then 8 Mbit/s. At step 6 the last
         // 4 averages are 6, 8, 8 and 8: a standard deviation of 0.87, more than 5% of 8. At step 7 they are all 8.
-        var speed = Speed(.download)
+        var speed = Speed()
         var stable: [Bool] = []
         for step in 1...7 {
             _ = speed.addStep(moved: [Int64(step) * 1_000_000], at: Double(step))
@@ -45,7 +41,7 @@ struct SpeedTests {
     @Test func aSpeedThatIsNotStableAfter20StepsIsOfMediumConfidence() {
         // A connection whose bytes grow as the square of the step: from step 4 the average is 16 × step − 32, so
         // at step 20 the last 4 are 240, 256, 272 and 288, with a standard deviation of 17.9, more than 5% of 288.
-        var speed = Speed(.download)
+        var speed = Speed()
         for step in 1...20 {
             _ = speed.addStep(moved: [Int64(step * step) * 1_000_000], at: Double(step))
         }
@@ -55,17 +51,39 @@ struct SpeedTests {
     }
 
     @Test func aDirectionThatMovedNoBytesHasNoSpeed() {
-        // Each upload connection sends only in its first second, which is not counted.
-        var speed = Speed(.upload)
+        // One more connection each step, up to 16, and none of them moves a byte: the test then fails, rather than
+        // give a speed of zero.
+        var speed = Speed()
         for step in 1...20 {
-            _ = speed.addStep(moved: Array(repeating: 1_000_000, count: step), at: Double(step))
+            _ = speed.addStep(moved: Array(repeating: 0, count: min(step, 16)), at: Double(step))
         }
         #expect(speed.result.value == nil)
     }
+}
 
-    private func averages(_ direction: Direction) -> [Double] {
-        var speed = Speed(direction)
-        return moved.enumerated().map { speed.addStep(moved: $1, at: Double($0 + 1)).value }
+struct UploadBodyTests {
+    // Worked by hand from the rule: a body takes a quarter of a second at the rate of the body before it, at most
+    // twice that body, and between 16 KiB and 20 MiB.
+
+    @Test func aBodyTakesAQuarterOfASecondAtTheLastRate() {
+        // 64 KiB took half a second: a quarter of a second at that rate is 32 KiB.
+        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.5) == 32 * 1024)
+        // 64 KiB took 0.2 s: 80 KiB, which is less than twice 64 KiB.
+        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.2) == 80 * 1024)
+        // Exactly a quarter of a second: the same size again.
+        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.25) == 64 * 1024)
+    }
+
+    @Test func aBodyAtMostDoubles() {
+        // 64 KiB took 0.05 s: a quarter of a second at that rate would be 320 KiB, and twice 64 KiB is 128 KiB.
+        #expect(Connection.nextBodySize(after: 64 * 1024, took: 0.05) == 128 * 1024)
+    }
+
+    @Test func aBodyStaysBetween16KiBAnd20MiB() {
+        // 16 KiB took a second: 4 KiB at that rate, raised to 16 KiB.
+        #expect(Connection.nextBodySize(after: 16 * 1024, took: 1) == 16 * 1024)
+        // 16 MiB took 0.125 s: 32 MiB at that rate and twice the last, held to 20 MiB.
+        #expect(Connection.nextBodySize(after: 16 * 1024 * 1024, took: 0.125) == 20 * 1024 * 1024)
     }
 }
 

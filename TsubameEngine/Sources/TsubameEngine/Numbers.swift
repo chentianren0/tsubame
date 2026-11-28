@@ -8,32 +8,18 @@ import Foundation
 
 /// The speed of one direction, worked out step by step (draft 5.4).
 struct Speed {
-    let direction: Direction
-    /// For each load connection, in the order they started, the bytes that are not counted.
-    private var uncounted: [Int64] = []
-    /// The bytes counted by the end of each step, all load connections together.
-    private var counted: [Int64] = []
+    /// The bytes moved by the end of each step, all load connections together.
+    private var totals: [Int64] = []
     /// The average rate of each step, in megabits per second, at the time the step ended.
     private(set) var readings: [Reading] = []
 
-    init(_ direction: Direction) {
-        self.direction = direction
-    }
-
-    /// Adds a step: the body bytes that each load connection has moved so far, in the order they started, and the
-    /// time at the end of the step. Returns the step's average rate.
-    ///
-    /// A connection first appears at the end of the step in which it started, its first second. For upload, what it
-    /// sent by then is not counted: URLSession counts upload bytes when it hands them to the system, and the lead
-    /// over what has left the device builds within that second.
+    /// Adds a step: the body bytes that each load connection has moved so far, and the time at the end of the step.
+    /// Returns the step's average rate.
     mutating func addStep(moved: [Int64], at time: TimeInterval) -> Reading {
-        for bytes in moved.dropFirst(uncounted.count) {
-            uncounted.append(direction == .upload ? bytes : 0)
-        }
-        let total = zip(moved, uncounted).reduce(Int64(0)) { $0 + $1.0 - $1.1 }
+        let total = moved.reduce(0, +)
         // The bytes of this step and the 3 before it, divided by 4 steps, in the first 3 steps too (draft 5.4).
-        let before = counted.count >= Settings.averagedSteps ? counted[counted.count - Settings.averagedSteps] : 0
-        counted.append(total)
+        let before = totals.count >= Settings.averagedSteps ? totals[totals.count - Settings.averagedSteps] : 0
+        totals.append(total)
         let average = megabitsPerSecond(total - before, in: Settings.step * Settings.averagedSteps)
         let reading = Reading(time: time, value: average)
         readings.append(reading)
@@ -47,7 +33,7 @@ struct Speed {
 
     /// The speed: the newest average. A direction that moved no bytes at all has none, and the test then fails.
     var value: Double? {
-        guard let total = counted.last, total > 0 else { return nil }
+        guard let total = totals.last, total > 0 else { return nil }
         return readings.last?.value
     }
 

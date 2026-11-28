@@ -30,8 +30,14 @@ enum Settings {
     /// The shortest time from the start of one ping to the start of the next while the line is busy.
     static let busyPingInterval = Duration.milliseconds(100)
 
-    /// The body that each upload request carries: 20 MiB.
-    static let uploadBodySize = 20 * 1024 * 1024
+    /// The time an upload body is sized to take, in seconds, at the rate at which the body before it went.
+    static let uploadBodyTime: TimeInterval = 0.25
+
+    /// The smallest upload body, and a connection's first: 16 KiB.
+    static let smallestUploadBody = 16 * 1024
+
+    /// The largest upload body: 20 MiB, which servers set up as LibreSpeed and OpenSpeedTest document accept.
+    static let largestUploadBody = 20 * 1024 * 1024
 
     /// How long the request that checks a server may wait for connectivity, in seconds: long enough to answer
     /// the system's Local Network question (TN3179).

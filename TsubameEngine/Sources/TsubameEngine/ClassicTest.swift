@@ -85,7 +85,7 @@ struct ClassicTest: Sendable {
             pinging.close()
             loads.forEach { $0.close() }
         }
-        var speed = Speed(direction)
+        var speed = Speed()
         /// The time of the last step, which ends the direction.
         var end: TimeInterval = 0
         let busyPings = try await withThrowingTaskGroup(of: [Reading].self) { group in
