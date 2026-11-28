@@ -19,7 +19,7 @@ struct WelcomeView: View {
                         NavigationLink {
                             PrivacyView()
                         } label: {
-                            Text("Privacy Policy", comment: "A link that opens the privacy policy, on the welcome screen and on the About page.")
+                            Text("Privacy Policy", comment: "The privacy policy: a link that opens it on the welcome screen and the About page, and on the Mac the title of its window.")
                         }
                     }
                 }

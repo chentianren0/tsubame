@@ -1,8 +1,13 @@
 import SwiftUI
 
-/// The privacy policy, from the About page and the welcome screen. It shows
-/// the document in the repository, title and all.
+/// The privacy policy, from the welcome screen and the About page; on the Mac
+/// the About window opens it in a window of its own. It shows the document in
+/// the repository, title and all, as text the user can select and copy.
 struct PrivacyView: View {
+    #if os(macOS)
+    static let windowID = "privacy"
+    #endif
+
     // The document does not change while the app runs, so it is read once.
     private static let policy = try? PrivacyPolicy.bundled()
 

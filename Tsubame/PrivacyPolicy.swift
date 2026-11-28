@@ -25,7 +25,11 @@ nonisolated struct PrivacyPolicy {
     let blocks: [Block]
 
     init(markdown: String) throws {
-        let document = try AttributedString(markdown: markdown, options: .init(interpretedSyntax: .full))
+        var document = try AttributedString(markdown: markdown, options: .init(interpretedSyntax: .full))
+        // The app opens nothing outside itself, so an address that the parser
+        // makes a link, as it does with "https://" or "www.", stays text that
+        // the user can copy.
+        document.link = nil
         var title = ""
         var blocks: [Block] = []
         for (intent, range) in document.runs[\.presentationIntent] {

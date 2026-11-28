@@ -12,7 +12,9 @@ Tsubame does not sync your results to iCloud, but they are included in your devi
 
 Tsubame measures your connection by exchanging data with a test server. The server you test against sees your IP address, as every server you connect to does. Your results are not sent to it.
 
-Apple's test servers are run by Apple and by companies that deliver Apple's content for it, and whoever runs the server you reach sees your IP address when you test against it. [Apple's Privacy Policy](https://www.apple.com/legal/privacy/) describes how Apple handles personal data.
+Apple's test servers are run by Apple and by companies that deliver Apple's content for it, and whoever runs the server you reach sees your IP address when you test against it. Apple's privacy policy describes how Apple handles personal data:
+
+apple.com/legal/privacy
 
 A server you add is run by whoever set it up, and they see your IP address when you test against it.
 
@@ -22,6 +24,8 @@ If you share analytics with app developers in your device's settings, Apple shar
 
 ## Questions
 
-If you have a question about this policy, open an issue on [GitHub](https://github.com/chentianren0/tsubame/issues).
+If you have a question about this policy, open an issue in Tsubame's repository on GitHub:
+
+github.com/chentianren0/tsubame/issues
 
 Last updated 27 November 2026.
