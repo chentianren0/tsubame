@@ -30,11 +30,11 @@ struct ClassicTest: Sendable {
     }
 
     func run() async throws -> TestResult {
-        let ping = try await ping()
-        let download = try await load(.download)
-        let upload = try await load(.upload)
+        let pings = try await ping()
+        let download = try await measure(.download)
+        let upload = try await measure(.upload)
 
-        let connections = [ping.connection] + download.connections + upload.connections
+        let connections = [pings.connection] + download.connections + upload.connections
         return TestResult(
             server: server,
             date: date,
@@ -42,8 +42,8 @@ struct ClassicTest: Sendable {
             bytesSent: connections.reduce(0) { $0 + $1.bytesSent },
             bytesReceived: connections.reduce(0) { $0 + $1.bytesReceived },
             metrics: [
-                .ping: MetricResult(value: trimmedMean(of: ping.readings), confidence: nil, readings: ping.readings),
-                .jitter: MetricResult(value: jitter(of: ping.readings), confidence: nil, readings: []),
+                .ping: MetricResult(value: trimmedMean(of: pings.readings), confidence: nil, readings: pings.readings),
+                .jitter: MetricResult(value: jitter(of: pings.readings), confidence: nil, readings: []),
                 .downloadSpeed: download.speed,
                 .downloadBusyPing: download.busyPing,
                 .uploadSpeed: upload.speed,
@@ -58,17 +58,18 @@ struct ClassicTest: Sendable {
         defer { connection.close() }
         var readings: [Reading] = []
         for _ in 1...Settings.pings {
-            do {
-                readings.append(reading(.ping, try await connection.time(addresses.ping)))
-            } catch TestFailure.wrongAnswer {
-                // A ping answered wrongly is left out of the readings. One that cannot reach the server stops the test.
+            // A ping that URLSession reports as failed stops the test, as a failed load connection does: a server that
+            // cannot be reached then fails after one timeout, not after twenty. A ping that is answered with a status
+            // that is not 2xx is left out of the readings.
+            if let time = try await connection.time(addresses.ping) {
+                readings.append(reading(.ping, time))
             }
         }
         return (readings, connection)
     }
 
     /// What a direction measured, with the connections it used, now closed.
-    private struct Loaded {
+    private struct Measured {
         var speed: MetricResult
         var busyPing: MetricResult
         var connections: [Connection]
@@ -76,7 +77,7 @@ struct ClassicTest: Sendable {
 
     /// One direction: one load connection, and one more each step up to 16, until the speed is stable or 20 steps
     /// have passed. Ping runs alongside on a connection of its own.
-    private func load(_ direction: Direction) async throws -> Loaded {
+    private func measure(_ direction: Direction) async throws -> Measured {
         let begin = ContinuousClock.now
         let pinging = Connection(uncheckedHosts: uncheckedHosts)
         var loads: [Connection] = []
@@ -85,7 +86,8 @@ struct ClassicTest: Sendable {
             loads.forEach { $0.close() }
         }
         var speed = Speed(direction)
-        var end = elapsed
+        /// The time of the last step, which ends the direction.
+        var end: TimeInterval = 0
         let busyPings = try await withThrowingTaskGroup(of: [Reading].self) { group in
             group.addTask { await keepPinging(on: pinging, as: direction.busyPingMetric) }
             for step in 1...Settings.maximumSteps {
@@ -99,7 +101,8 @@ struct ClassicTest: Sendable {
                     throw failure
                 }
                 end = elapsed
-                report(direction.speedMetric, speed.addStep(moved: loads.map { $0.bytes(direction) }, at: end))
+                let average = speed.addStep(moved: loads.map { $0.bytes(direction) }, at: end)
+                report(direction.speedMetric, average)
                 if speed.isStable {
                     break
                 }
@@ -112,7 +115,7 @@ struct ClassicTest: Sendable {
             throw TestFailure.wrongAnswer
         }
         let busyPing = trimmedMean(of: lastSteps(of: busyPings, upTo: end))
-        return Loaded(
+        return Measured(
             speed: speed.result,
             busyPing: MetricResult(value: busyPing, confidence: nil, readings: busyPings),
             connections: [pinging] + loads

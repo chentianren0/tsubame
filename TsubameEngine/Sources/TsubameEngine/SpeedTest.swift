@@ -84,6 +84,8 @@ extension Server {
     public func check() async throws {
         let connection = Connection(uncheckedHosts: uncheckedHosts, waitsForConnectivity: true)
         defer { connection.close() }
-        _ = try await connection.time(smallRequest)
+        guard try await connection.time(smallRequest) != nil else {
+            throw TestFailure.wrongAnswer
+        }
     }
 }

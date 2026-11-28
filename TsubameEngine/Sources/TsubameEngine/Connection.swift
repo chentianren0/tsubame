@@ -114,11 +114,12 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     }
 
     /// Makes a small request and returns its time: from sending the request to receiving the whole response
-    /// (`requestStartDate` to `responseEndDate`, which URLSession gives to the microsecond).
+    /// (`requestStartDate` to `responseEndDate`, which URLSession gives to the microsecond). It has no time when the
+    /// server answers with a status that is not 2xx.
     ///
-    /// It throws the ``TestFailure`` when the request fails or its answer is not 2xx, and `CancellationError` when it
-    /// is cancelled or the connection is closed.
-    func time(_ request: SmallRequest) async throws -> Duration {
+    /// It throws the ``TestFailure`` when URLSession reports the request as failed, and `CancellationError` when it is
+    /// cancelled or the connection is closed.
+    func time(_ request: SmallRequest) async throws -> Duration? {
         let task = state.withLock { state -> URLSessionTask? in
             guard !state.isClosed else { return nil }
             let task = session.dataTask(with: Self.request(request.headersOnly ? "HEAD" : "GET", to: request.address))
@@ -143,7 +144,7 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
             throw TestFailure(error)
         }
         guard let status = end.status, (200..<300).contains(status), let seconds = end.seconds else {
-            throw TestFailure.wrongAnswer
+            return nil
         }
         return .seconds(seconds)
     }
@@ -160,31 +161,37 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     /// It is made while the state is locked, so that `close()` cannot invalidate the session between the check that
     /// the connection is open and the making of the task.
     private func makeTask(for load: Load) -> URLSessionTask {
-        let task = switch load.direction {
-        case .download:
-            session.dataTask(with: Self.request("GET", to: load.address))
-        case .upload:
-            session.uploadTask(with: Self.request("POST", to: load.address), from: Self.uploadBody)
-        }
+        let task = session.dataTask(with: Self.request(for: load))
         task.delegate = self
         return task
     }
 
-    /// A request to an address.
+    /// The request of a load request: a download, or an upload with its body.
+    private static func request(for load: Load) -> URLRequest {
+        switch load.direction {
+        case .download:
+            return request("GET", to: load.address)
+        case .upload:
+            var request = request("POST", to: load.address)
+            // A body of a known length, read from a stream in the request, which URLSession starts sending with the
+            // headers. A stream given only through `needNewBodyStream` starts later, and on a short path an
+            // OpenSpeedTest server, which answers before it reads the body, then ended most requests with nothing sent.
+            request.httpBodyStream = UploadBody()
+            request.setValue(String(Settings.uploadBodySize), forHTTPHeaderField: "Content-Length")
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            return request
+        }
+    }
+
+    /// A request to an address, with what every request asks.
     private static func request(_ method: String, to address: URL) -> URLRequest {
         var request = URLRequest(url: address)
         request.httpMethod = method
         // As the draft requires (section 7). URLSession counts received bytes after decoding, so a compressed answer
         // would read as a far higher speed.
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        if method == "POST" {
-            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        }
         return request
     }
-
-    /// The body of every upload request: 20 MiB with a known length, from one `Data` that all requests share.
-    private static let uploadBody = Data(count: Settings.uploadBodySize)
 
     /// Why a load request failed, or nil when it ended well.
     private static func failure(of task: URLSessionTask, in direction: Direction, error: URLError?, status: Int?) -> TestFailure? {
@@ -236,6 +243,15 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     ) {
         // Not followed: the task ends with the redirect as its answer.
         completionHandler(nil)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        needNewBodyStream completionHandler: @escaping @Sendable (InputStream?) -> Void
+    ) {
+        // URLSession asks for a new stream only to send an upload body again from its start.
+        completionHandler(UploadBody())
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -293,6 +309,68 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
             )
         }
         nextTask?.resume()
+    }
+}
+
+/// The body of an upload request: 20 MiB of zeros, handed to URLSession at most 64 KiB at a time.
+///
+/// URLSession counts upload bytes when it takes them, ahead of what has left the device. From this stream it takes
+/// them in steps of about 256 KiB, and its lead of about 0.9 MB builds within a connection's first second, which is
+/// not counted. A `Data` body is taken in pieces of 1 MiB, and its lead of 2 to 3 MiB builds over several seconds:
+/// on a line of 2 Mbit/s that read as twice the speed.
+private final class UploadBody: InputStream {
+    private var remaining = Settings.uploadBodySize
+    private var status = Stream.Status.notOpen
+
+    init() {
+        super.init(data: Data())
+    }
+
+    override func open() {
+        status = .open
+    }
+
+    override func close() {
+        status = .closed
+    }
+
+    override var streamStatus: Stream.Status {
+        status == .open && remaining == 0 ? .atEnd : status
+    }
+
+    override var hasBytesAvailable: Bool {
+        remaining > 0
+    }
+
+    override func read(_ buffer: UnsafeMutablePointer<UInt8>, maxLength length: Int) -> Int {
+        let count = min(length, 64 * 1024, remaining)
+        buffer.update(repeating: 0, count: count)
+        remaining -= count
+        return count
+    }
+
+    override func getBuffer(
+        _ buffer: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>,
+        length: UnsafeMutablePointer<Int>
+    ) -> Bool {
+        false
+    }
+
+    override var delegate: (any StreamDelegate)? {
+        get { nil }
+        set {}
+    }
+
+    override func schedule(in runLoop: RunLoop, forMode mode: RunLoop.Mode) {}
+
+    override func remove(from runLoop: RunLoop, forMode mode: RunLoop.Mode) {}
+
+    override func property(forKey key: Stream.PropertyKey) -> Any? {
+        nil
+    }
+
+    override func setProperty(_ property: Any?, forKey key: Stream.PropertyKey) -> Bool {
+        false
     }
 }
 
