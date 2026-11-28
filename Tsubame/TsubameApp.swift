@@ -1,7 +1,19 @@
+import SwiftData
 import SwiftUI
 
 @main
 struct TsubameApp: App {
+    /// The app's store, on the device only (spec 4).
+    private let store: ModelContainer
+
+    init() {
+        do {
+            store = try ModelContainer(for: StoredResult.self, configurations: ModelConfiguration(cloudKitDatabase: .none))
+        } catch {
+            fatalError("The app's store could not be opened: \(error)")
+        }
+    }
+
     var body: some Scene {
         #if os(macOS)
         // On the Mac: one main window, Settings in a window of its own, and
@@ -12,7 +24,9 @@ struct TsubameApp: App {
         .commands {
             AboutCommands()
             TestCommands()
+            HistoryCommands()
         }
+        .modelContainer(store)
 
         Settings {
             SettingsView()
@@ -39,6 +53,7 @@ struct TsubameApp: App {
         WindowGroup {
             ContentView()
         }
+        .modelContainer(store)
         #endif
     }
 }

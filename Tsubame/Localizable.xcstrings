@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "comment" : "In History, below a result's date: the server, then the kind of connection, such as Apple · Wi-Fi.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ (%@)" : {
       "comment" : "On the About page: the app's version, then its build number in parentheses, for example 1.0 (1).",
       "localizations" : {
@@ -12,32 +23,188 @@
         }
       }
     },
+    "%@ Mbps" : {
+      "comment" : "A speed in megabits per second, such as 412.3 Mbps."
+    },
+    "%@ megabits per second" : {
+      "comment" : "A speed as VoiceOver reads it, such as 412.3 megabits per second."
+    },
+    "%@ round trips per minute" : {
+      "comment" : "Responsiveness as VoiceOver reads it, such as 1,250 round trips per minute."
+    },
+    "%@ RPM" : {
+      "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
+    },
     "About" : {
       "comment" : "On iPhone and iPad: an item in Settings and the title of the page it opens, which shows the app's version, source code, licence and privacy policy."
     },
     "About Tsubame" : {
       "comment" : "On the Mac: the item in the app menu that opens the About window, and the title of that window. Tsubame is the app's name."
     },
+    "Address" : {
+      "comment" : "On the page of a result's server: the address of the server."
+    },
+    "All Readings" : {
+      "comment" : "A row below the chart of a number's readings, with their count, that leads to the list of every reading."
+    },
+    "Any address" : {
+      "comment" : "A kind of server, on the page of a result's server: a server given by a download address and an upload address."
+    },
+    "Apple" : {
+      "comment" : "Apple's servers, as the server of a result in History and on a result's page."
+    },
+    "Apple's servers" : {
+      "comment" : "A kind of server, on the page of a result's server: the servers Apple runs for its test."
+    },
+    "Certificate" : {
+      "comment" : "A row on the page of a result's server: whether the server's certificate was checked."
+    },
+    "Confidence" : {
+      "comment" : "A row on the page of a speed or a responsiveness: how sure the number is, high, medium or low."
+    },
+    "Connection" : {
+      "comment" : "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi."
+    },
     "Continue" : {
       "comment" : "The button that closes the welcome screen."
+    },
+    "Couldn't Delete Results" : {
+      "comment" : "The title of the alert shown when results in History cannot be deleted."
+    },
+    "Couldn't Export Results" : {
+      "comment" : "The title of the alert shown when the results in History cannot be exported."
+    },
+    "Data Used" : {
+      "comment" : "A row on a result's page: all the data the test received and sent."
+    },
+    "Delete" : {
+      "comment" : "An item in the menu of a result in History that deletes the result."
+    },
+    "Delete All Results" : {
+      "comment" : "The button in the alert that confirms deleting every result in History."
+    },
+    "Delete all results?" : {
+      "comment" : "The title of the alert that confirms deleting every result in History."
+    },
+    "Delete All Results…" : {
+      "comment" : "An item in the Edit menu on the Mac that deletes every result in History, after a confirmation."
+    },
+    "Delete All…" : {
+      "comment" : "An item in History's menu that deletes every result, after a confirmation."
+    },
+    "Download" : {
+      "comment" : "The heading, on a result's page, of the numbers measured while the test downloads."
+    },
+    "Download Address" : {
+      "comment" : "On the page of a result's server: the address the test downloads from."
+    },
+    "Downloaded" : {
+      "comment" : "A row on the page of the download speed: the data the test received."
+    },
+    "Duration" : {
+      "comment" : "A row on a result's page: how long the test took."
+    },
+    "Export Results…" : {
+      "comment" : "An item in the File menu on the Mac that exports every result in History as a JSON file."
+    },
+    "Export…" : {
+      "comment" : "An item in History's menu that exports every result as a JSON file."
     },
     "GNU GPL 3.0 or later" : {
       "comment" : "On the About page and in the Mac's About window: the name of the app's licence, the GNU General Public License, version 3 or any later version."
     },
+    "High" : {
+      "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
+    },
     "History" : {
       "comment" : "The place that lists the results of past tests: a tab, an item in the sidebar and the title of its screen."
+    },
+    "Idle" : {
+      "comment" : "The heading, on a result's page, of the numbers measured before the test loads the connection."
+    },
+    "Idle Delay" : {
+      "comment" : "A number on a result's page, under Idle: the average of the TCP handshake, the TLS handshake and the request on a new connection, before the connection is loaded."
+    },
+    "Jitter" : {
+      "comment" : "A number on a result's page, under Idle: how much the ping varies from one request to the next."
+    },
+    "LibreSpeed" : {
+      "comment" : "A kind of server, on the page of a result's server: a LibreSpeed server. A product name."
     },
     "Licence" : {
       "comment" : "On the About page: the label of the app's licence."
     },
+    "Loaded Ping" : {
+      "comment" : "A number on a result's page, under Download or Upload: the ping while the test loads the connection."
+    },
+    "Low" : {
+      "comment" : "How sure a speed or a responsiveness is, on its page: the measurement neither settled nor ran long enough."
+    },
+    "Mbps" : {
+      "comment" : "The unit of a speed, megabits per second, beside the axis of a chart."
+    },
+    "Medium" : {
+      "comment" : "How sure a speed or a responsiveness is, on its page: the measurement ran long enough but did not settle."
+    },
+    "Mobile" : {
+      "comment" : "The kind of connection a test ran on, mobile data, in History and on a result's page."
+    },
+    "More" : {
+      "comment" : "The button on the Mac that opens History's menu, which holds Export and Delete All."
+    },
+    "ms" : {
+      "comment" : "The unit of a time, milliseconds, beside the axis of a chart."
+    },
+    "No Results" : {
+      "comment" : "The title of History when it holds no result."
+    },
+    "No Value" : {
+      "comment" : "In place of a number that a test measured but that has no value, in History and on a result's page."
+    },
+    "Not Checked" : {
+      "comment" : "On the page of a result's server: the server's certificate was not checked, as the user chose."
+    },
+    "OpenSpeedTest" : {
+      "comment" : "A kind of server, on the page of a result's server: an OpenSpeedTest server. A product name."
+    },
+    "Own server in Apple's format" : {
+      "comment" : "A kind of server, on the page of a result's server: a server the user runs that speaks Apple's format."
+    },
+    "Ping" : {
+      "comment" : "A number on a result's page, under Idle: the time a small request takes before the connection is loaded."
+    },
     "Privacy Policy" : {
       "comment" : "The privacy policy: a link that opens it on the welcome screen and the About page, and on the Mac the title of its window."
+    },
+    "Readings" : {
+      "comment" : "The heading of the readings behind one number of a result."
+    },
+    "Request on a Loaded Connection" : {
+      "comment" : "A time behind responsiveness: the time a small request takes on a connection that carries the test's load."
+    },
+    "Request on a New Connection" : {
+      "comment" : "A time behind responsiveness or idle delay: the time a small request takes on a connection made for it."
+    },
+    "Responsiveness" : {
+      "comment" : "A number on a result's page, under Download or Upload: how quickly the connection reacts while it is loaded, in round trips per minute."
+    },
+    "RPM" : {
+      "comment" : "The unit of responsiveness, round trips per minute, beside the axis of a chart."
+    },
+    "Server" : {
+      "comment" : "A row on a result's page: the server the test ran against.\nThe title of the page with the details of a result's server."
     },
     "Settings" : {
       "comment" : "The place for the app's settings: a tab and the title of its screen."
     },
+    "Settings Address" : {
+      "comment" : "On the page of a result's server: the address of the settings file of a server in Apple's format."
+    },
     "Source Code" : {
       "comment" : "On the About page: the label of the address of the app's source code."
+    },
+    "Speed" : {
+      "comment" : "A number on a result's page, under Download or Upload: the speed, in megabits per second."
     },
     "Start" : {
       "comment" : "An item in the Test menu on the Mac that starts a speed test."
@@ -45,17 +212,53 @@
     "Stop" : {
       "comment" : "An item in the Test menu on the Mac that stops the running speed test."
     },
+    "TCP Handshake" : {
+      "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TCP."
+    },
     "Test" : {
       "comment" : "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."
     },
+    "The results of your tests appear here." : {
+      "comment" : "The description of History when it holds no result."
+    },
+    "The server did not offer HTTP/2, so responsiveness was not measured." : {
+      "comment" : "Below the details of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test."
+    },
     "The server you test against sees your IP address." : {
       "comment" : "On the welcome screen: the one sentence on privacy, above the link to the privacy policy."
+    },
+    "Time per Round Trip" : {
+      "comment" : "A row on the page of a responsiveness: the same number as the time one round trip takes, in milliseconds."
+    },
+    "Time Since the Test Started" : {
+      "comment" : "The title of the time axis of a chart of readings: each reading's time is counted from the start of the test."
+    },
+    "Times" : {
+      "comment" : "The heading, on the page of a responsiveness or the idle delay, of the times the number combines."
+    },
+    "TLS Handshake per Round Trip" : {
+      "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
     "Tsubame" : {
       "comment" : "The app's name: on the Mac, the title of its main window and the name in its About window."
     },
     "Tsubame measures the download and upload speed, latency and responsiveness of your network connection." : {
       "comment" : "On the welcome screen, under the title: what the app does."
+    },
+    "Tsubame Results" : {
+      "comment" : "The suggested name of the file that History exports."
+    },
+    "Type" : {
+      "comment" : "A row on the page of a result's server: the kind of server, such as LibreSpeed."
+    },
+    "Upload" : {
+      "comment" : "The heading, on a result's page, of the numbers measured while the test uploads."
+    },
+    "Upload Address" : {
+      "comment" : "On the page of a result's server: the address the test uploads to."
+    },
+    "Uploaded" : {
+      "comment" : "A row on the page of the upload speed: the data the test sent."
     },
     "Version" : {
       "comment" : "On the About page: the label of the app's version."
@@ -73,6 +276,12 @@
     },
     "Welcome to Tsubame" : {
       "comment" : "The title of the welcome screen shown on the first launch. Tsubame is the app's name."
+    },
+    "Wi-Fi" : {
+      "comment" : "The kind of connection a test ran on, in History and on a result's page."
+    },
+    "Wired" : {
+      "comment" : "The kind of connection a test ran on, a cable such as Ethernet, in History and on a result's page."
     }
   },
   "version" : "1.3"
