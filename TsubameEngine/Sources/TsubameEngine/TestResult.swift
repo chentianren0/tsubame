@@ -42,7 +42,8 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     /// Upload speed, in megabits per second. Readings: the average each second.
     case uploadSpeed
 
-    /// Ping before any load, in milliseconds. Classic test. Readings: its readings, 20 when none failed.
+    /// Ping before any load, in milliseconds. Classic test. Readings: its 20 readings, less those answered with a
+    /// status that is not 2xx.
     case ping
     /// Jitter, in milliseconds. Classic test. Readings: none of its own; they are the ping's.
     case jitter

@@ -36,7 +36,10 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     }
 
     private struct SmallRequestState {
-        let continuation: CheckedContinuation<SmallRequestEnd, Never>
+        /// Whoever waits for the request, once they wait.
+        var continuation: CheckedContinuation<SmallRequestEnd, Never>?
+        /// How the request ended, when it ended before anyone waited: a task cancelled before it starts ends at once.
+        var end: SmallRequestEnd?
         /// Its time in seconds, once its metrics have arrived.
         var seconds: TimeInterval?
     }
@@ -46,6 +49,11 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         var error: URLError?
         var status: Int?
         var seconds: TimeInterval?
+
+        /// Whether the server answered with a 2xx status.
+        var isSuccess: Bool {
+            status.map { (200..<300).contains($0) } ?? false
+        }
     }
 
     /// A connection with a session of its own.
@@ -108,7 +116,7 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         let task = state.withLock { state -> URLSessionTask? in
             guard !state.isClosed else { return nil }
             state.load = load
-            return makeTask(for: load)
+            return makeTask(Self.request(for: load))
         }
         task?.resume()
     }
@@ -120,10 +128,34 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     /// It throws the ``TestFailure`` when URLSession reports the request as failed, and `CancellationError` when it is
     /// cancelled or the connection is closed.
     func time(_ request: SmallRequest) async throws -> Duration? {
+        let end = try await send(request)
+        guard end.isSuccess, let seconds = end.seconds else {
+            return nil
+        }
+        return .seconds(seconds)
+    }
+
+    /// Makes a small request and returns when the server answers it with a 2xx status.
+    ///
+    /// It throws the ``TestFailure`` when URLSession reports the request as failed or the answer is not 2xx, and
+    /// `CancellationError` when it is cancelled or the connection is closed.
+    func check(_ request: SmallRequest) async throws {
+        guard try await send(request).isSuccess else {
+            throw TestFailure.wrongAnswer
+        }
+    }
+
+    /// Sends a small request and returns how the server answered it.
+    ///
+    /// It throws the ``TestFailure`` when URLSession reports the request as failed, and `CancellationError` when it is
+    /// cancelled or the connection is closed.
+    private func send(_ request: SmallRequest) async throws -> SmallRequestEnd {
+        // The request's entry is made with its task, in one locked step, so that its end always finds it: a task
+        // cancelled before it starts ends at once, without being resumed, and its end then waits in the entry.
         let task = state.withLock { state -> URLSessionTask? in
             guard !state.isClosed else { return nil }
-            let task = session.dataTask(with: Self.request(request.headersOnly ? "HEAD" : "GET", to: request.address))
-            task.delegate = self
+            let task = makeTask(Self.request(request.headersOnly ? "HEAD" : "GET", to: request.address))
+            state.smallRequests[task.taskIdentifier] = SmallRequestState()
             return task
         }
         guard let task else {
@@ -131,8 +163,19 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         }
         let end = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                state.withLock { $0.smallRequests[task.taskIdentifier] = SmallRequestState(continuation: continuation) }
-                task.resume()
+                let ended = state.withLock { state -> SmallRequestEnd? in
+                    if let end = state.smallRequests[task.taskIdentifier]?.end {
+                        state.smallRequests[task.taskIdentifier] = nil
+                        return end
+                    }
+                    state.smallRequests[task.taskIdentifier]?.continuation = continuation
+                    return nil
+                }
+                if let ended {
+                    continuation.resume(returning: ended)
+                } else {
+                    task.resume()
+                }
             }
         } onCancel: {
             task.cancel()
@@ -143,10 +186,7 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
             }
             throw TestFailure(error)
         }
-        guard let status = end.status, (200..<300).contains(status), let seconds = end.seconds else {
-            return nil
-        }
-        return .seconds(seconds)
+        return end
     }
 
     /// Stops the connection: cancels its tasks and invalidates its session. Nothing that arrives after this is
@@ -156,12 +196,12 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
         session.invalidateAndCancel()
     }
 
-    /// A task for a load request, not yet started.
+    /// A task for a request, not yet started, with the connection as its delegate.
     ///
     /// It is made while the state is locked, so that `close()` cannot invalidate the session between the check that
     /// the connection is open and the making of the task.
-    private func makeTask(for load: Load) -> URLSessionTask {
-        let task = session.dataTask(with: Self.request(for: load))
+    private func makeTask(_ request: URLRequest) -> URLSessionTask {
+        let task = session.dataTask(with: request)
         task.delegate = self
         return task
     }
@@ -289,9 +329,18 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         let error = error.map { $0 as? URLError ?? URLError(.unknown) }
         let status = (task.response as? HTTPURLResponse)?.statusCode
-        let (smallRequest, nextTask) = state.withLock { state -> (SmallRequestState?, URLSessionTask?) in
-            if let smallRequest = state.smallRequests.removeValue(forKey: task.taskIdentifier) {
-                return (smallRequest, nil)
+        typealias Waiting = (continuation: CheckedContinuation<SmallRequestEnd, Never>, end: SmallRequestEnd)
+        let (waiting, nextTask) = state.withLock { state -> (Waiting?, URLSessionTask?) in
+            if var smallRequest = state.smallRequests[task.taskIdentifier] {
+                let end = SmallRequestEnd(error: error, status: status, seconds: smallRequest.seconds)
+                guard let continuation = smallRequest.continuation else {
+                    // Nobody waits for it yet: its end waits in its entry.
+                    smallRequest.end = end
+                    state.smallRequests[task.taskIdentifier] = smallRequest
+                    return (nil, nil)
+                }
+                state.smallRequests[task.taskIdentifier] = nil
+                return ((continuation, end), nil)
             }
             guard !state.isClosed, let load = state.load else {
                 return (nil, nil)
@@ -301,12 +350,10 @@ final class Connection: NSObject, URLSessionDataDelegate, Sendable {
                 state.load = nil
                 return (nil, nil)
             }
-            return (nil, makeTask(for: load))
+            return (nil, makeTask(Self.request(for: load)))
         }
-        if let smallRequest {
-            smallRequest.continuation.resume(
-                returning: SmallRequestEnd(error: error, status: status, seconds: smallRequest.seconds)
-            )
+        if let waiting {
+            waiting.continuation.resume(returning: waiting.end)
         }
         nextTask?.resume()
     }
@@ -383,7 +430,8 @@ extension TestFailure {
         case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
              .serverCertificateNotYetValid, .secureConnectionFailed:
             // The system refuses a certificate that it cannot verify with -1200 at an address that is not local,
-            // even with the mark.
+            // even with the mark. That error carries no peer trust, so it cannot be told from other failed handshakes,
+            // such as https to a port that serves plain HTTP, which are counted the same way.
             self = .certificateNotVerified
         case .badServerResponse, .cannotParseResponse, .cannotDecodeRawData, .cannotDecodeContentData,
              .zeroByteResource, .userAuthenticationRequired, .userCancelledAuthentication,
