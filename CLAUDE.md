@@ -31,4 +31,6 @@ One session coordinates. Every piece of work is done by a session of its own.
 - Work is reviewed by two or three new Opus sessions before it is merged. A review session runs at high effort by default, and at xhigh effort for complex work. The author weighs the findings: fixes what matters, and leaves false positives and cases that will not happen. Small work may not need a review.
 - When the author has answered the findings, each reviewer looks at the fixes for what it found, and at anything that was built new since its review. This goes back to the same reviewers. A second round with new reviewers is not needed.
 - A pull request is merged when its own tests have passed and its reviews, if it had any, are settled in this way.
+- Fixes after a review can pile up. Each one answers one finding, and together they can leave the piece worse than before. When that begins to happen, it helps to read the piece and its issue again as a whole, as they are now, and to ask whether a simpler design would make the findings go away. That is usually better than one more patch.
+- An issue, a comment and a pull request's description say how things are now, and why. When something changes, they are rewritten to say what is true now, and the old text is not kept beside it.
 - A change to this file is merged only after the user has reviewed it.
