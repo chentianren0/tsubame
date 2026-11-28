@@ -1,23 +1,30 @@
 import Testing
 import XCUIAutomation
 
-/// Every interface test suite follows two rules, or it passes alone and on the
-/// Mac but fails on iOS after another suite: it uses `XCUIApplication.tsubame`
-/// rather than an `XCUIApplication()` of its own, and it carries
-/// `@Suite(.quitsAppAfterEachTest)`. `QuitsAppAfterEachTest` explains why.
+/// The parent of every interface test suite. A suite is declared in an
+/// extension of `InterfaceTests` and uses `XCUIApplication.tsubame`; one that
+/// is not passes alone and on the Mac, but fails on iOS after another suite.
+///
+/// In the iOS 27.3 simulator, a test that launches the app while an earlier
+/// test left it running loses it: the system log shows the app running, but
+/// the test reports it as not running and cannot reach it. A test that starts
+/// with the app quit does not. So each test quits the app when it ends, and
+/// the tests run one at a time, whatever the test runner's setting for running
+/// tests in parallel, so that none launches the app before the previous one
+/// has quit it.
+@Suite(.serialized, .quitsAppAfterEachTest)
+struct InterfaceTests {}
+
 extension XCUIApplication {
-    /// The app, shared by every interface test, so that the suites can quit
-    /// it when each test ends.
+    /// The app, shared by every interface test, so that each test can quit it
+    /// when it ends.
     @MainActor static let tsubame = XCUIApplication()
 
     /// Launches the app as it is after the first launch, with the welcome
-    /// screen already seen, adding `arguments` to the launch. The welcome
-    /// screen's argument sets its value in the app's user defaults for this
-    /// launch only. Tests that start at the three places launch the app this
-    /// way, from `XCUIApplication.tsubame` in a suite that quits the app after
-    /// each test.
-    func launchPastWelcome(_ arguments: [String] = []) {
-        launchArguments = ["-welcomeSeen", "YES"] + arguments
+    /// screen already seen. The launch argument sets the value in the app's
+    /// user defaults for this launch only.
+    func launchPastWelcome() {
+        launchArguments = ["-showsWelcome", "NO"]
         launch()
     }
 }
@@ -33,15 +40,9 @@ extension XCUIElement {
     }
 }
 
-/// Quits the app when each test of a suite ends, and runs the tests of every
-/// suite with this trait one at a time.
-///
-/// In the iOS 27.3 simulator, a test that launches the app while an earlier
-/// test left it running loses it: the system log shows the app running, but
-/// the test reports it as not running and cannot reach it. A test that
-/// starts with the app quit does not. Tests that overlapped would launch the
-/// app before the previous one quit it, so each test waits for its turn,
-/// whatever the test runner's setting for running tests in parallel.
+/// Quits the app when each test of the suite ends. Being recursive, it reaches
+/// every test function, so it must be a test trait too, or the test runner
+/// stops before the first test.
 struct QuitsAppAfterEachTest: SuiteTrait, TestTrait, TestScoping {
     var isRecursive: Bool { true }
 
@@ -50,7 +51,6 @@ struct QuitsAppAfterEachTest: SuiteTrait, TestTrait, TestScoping {
         testCase: Test.Case?,
         performing function: @concurrent @Sendable () async throws -> Void
     ) async throws {
-        await Turns.shared.take()
         var failure: (any Error)?
         do {
             try await function()
@@ -58,34 +58,8 @@ struct QuitsAppAfterEachTest: SuiteTrait, TestTrait, TestScoping {
             failure = error
         }
         await XCUIApplication.tsubame.terminate()
-        await Turns.shared.give()
         if let failure {
             throw failure
-        }
-    }
-}
-
-/// Gives the interface tests their turns, one test at a time.
-private actor Turns {
-    static let shared = Turns()
-
-    private var taken = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func take() async {
-        if taken {
-            await withCheckedContinuation { waiting.append($0) }
-        } else {
-            taken = true
-        }
-    }
-
-    /// Hands the turn to the next waiting test, or frees it.
-    func give() {
-        if waiting.isEmpty {
-            taken = false
-        } else {
-            waiting.removeFirst().resume()
         }
     }
 }

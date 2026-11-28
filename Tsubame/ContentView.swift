@@ -5,9 +5,11 @@ import SwiftUI
 /// and a sidebar on the Mac, where Settings has its own window instead. The
 /// first launch shows the welcome screen over them.
 struct ContentView: View {
-    /// Interface tests set it for one launch with the launch arguments
-    /// `-welcomeSeen YES` or `-welcomeSeen NO`.
-    @AppStorage("welcomeSeen") private var welcomeSeen = false
+    /// True until the welcome screen closes, with Continue or in any other way
+    /// the system offers, so that it is shown once. Interface tests set it for
+    /// one launch with the launch arguments `-showsWelcome YES` or
+    /// `-showsWelcome NO`.
+    @AppStorage("showsWelcome") private var showsWelcome = true
 
     var body: some View {
         TabView {
@@ -24,20 +26,8 @@ struct ContentView: View {
             #endif
         }
         .tabViewStyle(.sidebarAdaptable)
-        .sheet(isPresented: showsWelcome) {
+        .sheet(isPresented: $showsWelcome) {
             WelcomeView()
-        }
-    }
-
-    /// Shows the welcome screen until it has been seen, and records that it
-    /// was seen when it closes.
-    private var showsWelcome: Binding<Bool> {
-        Binding {
-            !welcomeSeen
-        } set: { isShown in
-            if !isShown {
-                welcomeSeen = true
-            }
         }
     }
 }
