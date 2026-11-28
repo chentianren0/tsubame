@@ -19,6 +19,7 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 - **The app collects nothing.** Results stay on the device. Before testing, the user is told who will see their IP address.
 - **No sensitive permission the app can do without.** The app does not ask for location. As a result it records the kind of connection but not the Wi-Fi network's name.
 - **Plain text.** Every server gets the same kind of privacy notice: who sees the user's IP address and what happens to the results. No warning-style or hedging sentences.
+- **The app does not send the user elsewhere.** An address is shown as text that can be copied. Nothing in the app opens the browser or another app.
 - **Our own app, built from open-source parts** where good ones exist. Copyleft code is acceptable.
 
 ## 3. Version 1.0
@@ -85,7 +86,7 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ### 3.7 About and privacy
 
-- **In the app.** Settings has an About page with the version, a link to the source repository, the licence, and the privacy text.
+- **In the app.** An About page shows the version, the address of the source repository, the licence, and the privacy text. On iPhone and iPad it is in Settings. On the Mac it is the app's own About window, as in Apple's apps.
 - **Privacy policy.** It is a document in this repository, in English only, and the app shows it untranslated.
 
 ## 4. Technology
