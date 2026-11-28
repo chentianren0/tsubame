@@ -1,12 +1,12 @@
 import SwiftUI
 import TsubameEngine
 
-/// The page for one result: every number it holds, each with the readings
-/// behind it, then the test, the connection, the duration, the data used and
-/// the server (spec 3.5).
+/// The page for one result (spec 3.5): the test's main numbers first, then
+/// the test, the server, the connection, the duration and the data used.
+/// Each number opens to the times behind it and its readings.
 struct ResultView: View {
     let result: TestResult
-    let connection: ConnectionKind
+    let connection: ConnectionKind?
 
     var body: some View {
         Form {
@@ -15,9 +15,7 @@ struct ResultView: View {
                 if !metrics.isEmpty {
                     Section {
                         ForEach(metrics, id: \.self) { metric in
-                            if let measurement = result.metrics[metric] {
-                                MetricRow(metric: metric, measurement: measurement)
-                            }
+                            MetricRow(metric: metric, result: result)
                         }
                     } header: {
                         Text(group.title)
@@ -27,14 +25,17 @@ struct ResultView: View {
 
             Section {
                 LabeledContent {
-                    Text(result.server.test.name)
+                    Text(result.test.name)
                 } label: {
                     Text("Test Type", comment: "A row on a result's page: which of the two tests ran, Responsiveness or Classic.")
                 }
-                LabeledContent {
-                    Text(connection.name)
-                } label: {
-                    Text("Connection", comment: "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi.")
+                ServerRow(server: result.server)
+                if let connection {
+                    LabeledContent {
+                        Text(connection.name)
+                    } label: {
+                        Text("Connection", comment: "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi.")
+                    }
                 }
                 LabeledContent {
                     Text(Duration.seconds(result.duration), format: .units(allowed: [.minutes, .seconds], width: .abbreviated))
@@ -51,34 +52,10 @@ struct ResultView: View {
                 } label: {
                     Text("Uploaded", comment: "A row on a result's page: the data the test sent.")
                 }
-            }
-
-            Section {
-                LabeledContent {
-                    Text(result.server.kindName)
-                } label: {
-                    Text("Type", comment: "A row on a result's page, under Server: the kind of server, such as LibreSpeed.")
+            } footer: {
+                if result.isClassicInPlaceOfResponsiveness {
+                    Text("The server did not offer HTTP/2, so responsiveness was not measured.", comment: "Below the details of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test.")
                 }
-                // By position: a server may give the same address twice.
-                ForEach(Array(result.server.addresses.enumerated()), id: \.offset) { _, address in
-                    // The address goes under its label, so that a long one
-                    // has the row's full width.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(address.label)
-                        Text(address.address.absoluteString)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                }
-                if result.server.skipsCertificateCheck {
-                    LabeledContent {
-                        Text("Not Checked", comment: "On a result's page, under Server: the server's certificate was not checked, as the user chose.")
-                    } label: {
-                        Text("Certificate", comment: "A row on a result's page, under Server: whether the server's certificate was checked.")
-                    }
-                }
-            } header: {
-                Text("Server", comment: "The heading, on a result's page, of the details of the server the test ran against.")
             }
         }
         .formStyle(.grouped)
@@ -87,19 +64,16 @@ struct ResultView: View {
     }
 }
 
-/// One number of a result: its name, its value and how sure it is, leading to
-/// the readings behind it.
-private struct MetricRow: View {
-    let metric: Metric
-    let measurement: MetricResult
+/// The server of a result, leading to its kind and addresses when it has any.
+private struct ServerRow: View {
+    let server: Server
 
     var body: some View {
-        if measurement.readings.isEmpty {
-            // Jitter and idle delay have no readings of their own.
+        if server.addresses.isEmpty {
             content
         } else {
             NavigationLink {
-                ReadingsView(metric: metric, readings: measurement.readings)
+                ServerView(server: server)
             } label: {
                 content
             }
@@ -108,55 +82,46 @@ private struct MetricRow: View {
 
     private var content: some View {
         LabeledContent {
-            VStack(alignment: .trailing, spacing: 2) {
-                if let value = measurement.value {
-                    metric.text(value)
-                    if let milliseconds = metric.millisecondsText(value) {
-                        milliseconds
-                            .font(.footnote)
-                    }
-                } else {
-                    Text.noValue
-                }
-                if let confidence = measurement.confidence {
-                    Text(confidence.name)
-                        .font(.footnote)
-                }
-            }
-            .multilineTextAlignment(.trailing)
+            Text(server.shortName)
         } label: {
-            Text(metric.name)
+            Text("Server", comment: "A row on a result's page: the server the test ran against.")
         }
     }
 }
 
-/// The readings behind one number of a result, oldest first.
-private struct ReadingsView: View {
-    let metric: Metric
-    let readings: [Reading]
+/// The details of a result's server: its kind, the addresses the user gave,
+/// and whether its certificate was checked.
+private struct ServerView: View {
+    let server: Server
 
     var body: some View {
         Form {
-            Section {
-                ForEach(readings.indices, id: \.self) { index in
-                    let reading = readings[index]
-                    LabeledContent {
-                        metric.text(reading.value)
-                    } label: {
-                        Text(
-                            Measurement(value: reading.time, unit: UnitDuration.seconds),
-                            format: .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...3)))
-                        )
-                    }
+            LabeledContent {
+                Text(server.kindName)
+            } label: {
+                Text("Type", comment: "A row on the page of a result's server: the kind of server, such as LibreSpeed.")
+            }
+            // By position: a server may give the same address twice.
+            ForEach(Array(server.addresses.enumerated()), id: \.offset) { _, address in
+                // The address goes under its label, so that a long one has
+                // the row's full width.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(address.label)
+                    Text(address.address.absoluteString)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
-            } header: {
-                Text("Readings", comment: "The heading of the list of readings behind one number of a result.")
-            } footer: {
-                Text("Each reading's time is counted from the start of the test.", comment: "Below the list of readings behind one number of a result.")
+            }
+            if server.skipsCertificateCheck {
+                LabeledContent {
+                    Text("Not Checked", comment: "On the page of a result's server: the server's certificate was not checked, as the user chose.")
+                } label: {
+                    Text("Certificate", comment: "A row on the page of a result's server: whether the server's certificate was checked.")
+                }
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(Text(metric.name))
+        .navigationTitle(Text("Server", comment: "The title of the page with the details of a result's server."))
         .toolbarTitleDisplayMode(.inline)
     }
 }

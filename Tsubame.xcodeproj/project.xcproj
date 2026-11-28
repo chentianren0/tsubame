@@ -84,6 +84,7 @@
         "ENABLE_RESOURCE_ACCESS_USB": "NO",
         "ENABLE_USER_SELECTED_FILES": "readwrite",
         "EXCLUDED_ARCHS": "x86_64",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "SampleResults.json",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Tsubame/Info.plist",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
