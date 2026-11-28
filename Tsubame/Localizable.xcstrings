@@ -1,11 +1,43 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (%@)" : {
+      "comment" : "On the About page: the app's version, then its build number in parentheses, for example 1.0 (1).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "About" : {
+      "comment" : "On iPhone and iPad: an item in Settings and the title of the page it opens, which shows the app's version, source code, licence and privacy policy."
+    },
+    "About Tsubame" : {
+      "comment" : "On the Mac: the item in the app menu that opens the About window, and the title of that window. Tsubame is the app's name."
+    },
+    "Continue" : {
+      "comment" : "The button that closes the welcome screen."
+    },
+    "GNU GPL 3.0 or later" : {
+      "comment" : "On the About page and in the Mac's About window: the name of the app's licence, the GNU General Public License, version 3 or any later version."
+    },
     "History" : {
       "comment" : "The place that lists the results of past tests: a tab, an item in the sidebar and the title of its screen."
     },
+    "Licence" : {
+      "comment" : "On the About page: the label of the app's licence."
+    },
+    "Privacy Policy" : {
+      "comment" : "The privacy policy: a link that opens it on the welcome screen and the About page, and on the Mac the title of its window."
+    },
     "Settings" : {
       "comment" : "The place for the app's settings: a tab and the title of its screen."
+    },
+    "Source Code" : {
+      "comment" : "On the About page: the label of the address of the app's source code."
     },
     "Start" : {
       "comment" : "An item in the Test menu on the Mac that starts a speed test."
@@ -16,8 +48,31 @@
     "Test" : {
       "comment" : "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."
     },
+    "The server you test against sees your IP address." : {
+      "comment" : "On the welcome screen: the one sentence on privacy, above the link to the privacy policy."
+    },
     "Tsubame" : {
-      "comment" : "The app's name, the title of its main window on the Mac."
+      "comment" : "The app's name: on the Mac, the title of its main window and the name in its About window."
+    },
+    "Tsubame measures the download and upload speed, latency and responsiveness of your network connection." : {
+      "comment" : "On the welcome screen, under the title: what the app does."
+    },
+    "Version" : {
+      "comment" : "On the About page: the label of the app's version."
+    },
+    "Version %@ (%@)" : {
+      "comment" : "In the Mac's About window: the app's version, then its build number in parentheses, for example Version 1.0 (1).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Welcome to Tsubame" : {
+      "comment" : "The title of the welcome screen shown on the first launch. Tsubame is the app's name."
     }
   },
   "version" : "1.3"

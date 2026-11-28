@@ -2,8 +2,15 @@ import SwiftUI
 
 /// The app's three places. The sidebar-adaptable style gives a tab bar at the
 /// bottom on iPhone, a tab bar at the top that can become a sidebar on iPad,
-/// and a sidebar on the Mac, where Settings has its own window instead.
+/// and a sidebar on the Mac, where Settings has its own window instead. The
+/// first launch shows the welcome screen over them.
 struct ContentView: View {
+    /// True until the welcome screen closes, with Continue or in any other way
+    /// the system offers, so that it is shown once. Interface tests set it for
+    /// one launch with the launch arguments `-showsWelcome YES` or
+    /// `-showsWelcome NO`.
+    @AppStorage("showsWelcome") private var showsWelcome = true
+
     var body: some View {
         TabView {
             Tab(LocalizedStringResource("Test", comment: "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."), systemImage: "gauge.with.needle") {
@@ -19,6 +26,9 @@ struct ContentView: View {
             #endif
         }
         .tabViewStyle(.sidebarAdaptable)
+        .sheet(isPresented: $showsWelcome) {
+            WelcomeView()
+        }
     }
 }
 

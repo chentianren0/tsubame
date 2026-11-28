@@ -4,17 +4,37 @@ import SwiftUI
 struct TsubameApp: App {
     var body: some Scene {
         #if os(macOS)
-        // On the Mac: one main window, and Settings in a window of its own.
-        Window(Text("Tsubame", comment: "The app's name, the title of its main window on the Mac."), id: "main") {
+        // On the Mac: one main window, Settings in a window of its own, and
+        // the About window with the privacy policy's window, which it opens.
+        Window(Text("Tsubame", comment: "The app's name: on the Mac, the title of its main window and the name in its About window."), id: "main") {
             ContentView()
         }
         .commands {
+            AboutCommands()
             TestCommands()
         }
 
         Settings {
             SettingsView()
         }
+
+        Window(Text("About Tsubame", comment: "On the Mac: the item in the app menu that opens the About window, and the title of that window. Tsubame is the app's name."), id: AboutView.windowID) {
+            AboutView()
+                // Like the system's About panel: a close button and no title
+                // in the bar, no minimizing, and the size of its content.
+                .toolbar(removing: .title)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .windowMinimizeBehavior(.disabled)
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+
+        Window(Text("Privacy Policy", comment: "The privacy policy: a link that opens it on the welcome screen and the About page, and on the Mac the title of its window."), id: PrivacyView.windowID) {
+            PrivacyView()
+        }
+        // A width that keeps the policy's lines short enough to read.
+        .defaultSize(width: 500, height: 600)
+        .restorationBehavior(.disabled)
         #else
         WindowGroup {
             ContentView()
