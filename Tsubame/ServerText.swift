@@ -117,11 +117,13 @@ extension TestFailure {
         }
     }
 
-    /// What the user can check or do, or nil where there is nothing more to
-    /// say than the title. Apple's servers have no address the user gave, so
-    /// their messages leave it out. For a certificate that can't be verified
-    /// the sheet offers its own choice, to use the server anyway.
-    func message(for server: Server) -> LocalizedStringResource? {
+    /// What the user can check or do. Apple's servers have no address the user
+    /// gave, so their messages leave it out: a certificate or an answer that
+    /// is wrong there most often comes from a network that wants the user to
+    /// sign in, or that stands in for the servers. For a certificate that
+    /// can't be verified the sheet offers its own choice, to use the server
+    /// anyway.
+    func message(for server: Server) -> LocalizedStringResource {
         let isBuiltIn = ServerKind(server.kind) == nil
         switch self {
         case .unreachable where isBuiltIn:
@@ -132,10 +134,10 @@ extension TestFailure {
             return LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "Shown when the system refused plain HTTP for a server's address, in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
         case .certificateNotVerified where server.skipsCertificateCheck:
             return LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails.")
+        case .certificateNotVerified where isBuiltIn, .wrongAnswer where isBuiltIn:
+            return LocalizedStringResource("Sign in to the network if it asks you to, or use another network, then try again.", comment: "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers.")
         case .certificateNotVerified:
-            return nil
-        case .wrongAnswer where isBuiltIn:
-            return nil
+            return LocalizedStringResource("Check the server's certificate. To use the server without checking it, remove the server and add it again.", comment: "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate.")
         case .wrongAnswer:
             return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails.")
         }

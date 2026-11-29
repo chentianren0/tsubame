@@ -85,9 +85,7 @@ struct ServerEditor: View {
                     }
                 }
             } message: { failure in
-                if let message = failure.message {
-                    Text(message)
-                }
+                Text(failure.message)
             }
             .onSubmit {
                 if canSave {
@@ -372,7 +370,7 @@ private struct CheckFailure: Equatable {
         failure.title(for: server)
     }
 
-    var message: LocalizedStringResource? {
+    var message: LocalizedStringResource {
         if offersUseAnyway {
             LocalizedStringResource("You can use the server anyway, and its certificate will then not be checked.", comment: "The message of the alert shown when the certificate of a server the user added or edited could not be verified. Below it are Cancel and Use Anyway.")
         } else {

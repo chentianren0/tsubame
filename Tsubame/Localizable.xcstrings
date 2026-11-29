@@ -92,6 +92,9 @@
     "Check the address, that the server is running and that you are connected, then try again." : {
       "comment" : "Shown when a server the user added could not be reached, in the alert of the sheet that tries it and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection."
     },
+    "Check the server's certificate. To use the server without checking it, remove the server and add it again." : {
+      "comment" : "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate."
+    },
     "Choose Another Server" : {
       "comment" : "On the Test screen, when the server could not be reached: a menu of the other servers, which chooses one to test against."
     },
@@ -274,6 +277,9 @@
     },
     "Settings Address" : {
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and in the sheet to add or edit a server."
+    },
+    "Sign in to the network if it asks you to, or use another network, then try again." : {
+      "comment" : "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers."
     },
     "Source Code" : {
       "comment" : "On the About page: the label of the address of the app's source code."

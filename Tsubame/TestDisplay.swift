@@ -43,35 +43,56 @@ struct TestDisplay: View {
 
 /// The readings of a running test, under the headings of a result's page and
 /// in its order: each main number's latest reading, the speed of each
-/// direction large. A group appears with its first reading, and the group
-/// being measured ends with a spinner, so that the user sees where the test
-/// is. No section is ever empty: an empty one runs its heading into the next
-/// on the Mac.
+/// direction large. A group and its heading appear with the group's first
+/// reading; until then the group being measured shows a spinner alone, so
+/// that no heading promises a number that is not coming yet (the idle delay
+/// of Apple's test comes only with the result). The spinner always marks
+/// where the test is, and the form scrolls to it when the test moves on, so
+/// that it stays in view at the largest text sizes. No section is ever empty:
+/// an empty one runs its heading into the next on the Mac.
 private struct LiveReadingsForm: View {
     @Environment(TestRunner.self) private var runner
 
     var body: some View {
         let live = runner.live
-        Form {
-            ForEach(MetricGroup.allCases, id: \.self) { group in
-                let metrics = group.metrics.filter { live.latest[$0] != nil }
-                if !metrics.isEmpty || group == live.group {
-                    Section {
-                        ForEach(metrics, id: \.self) { metric in
-                            MetricValueRow(metric: metric, value: live.latest[metric])
+        ScrollViewReader { proxy in
+            Form {
+                ForEach(MetricGroup.allCases, id: \.self) { group in
+                    let metrics = group.metrics.filter { live.latest[$0] != nil }
+                    if !metrics.isEmpty {
+                        Section {
+                            ForEach(metrics, id: \.self) { metric in
+                                MetricValueRow(metric: metric, value: live.latest[metric])
+                            }
+                            if group == live.group {
+                                progress
+                            }
+                        } header: {
+                            Text(group.title)
                         }
-                        if group == live.group {
-                            ProgressView()
-                                .controlSize(.small)
-                                .frame(maxWidth: .infinity)
+                    } else if group == live.group {
+                        Section {
+                            progress
                         }
-                    } header: {
-                        Text(group.title)
                     }
                 }
             }
+            .formStyle(.grouped)
+            .onChange(of: live.group) {
+                withAnimation {
+                    proxy.scrollTo(Self.progressID)
+                }
+            }
         }
-        .formStyle(.grouped)
+    }
+
+    private static let progressID = "progress"
+
+    private var progress: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(maxWidth: .infinity)
+            .id(Self.progressID)
     }
 }
 
@@ -95,9 +116,7 @@ private struct FailureView: View {
                 Image(systemName: "server.rack")
             }
         } description: {
-            if let message = failure.message(for: server) {
-                Text(message)
-            }
+            Text(failure.message(for: server))
         } actions: {
             if failure == .unreachable {
                 if others.isEmpty {
@@ -124,4 +143,13 @@ private struct FailureView: View {
             }
         }
     }
+}
+
+#Preview("Failure") {
+    TestDisplay(
+        state: .failed(.certificateNotVerified, Server(.libreSpeed(address: URL(string: "https://speed.example.com/")!))),
+        choices: [],
+        choose: { _ in },
+        addServer: {}
+    )
 }
