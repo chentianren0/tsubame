@@ -28,13 +28,6 @@ enum Numbers {
         return variance.squareRoot() < Settings.stabilityTolerance * newest
     }
 
-    /// Whether the line went quiet: the newest steps that an average covers, every one of them, counted nothing. A
-    /// speed of zero is then no result: the line could not be reached. Before as many steps have passed, it is too early
-    /// to tell.
-    static func isQuiet(bytesPerStep: [Int64]) -> Bool {
-        bytesPerStep.count >= Settings.averagedSteps && bytesPerStep.suffix(Settings.averagedSteps).allSatisfy { $0 == 0 }
-    }
-
     /// How sure a speed is (draft 5.4.1): high when it became stable, medium when as many steps ran as an average
     /// covers, low otherwise.
     static func confidence(isStable: Bool, steps: Int) -> Confidence {

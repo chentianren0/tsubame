@@ -153,7 +153,7 @@ struct ClassicTest: Sendable {
 
     /// Each step, the body bytes moved since the step before and the average speed. The direction ends when the speed
     /// is stable or after the most steps, and its numbers are those taken at that moment: what arrives later counts
-    /// nothing. A line that goes quiet ends the test instead.
+    /// nothing.
     private func takeSteps(
         _ direction: Direction,
         begin: ContinuousClock.Instant,
@@ -178,12 +178,13 @@ struct ClassicTest: Sendable {
             readings.append(reading)
             stepEnds.append(reading.time)
 
-            // A line can go dead while the interface stays up, and its requests then wait out their timeout. A speed of
-            // zero is no result. A direction runs at least as many steps as a window, so this also fails one that
-            // counted nothing at all.
-            guard !Numbers.isQuiet(bytesPerStep: bytesPerStep) else { throw TestFailure.unreachable }
             let isStable = Numbers.isStable(averages)
             guard isStable || bytesPerStep.count == Settings.maxSteps else { continue }
+            // A speed of zero is no result: the line went dead, as it can while the interface stays up, or it never
+            // carried anything. A stable speed is never zero, so this is a direction that ran all its steps. While a
+            // direction still adds connections, nothing in the count tells a dead line from a slow upload, whose 16 KiB
+            // bodies may not end for seconds; at its end, they have.
+            guard average > 0 else { throw TestFailure.unreachable }
             let pings = busyPings.value.filter { $0.time <= reading.time }
             return Outcome(
                 speed: MetricResult(

@@ -35,9 +35,8 @@ import Testing
     }
 
     /// Every byte arrived in the first step, 1,000,000 of them, and then nothing: the first four averages are all
-    /// 2 Mbit/s, but three of them cover only part of their window, so the speed is not stable. At step 5 the newest
-    /// window holds steps 2 to 5, which counted nothing: the line went quiet.
-    @Test func stallAfterTheFirstStepIsNotStableButQuiet() {
+    /// 2 Mbit/s, but three of them cover only part of their window, so the speed is not stable.
+    @Test func stallAfterTheFirstStepIsNotStable() {
         var bytes: [Int64] = [1_000_000]
         var averages = [Numbers.averageSpeed(bytesPerStep: bytes)]
         for _ in 2...4 {
@@ -46,9 +45,6 @@ import Testing
         }
         #expect(averages == [2, 2, 2, 2])
         #expect(!Numbers.isStable(averages))
-        #expect(!Numbers.isQuiet(bytesPerStep: bytes))
-        bytes.append(0)
-        #expect(Numbers.isQuiet(bytesPerStep: bytes))
     }
 
     /// The newest four averages are 90, 100, 110, 120: their mean is 105 and their standard deviation √125 ≈ 11.2, far
@@ -60,14 +56,6 @@ import Testing
     /// No bytes are no speed to be stable at.
     @Test func zeroIsNotStable() {
         #expect(!Numbers.isStable(Array(repeating: 0, count: 7)))
-    }
-
-    /// Three silent steps at the start are too early to tell. One body of 16 KiB in the newest 4 steps keeps a slow
-    /// line alive.
-    @Test func quietNeedsAWholeSilentWindow() {
-        #expect(!Numbers.isQuiet(bytesPerStep: [0, 0, 0]))
-        #expect(Numbers.isQuiet(bytesPerStep: [0, 0, 0, 0]))
-        #expect(!Numbers.isQuiet(bytesPerStep: [0, 16_384, 0, 0, 0]))
     }
 
     /// Draft 5.4.1: medium when at least 4 steps ran without stability, low with fewer.

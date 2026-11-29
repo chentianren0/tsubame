@@ -46,7 +46,7 @@ public enum TestUpdate: Sendable {
 
 /// The kind of failure that ended a test. The app words it: the engine holds no text for the user.
 public enum TestFailure: Error, Sendable, Hashable {
-    /// The server could not be reached, or the line to it went quiet during the test.
+    /// The server could not be reached, or a direction ended with nothing counted in its last steps.
     case unreachable
     /// The system refused plain HTTP for the server's address.
     case plainHTTPRefused
