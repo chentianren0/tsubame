@@ -59,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
       # Signed to run locally, with no identity, so that the tests run in the
-      # app's sandbox with its entitlements.
+      # app's sandbox with its entitlements, on arm64e as the app is built.
       #
       # xcodebuild builds every test target of the scheme, the interface tests
       # too. Xcode 27.2 keeps Swift Testing out of UI test bundles, which 27.3
@@ -67,6 +67,6 @@ jobs:
       # They are not run. Drop it once the runner has Xcode 27.3.
       - run: >-
           xcodebuild test -project Tsubame.xcodeproj -scheme Tsubame
-          -destination platform=macOS -only-testing:TsubameTests
+          -destination platform=macOS,arch=arm64e -only-testing:TsubameTests
           CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
           TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS=
