@@ -217,10 +217,7 @@ struct ServerEditor: View {
                 keep(server)
             } catch is CancellationError {
             } catch {
-                checkFailure = CheckFailure(
-                    failure: error as? TestFailure ?? .unreachable,
-                    skippedCertificateCheck: skippingCertificateCheck
-                )
+                checkFailure = CheckFailure(failure: error as? TestFailure ?? .unreachable, server: server)
                 check = nil
             }
         }
@@ -354,46 +351,30 @@ private extension ServerKind {
     }
 }
 
-/// Why trying a server failed, as the sheet's alert says it.
+/// Why trying a server failed, as the sheet's alert says it: in the words
+/// the Test screen uses too, and for a certificate that can't be verified,
+/// with the choice to use the server anyway.
 private struct CheckFailure: Equatable {
     let failure: TestFailure
-    /// Whether the request was made with the mark that the certificate is
-    /// not checked.
-    let skippedCertificateCheck: Bool
+    /// The server as it was tried: with the mark that its certificate is not
+    /// checked, when the user chose to use it anyway.
+    let server: Server
 
     /// Whether the user can choose to use the server anyway: its certificate
     /// could not be verified, and the mark has not been tried.
     var offersUseAnyway: Bool {
-        failure == .certificateNotVerified && !skippedCertificateCheck
+        failure == .certificateNotVerified && !server.skipsCertificateCheck
     }
 
     var title: LocalizedStringResource {
-        switch failure {
-        case .unreachable:
-            LocalizedStringResource("Couldn't Reach the Server", comment: "The title of the alert shown when the app tried a server the user added or edited, and the server could not be reached.")
-        case .plainHTTPRefused:
-            LocalizedStringResource("This Address Needs HTTPS", comment: "The title of the alert shown when the system refused plain HTTP for the address of a server the user added or edited.")
-        case .certificateNotVerified where skippedCertificateCheck:
-            LocalizedStringResource("Certificate Refused", comment: "The title of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again.")
-        case .certificateNotVerified:
-            LocalizedStringResource("Can't Verify the Server's Certificate", comment: "The title of the alert shown when the certificate of a server the user added or edited could not be verified. The alert offers Use Anyway.")
-        case .wrongAnswer:
-            LocalizedStringResource("Unexpected Answer", comment: "The title of the alert shown when a server the user added or edited answered with an error, a redirect or an answer that is not of its type.")
-        }
+        failure.title(for: server)
     }
 
     var message: LocalizedStringResource {
-        switch failure {
-        case .unreachable:
-            LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "The message of the alert shown when a server the user added or edited could not be reached: the address may be wrong, the server may be down, or the device may have no connection.")
-        case .plainHTTPRefused:
-            LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "The message of the alert shown when the system refused plain HTTP for the address of a server the user added or edited.")
-        case .certificateNotVerified where skippedCertificateCheck:
-            LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "The message of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again.")
-        case .certificateNotVerified:
+        if offersUseAnyway {
             LocalizedStringResource("You can use the server anyway, and its certificate will then not be checked.", comment: "The message of the alert shown when the certificate of a server the user added or edited could not be verified. Below it are Cancel and Use Anyway.")
-        case .wrongAnswer:
-            LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "The message of the alert shown when a server the user added or edited answered with an error, a redirect or an answer that is not of its type.")
+        } else {
+            failure.message(for: server)
         }
     }
 }

@@ -24,14 +24,26 @@ struct MetricRow: View {
         }
     }
 
-    @ViewBuilder
     private func row(_ measurement: MetricResult) -> some View {
+        MetricValueRow(metric: metric, value: measurement.value)
+    }
+}
+
+/// One number in a row of its own: a speed large, as the focus of its
+/// direction, and any other number beside its name. A result's page shows its
+/// numbers so, and the Test screen its readings while the test runs.
+struct MetricValueRow: View {
+    let metric: Metric
+    /// The value in the metric's unit, or nil when it has none.
+    let value: Double?
+
+    var body: some View {
         if metric.isSpeed {
-            metric.text(measurement.value)
+            metric.text(value)
                 .font(.prominentValue)
         } else {
             LabeledContent {
-                metric.text(measurement.value)
+                metric.text(value)
             } label: {
                 Text(metric.name)
             }

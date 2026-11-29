@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// The app's three places. The sidebar-adaptable style gives a tab bar at the
@@ -5,6 +6,10 @@ import SwiftUI
 /// and a sidebar on the Mac, where Settings has its own window instead. The
 /// first launch shows the welcome screen over them.
 struct ContentView: View {
+    #if os(macOS)
+    @Environment(TestRunner.self) private var runner
+    #endif
+
     /// True until the welcome screen closes, with Continue or in any other way
     /// the system offers, so that it is shown once. Interface tests set it for
     /// one launch with the launch arguments `-showsWelcome YES` or
@@ -29,9 +34,16 @@ struct ContentView: View {
         .sheet(isPresented: $showsWelcome) {
             WelcomeView()
         }
+        #if os(macOS)
+        // The Test menu's Stop, wherever the user is while the test runs.
+        .focusedSceneValue(\.stopTest, runner.isRunning ? TestMenuAction(perform: runner.stop) : nil)
+        #endif
     }
 }
 
 #Preview {
+    let store = try! ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     ContentView()
+        .environment(TestRunner(store: store.mainContext))
+        .modelContainer(store)
 }
