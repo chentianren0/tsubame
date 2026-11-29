@@ -130,8 +130,9 @@ import Testing
     /// requests on new connections 30, and the requests on load connections 50 and 70, so 60. Readings at 12 and 13 s
     /// finished before the window, and one at 17.5 s after it.
     ///
-    /// On new connections 60000 / ((10 + 20 + 30) / 3) = 3000 round trips a minute, on load connections
-    /// 60000 / 60 = 1000, and the responsiveness is their mean, 2000.
+    /// The delay on new connections is (10 + 20 + 30) / 3 = 20 ms, on load connections 60 ms. Their mean is 40 ms,
+    /// so the responsiveness is 60000 / 40 = 1500 round trips a minute. The draft's mean of two RPM figures,
+    /// (3000 + 1000) / 2, would give 2000.
     @Test func responsivenessCombinesTheLastFourSteps() {
         let stepEnds: [Double] = [10, 11, 12, 13, 14, 15, 16, 17]
         let early = Reading(time: 12, value: 1000)
@@ -143,7 +144,7 @@ import Testing
         )
         let delays = Numbers.delays(timings, stepEnds: stepEnds)
         #expect(delays == Delays(tcp: 10, tls: 20, newRequest: 30, loadRequest: 60))
-        #expect(Numbers.responsiveness(delays) == 2000)
+        #expect(Numbers.responsiveness(delays) == 1500)
     }
 
     /// Without a request on a load connection in the last steps there is no responsiveness, not one from new

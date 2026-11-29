@@ -124,13 +124,17 @@ enum Numbers {
         return (tcp + tls + request) / 3
     }
 
-    /// The responsiveness, in round trips per minute (draft 5.3.1): the mean of the round trips a minute on new
-    /// connections and on load connections. Nil when one of the four sets has no reading.
+    /// The responsiveness, in round trips per minute: the round trips a minute at the mean of the delay on new
+    /// connections and the delay on load connections. Nil when one of the four sets has no reading.
+    ///
+    /// This is how Apple's tool combines the two delays. The draft takes the mean of two RPM figures instead (5.3.1),
+    /// which the fast part carries when requests on load connections are much slower; so combined, the milliseconds
+    /// shown are a delay that was measured.
     static func responsiveness(_ delays: Delays) -> Double? {
         guard let newConnection = newConnectionDelay(tcp: delays.tcp, tls: delays.tls, request: delays.newRequest),
               let loadConnection = delays.loadRequest
         else { return nil }
-        return (60_000 / newConnection + 60_000 / loadConnection) / 2
+        return 60_000 / ((newConnection + loadConnection) / 2)
     }
 
     /// Whether a responsiveness is final by being stable (draft 5.4): the results of the newest steps vary by less than
