@@ -98,11 +98,8 @@ extension TestRun {
         let tls = Numbers.trimmedMean(idleTimings.tls.map(\.value))
         let request = Numbers.trimmedMean(idleTimings.newRequest.map(\.value))
 
-        // The idle request sizes the upload bodies, as the classic test's ping does: both wait one round trip for
-        // their answer on a connection that is already open.
-        let ping = (request ?? 0) / 1000
-        let download = try await measure(.download, at: addresses.large, small: addresses.small, ping: ping)
-        let upload = try await measure(.upload, at: addresses.upload, small: addresses.small, ping: ping)
+        let download = try await measure(.download, at: addresses.large, small: addresses.small)
+        let upload = try await measure(.upload, at: addresses.upload, small: addresses.small)
 
         var metrics = download.merging(upload) { $1 }
         metrics[.idleDelay] = MetricResult(
@@ -132,19 +129,13 @@ extension TestRun {
     ///
     /// Each step from the one in which the speed became stable, the readings of the last steps give a responsiveness.
     /// The direction ends when its responsiveness is stable, or after the most steps, when the result of the last step
-    /// is final whether or not the speed became stable.
-    ///
-    /// - Parameter ping: The idle request, in seconds. It sizes the upload bodies.
-    private func measure(
-        _ direction: Direction,
-        at address: URL,
-        small: URL,
-        ping: TimeInterval
-    ) async throws -> [Metric: MetricResult] {
+    /// is final whether or not the speed became stable. The upload is one endless body on each connection, sent and
+    /// counted as Apple's tool does.
+    private func measure(_ direction: Direction, at address: URL, small: URL) async throws -> [Metric: MetricResult] {
         let timings = Shared(Timings())
         // The result of each step from the one in which the speed became stable, nil where a step had none.
         let results = Shared<[Reading?]>([])
-        return try await load(direction, at: address, ping: ping) { load in
+        return try await load(direction, at: address, upload: .endless) { load in
             try await timePairs(direction, small: small, beside: load, into: timings)
         } end: { steps in
             let isLast = steps.count == Settings.maxSteps

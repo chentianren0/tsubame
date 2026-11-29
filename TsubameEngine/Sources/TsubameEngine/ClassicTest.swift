@@ -84,7 +84,7 @@ extension TestRun {
         busyPing request: Request
     ) async throws -> [Metric: MetricResult] {
         let busyPings = Shared<[Reading]>([])
-        return try await load(direction, at: address, ping: (ping ?? 0) / 1000) { _ in
+        return try await load(direction, at: address, upload: .inBodies(ping: (ping ?? 0) / 1000)) { _ in
             try await pingWhileBusy(direction, request, into: busyPings)
         } end: { steps in
             guard steps.stableStep != nil || steps.count == Settings.maxSteps else { return nil }

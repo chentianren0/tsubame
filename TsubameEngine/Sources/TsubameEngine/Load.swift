@@ -78,6 +78,16 @@ struct Steps: Sendable {
     }
 }
 
+/// How a test's connections send the upload, and what of it counts as moved. Each test uploads one way.
+enum Upload: Sendable {
+    /// One body after another on each connection, each counted when the server has answered it: the classic test's
+    /// upload (issue 23), which counts exactly. The bodies are sized from the ping measured before the load, in seconds.
+    case inBodies(ping: TimeInterval)
+    /// One endless body on each connection, counted as URLSession reports it sent: the Responsiveness test's upload,
+    /// which is sent and counted as Apple's tool does (issue 46).
+    case endless
+}
+
 /// A direction's load, as what runs beside it sees it.
 struct Load: Sendable {
     /// The moment the direction began.
@@ -108,13 +118,13 @@ extension TestRun {
     ///
     /// - Parameters:
     ///   - address: Where the load goes: the download's address or the upload's.
-    ///   - ping: The ping measured before the load, in seconds. It sizes the upload bodies.
+    ///   - upload: How the test uploads. The download does not use it.
     ///   - beside: What runs beside the load, until the direction ends.
     ///   - end: After each step, nil while the direction goes on, or the numbers with which it ends.
     func load(
         _ direction: Direction,
         at address: URL,
-        ping: TimeInterval,
+        upload: Upload,
         beside: @escaping @Sendable (Load) async throws -> Never,
         end: @escaping @Sendable (Steps) -> [Metric: MetricResult]?
     ) async throws -> [Metric: MetricResult] {
@@ -123,7 +133,11 @@ extension TestRun {
         let moved = Shared<Int64>(0)
         // Every upload body is a slice of this one: the system then sets its length, and nothing is copied. Its content
         // is irrelevant (draft 7).
-        let payload = direction == .upload ? Data(count: Settings.largestUploadBody) : Data()
+        let payload = if direction == .upload, case .inBodies = upload {
+            Data(count: Settings.largestUploadBody)
+        } else {
+            Data()
+        }
         return try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask { try await beside(load) }
             var steps = Steps(ends: [(load.begin - start) / .seconds(1)])
@@ -135,10 +149,11 @@ extension TestRun {
                         let connection = makeConnection()
                         defer { connection.close() }
                         load.connections.modify { $0.append(connection) }
-                        switch direction {
-                        case .download: try await carryDownload(address, on: connection, counting: moved)
-                        case .upload:
+                        switch (direction, upload) {
+                        case (.download, _): try await carryDownload(address, on: connection, counting: moved)
+                        case (.upload, .inBodies(let ping)):
                             try await carryUpload(address, payload, on: connection, counting: moved, ping: ping)
+                        case (.upload, .endless): try await carryEndlessUpload(address, on: connection, counting: moved)
                         }
                     }
                 }
@@ -187,7 +202,8 @@ extension TestRun {
         }
     }
 
-    /// A connection that carries the upload: one request after another, each body sized from the request before.
+    /// A connection that carries the classic test's upload: one request after another, each body sized from the request
+    /// before.
     ///
     /// A request counts what it sent when it ends with a 2xx answer, because only then is it known to have arrived:
     /// URLSession counts upload bytes when it takes them, well before they leave the device (spec 6). It counts at
@@ -207,6 +223,21 @@ extension TestRun {
             let sent = min(answer.bytesSent, Int64(size))
             moved.modify { $0 += sent }
             size = Numbers.nextUploadBody(after: size, sent: sent, time: answer.time, ping: ping)
+        }
+    }
+
+    /// A connection that carries the Responsiveness test's upload, as Apple's tool does: one POST whose body does not end
+    /// within a test, its body bytes counted as URLSession reports them sent. Should the server answer it all the same,
+    /// another starts, as the download does. One that ends without sending any body bytes has failed.
+    ///
+    /// URLSession counts a byte when it takes it, not when it arrives (spec 6), so this count runs ahead of the line by
+    /// what waits in the device and on the way. Each connection added adds to that, so the speed reads high while
+    /// connections are added, most on a slow line and on a line with a deep queue. Apple's tool reads as high.
+    private func carryEndlessUpload(_ address: URL, on connection: Connection, counting moved: Shared<Int64>)
+        async throws -> Never {
+        while true {
+            let answer = try await connection.run(.endlessPost(address, counting: moved))
+            guard answer.bytesSent > 0 else { throw TestFailure.wrongAnswer }
         }
     }
 }

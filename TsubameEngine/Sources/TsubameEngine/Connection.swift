@@ -14,8 +14,11 @@ enum Request: Sendable {
     /// A GET that carries the download: its body bytes are counted as they arrive, whatever their number, and not
     /// kept.
     case download(URL, counting: Shared<Int64>)
-    /// A POST that carries a body: the upload. Its answer is not looked at.
+    /// A POST that carries a body: the classic test's upload. Its answer is not looked at.
     case post(URL, body: Data)
+    /// A POST whose body does not end within a test: the Responsiveness test's upload, as Apple's tool sends it. Its body
+    /// bytes are counted as URLSession reports them sent, whatever their number. Its answer is not looked at.
+    case endlessPost(URL, counting: Shared<Int64>)
 }
 
 /// What a request that ended well gives back.
@@ -132,6 +135,7 @@ final class Connection: Sendable {
                         let task = switch request {
                         case .get, .head, .download: session.dataTask(with: urlRequest)
                         case .post(_, let body): session.uploadTask(with: urlRequest, from: body)
+                        case .endlessPost: session.uploadTask(withStreamedRequest: urlRequest)
                         }
                         task.delegate = exchange
                         return task
@@ -151,11 +155,14 @@ final class Connection: Sendable {
         case .head(let url):
             urlRequest = URLRequest(url: url)
             urlRequest.httpMethod = "HEAD"
-        case .post(let url, _):
+        case .post(let url, _), .endlessPost(let url, _):
             urlRequest = URLRequest(url: url)
             urlRequest.httpMethod = "POST"
             // As the draft asks (section 7).
             urlRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        }
+        if case .endlessPost = request {
+            urlRequest.setValue(String(EndlessBody.length), forHTTPHeaderField: "Content-Length")
         }
         // As the draft requires (section 7). Without it URLSession asks for gzip, and a compressed answer would not be
         // counted as the bytes of the file.
@@ -175,13 +182,15 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
     private let traffic: Shared<Traffic>
     private let state = Mutex(State())
 
-    /// What becomes of the answer's body.
+    /// What becomes of the bodies.
     private enum Body {
-        /// Counted as it arrives: the download.
+        /// The answer's body, counted as it arrives: the download.
         case counted(Shared<Int64>)
-        /// Kept up to the limit: the answer of a GET or a HEAD.
+        /// The answer's body, kept up to the limit: the answer of a GET or a HEAD.
         case small
-        /// Not looked at: the upload's answer.
+        /// The request's endless body, counted as URLSession reports it sent. The answer is not looked at.
+        case endless(Shared<Int64>)
+        /// Neither: the classic upload, which its caller counts when it ends. The answer is not looked at.
         case ignored
     }
 
@@ -192,6 +201,8 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         var body = Data()
         var isTooLong = false
         var metrics: URLSessionTaskTransactionMetrics?
+        /// The stream of an endless body, once URLSession has asked for it.
+        var endlessBody: EndlessBody?
     }
 
     init(for request: Request, trustsAnyCertificate: Bool, traffic: Shared<Traffic>) {
@@ -199,6 +210,7 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         case .get, .head: .small
         case .download(_, let counting): .counted(counting)
         case .post: .ignored
+        case .endlessPost(_, let counting): .endless(counting)
         }
         self.trustsAnyCertificate = trustsAnyCertificate
         self.traffic = traffic
@@ -241,9 +253,38 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
                 return state.task
             }
             tooLong?.cancel()
-        case .ignored:
+        case .endless, .ignored:
             break
         }
+    }
+
+    /// The stream of an endless body: URLSession asks for it when the request starts, and for a new one should it have
+    /// to send the body again.
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        needNewBodyStream completionHandler: @escaping @Sendable (InputStream?) -> Void
+    ) {
+        guard case .endless = body else { return completionHandler(nil) }
+        let stream = EndlessBody()
+        completionHandler(stream.input)
+        state.withLock { state in
+            state.endlessBody?.close()
+            state.endlessBody = stream
+        }
+    }
+
+    /// An endless body counts what URLSession reports sent. The reports add up to the task's `countOfBytesSent`, the
+    /// counter that Apple's tool reads, and come about every 100 ms.
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        guard case .endless(let sent) = body else { return }
+        sent.modify { $0 += bytesSent }
     }
 
     /// The metrics of the request's last transaction. They arrive when the task ends, also for a cancelled task.
@@ -261,6 +302,8 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             defer {
                 state.continuation = nil
                 state.task = nil
+                state.endlessBody?.close()
+                state.endlessBody = nil
             }
             return (state.continuation, state.body, state.isTooLong, state.metrics, state.isCancelled)
         }
@@ -334,6 +377,47 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         } else {
             completionHandler(.performDefaultHandling, nil)
         }
+    }
+}
+
+/// The body of an endless POST: a bound pair of streams, whose input URLSession reads and whose output a thread of its
+/// own keeps full, so that the body is offered as fast as URLSession takes it. The bytes are zeros; their content is
+/// irrelevant (draft 7).
+///
+/// The thread waits in each write until URLSession has read some room free. It is a thread and not a task because it
+/// waits: a task would hold one of the few threads that all tasks share. It ends when the input is closed, which
+/// URLSession does when it is done with the body, and `close` makes sure of.
+///
+/// Apple's tool's stream also stops offering bytes once URLSession has reported none sent for 0.4 s. That is left out:
+/// on each connection URLSession takes no more than the server's HTTP/2 window lets it send, stopped or not.
+///
+/// It is unchecked Sendable because its two ends are used on different threads, which is what a bound pair is made
+/// for: the input by URLSession, the output by the thread alone.
+private final class EndlessBody: @unchecked Sendable {
+    /// The length the request declares: 16 GiB, as Apple's tool declares. No test sends as much on one connection.
+    static let length: Int64 = 16 << 30
+    private static let bufferSize = 256 * 1024
+    private static let zeros = [UInt8](repeating: 0, count: 64 * 1024)
+
+    let input: InputStream
+    private let output: OutputStream
+
+    init() {
+        var input: InputStream?
+        var output: OutputStream?
+        Stream.getBoundStreams(withBufferSize: Self.bufferSize, inputStream: &input, outputStream: &output)
+        self.input = input!
+        self.output = output!
+        Thread.detachNewThread { [self] in
+            self.output.open()
+            while Self.zeros.withUnsafeBufferPointer({ self.output.write($0.baseAddress!, maxLength: $0.count) }) > 0 {}
+            self.output.close()
+        }
+    }
+
+    /// Closes the input, which ends the thread.
+    func close() {
+        input.close()
     }
 }
 
