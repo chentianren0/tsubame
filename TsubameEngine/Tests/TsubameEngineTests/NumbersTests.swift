@@ -47,6 +47,21 @@ import Testing
         #expect(!Numbers.isStable(averages))
     }
 
+    /// An endless upload counted 1,250,000 bytes in each of its first 7 steps, then nothing for 4 steps, as on the
+    /// 2 Mbit/s bench line (issue 46). The averages climb 2.5, 5, 7.5, 10 and are 10 Mbit/s from step 4, so the speed is
+    /// stable at step 7. After step 11 the newest average is 0, but the average since 4 seconds before stability covers
+    /// steps 4 to 11: 5,000,000 bytes in 8 seconds, 5 Mbit/s. Starting one step early would give 6,250,000 bytes in 9
+    /// seconds, 5.56. In step 7 itself it is that step's average, 10.
+    @Test func speedSinceStabilityKeepsItsFourSecondsBefore() {
+        let bytes: [Int64] = Array(repeating: 1_250_000, count: 7) + Array(repeating: 0, count: 4)
+        let averages = (1...bytes.count).map { Numbers.averageSpeed(bytesPerStep: Array(bytes.prefix($0))) }
+        #expect(!Numbers.isStable(Array(averages.prefix(6))))
+        #expect(Numbers.isStable(Array(averages.prefix(7))))
+        #expect(averages.last == 0)
+        #expect(Numbers.averageSpeed(bytesPerStep: bytes, sinceStable: 7) == 5)
+        #expect(Numbers.averageSpeed(bytesPerStep: Array(bytes.prefix(7)), sinceStable: 7) == 10)
+    }
+
     /// The newest four averages are 90, 100, 110, 120: their mean is 105 and their standard deviation √125 ≈ 11.2, far
     /// above 5% of 120 (6).
     @Test func climbingSpeedIsNotStable() {

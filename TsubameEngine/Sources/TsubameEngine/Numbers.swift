@@ -17,6 +17,18 @@ enum Numbers {
         return Double(bytes) * 8 / seconds / 1_000_000
     }
 
+    /// The average speed since 4 seconds before the speed became stable, in megabits per second: the body bytes moved
+    /// from the start of the oldest step that the stable average covers to the end of the newest step, divided by their
+    /// time. Apple's tool forms its upload speed so (issue 46). In the step in which the speed became stable, it is
+    /// that step's average.
+    ///
+    /// - Parameter stableStep: The step in which the speed became stable, counted from 1.
+    static func averageSpeed(bytesPerStep: [Int64], sinceStable stableStep: Int) -> Double {
+        let steps = bytesPerStep.dropFirst(stableStep - Settings.averagedSteps)
+        let seconds = Double(steps.count) * (Settings.step / .seconds(1))
+        return Double(steps.reduce(0, +)) * 8 / seconds / 1_000_000
+    }
+
     /// Whether a speed is stable: the newest averages vary by less than the tolerance (draft 5.4).
     ///
     /// Only averages over a whole window count, so the newest ones all do from the seventh step on. The first averages

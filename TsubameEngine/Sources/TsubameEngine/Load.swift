@@ -56,6 +56,12 @@ enum Direction: Sendable {
 
 /// What the steps of a direction measured so far. The test reads it after each step.
 struct Steps: Sendable {
+    /// Whether the count is of the bytes URLSession has taken to send, not of bytes known to have arrived: the
+    /// Responsiveness test's endless upload. Such a count can stand still for seconds on a line that carries data, while
+    /// bytes taken before drain from the buffers ahead of the line.
+    let countsBytesTaken: Bool
+    /// The body bytes moved in each step.
+    var bytesPerStep: [Int64] = []
     /// The average speed after each step, in megabits per second.
     var averages: [Reading] = []
     /// The moment the direction began, then the moment each of its steps ended, in seconds from the start of the test.
@@ -67,11 +73,20 @@ struct Steps: Sendable {
     /// The number of steps taken.
     var count: Int { averages.count }
 
-    /// The speed as the result keeps it: the newest average, how sure it is (draft 5.4.1), and the average of each
-    /// step as its readings.
+    /// The speed as the result keeps it: its value, how sure it is (draft 5.4.1), and the average of each step as its
+    /// readings.
+    ///
+    /// Its value is the newest average. A count of bytes taken, once its speed is stable, gives the average since 4
+    /// seconds before it became stable instead, as Apple's tool forms its upload speed: its newest averages can fall to
+    /// zero on a line that carries data.
     var speed: MetricResult {
-        MetricResult(
-            value: averages.last?.value,
+        let value = if countsBytesTaken, let stableStep {
+            Numbers.averageSpeed(bytesPerStep: bytesPerStep, sinceStable: stableStep)
+        } else {
+            averages.last?.value
+        }
+        return MetricResult(
+            value: value,
             confidence: Numbers.confidence(isStable: stableStep != nil, steps: count),
             readings: averages
         )
@@ -84,7 +99,7 @@ enum Upload: Sendable {
     /// upload (issue 23), which counts exactly. The bodies are sized from the ping measured before the load, in seconds.
     case inBodies(ping: TimeInterval)
     /// One endless body on each connection, counted as URLSession reports it sent: the Responsiveness test's upload,
-    /// which is sent and counted as Apple's tool does (issue 46).
+    /// which is sent and counted as Apple's tool does, and whose speed is formed as that tool forms it (issue 46).
     case endless
 }
 
@@ -138,10 +153,10 @@ extension TestRun {
         } else {
             Data()
         }
+        let countsBytesTaken = if direction == .upload, case .endless = upload { true } else { false }
         return try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask { try await beside(load) }
-            var steps = Steps(ends: [(load.begin - start) / .seconds(1)])
-            var bytesPerStep: [Int64] = []
+            var steps = Steps(countsBytesTaken: countsBytesTaken, ends: [(load.begin - start) / .seconds(1)])
             var counted: Int64 = 0
             while true {
                 if steps.stableStep == nil, steps.count < Settings.maxConnections {
@@ -168,9 +183,9 @@ extension TestRun {
 
                 // The numbers of the step are those taken at its end: what arrives later counts nothing.
                 let total = moved.value
-                bytesPerStep.append(total - counted)
+                steps.bytesPerStep.append(total - counted)
                 counted = total
-                let average = record(direction.speed, Numbers.averageSpeed(bytesPerStep: bytesPerStep))
+                let average = record(direction.speed, Numbers.averageSpeed(bytesPerStep: steps.bytesPerStep))
                 steps.averages.append(average)
                 steps.ends.append(average.time)
                 if steps.stableStep == nil, Numbers.isStable(steps.averages.map(\.value)) {
@@ -184,8 +199,9 @@ extension TestRun {
                 // A speed of zero is no result: the line went dead, as it can while the interface stays up, or it
                 // never carried anything. A stable speed is never zero, so this is a direction that ran all its steps.
                 // While a direction still adds connections, nothing in the count tells a dead line from a slow upload,
-                // whose 16 KiB bodies may not end for seconds; at its end, they have.
-                guard average.value > 0 else { throw TestFailure.unreachable }
+                // whose 16 KiB bodies may not end for seconds; at its end, they have. A count of bytes taken proves
+                // nothing by a zero; there a dead line fails the endless requests at URLSession's timeout.
+                guard steps.countsBytesTaken || average.value > 0 else { throw TestFailure.unreachable }
                 group.cancelAll()
                 return metrics
             }
