@@ -244,11 +244,17 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
 extension TestFailure {
     /// The kind of failure for an error that URLSession reported.
     init(_ error: any Error) {
-        switch (error as? URLError)?.code {
+        let urlError = error as? URLError
+        switch urlError?.code {
         case .appTransportSecurityRequiresSecureConnection:
             self = .plainHTTPRefused
         case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate,
              .serverCertificateNotYetValid:
+            self = .certificateNotVerified
+        // At an address that is not local, the system refuses a certificate it cannot verify before the app is asked:
+        // a failed secure connection that carries the server's trust. One to a port without TLS carries none. Measured
+        // on iOS and macOS 27.3.
+        case .secureConnectionFailed where urlError?.failureURLPeerTrust != nil:
             self = .certificateNotVerified
         case .badServerResponse, .cannotParseResponse, .zeroByteResource, .cannotDecodeRawData,
              .cannotDecodeContentData, .dataLengthExceedsMaximum:
