@@ -29,14 +29,20 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 **Apple's Responsiveness test.** The method is the IETF draft "Responsiveness under Working Conditions" (`draft-ietf-ippm-responsiveness`, version 09 at the time of writing), which Apple ships as the Mac's `networkQuality` tool. One run gives download speed, upload speed, idle delay, and responsiveness for each direction: how quickly the connection reacts while it is busy, in round trips per minute and in milliseconds.
 
 - We write our own implementation from the draft. Apple's is closed, and the open implementation nearest to Apple is nearly three years behind the draft.
-- It follows the draft except in three ways. It uses Apple's 1-second steps. It does not send every connection to the one machine a server's settings may name, and it cannot set a limit on the data waiting to be sent on a connection, because URLSession allows neither (section 6). Because of the last two, its numbers will not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
+- It follows the draft except in five ways:
+  1. It uses 1-second steps, as Apple's tool does and as the draft did up to version 08. Version 09 makes them 5 seconds.
+  2. It does not send every connection to the one machine a server's settings may name, because URLSession cannot (section 6).
+  3. It sets no limit on the data waiting to be sent on a connection, because URLSession cannot (section 6).
+  4. It sends upload in bodies sized to take about a quarter of a second each, and counts a body when the server has answered it. The draft loads the line with uploads of "infinitely large files" (its section 5.4), but URLSession counts upload bytes before they have left the device, so a count taken while a request runs is wrong on a slow line (section 6).
+  5. Where a server's settings lack one of the draft's three names for the test addresses, it reads Apple's older name for the same address. The draft says to ignore such settings (its section 8.1), but one of Apple's own networks gives its upload address only under the older name, and without this the built-in server would fail there.
+- Because of the second, third and fourth, its numbers will not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. They touch upload responsiveness most, and can push it either way. A timing request on a busy upload connection waits behind that connection's unsent data, which makes responsiveness read worse than the line is. An upload sent in bodies never has more than about a quarter of a second of data on its way, so on an uplink with a deep buffer responsiveness reads better than under one endless upload. This second effect is worked out from a model, not measured. The difference is measured when the engine first runs.
 - The draft's timing settings are still changing, so ours are adjustable in code.
 
 **The classic test.** For servers that do not speak Apple's format, the app runs a download and upload test with the same engine. It gives download speed, upload speed, ping, jitter, and ping while the line is busy.
 
 **How a test runs.** A test measures download first and then upload. Apple's tool measures both at once, which makes download read lower on a line where upload is much slower than download. A test stops after about 20 seconds for each direction. The draft's 5-second steps would make it last about a minute for each direction.
 
-**What the numbers mean.** Every number has one defined method, taken from a recognised standard where there is one, and the classic test uses it on every server. The definitions are in the issue for the engine.
+**What the numbers mean.** Every number has one defined method, taken from a recognised standard where there is one, and the classic test uses it on every server. The definitions are in the issue for the engine. A speed is reported as it was measured, with nothing added. LibreSpeed's own page multiplies its speeds by 1.06 and OpenSpeedTest's by 1.04, as an allowance for protocol overhead, so on the same line those pages read 4 to 6% above Tsubame.
 
 ### 3.2 Servers
 
@@ -94,7 +100,7 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 - **Interface:** SwiftUI, one interface adapted to each device. The layout follows the size of the window, not the kind of device, so it also fits a resized iPad window and an iPhone Duo. If SwiftUI proves buggy for some part, another framework can be used there.
 - **Language:** Swift 6 language mode.
 - **Storage:** SwiftData, on the device only.
-- **Networking:** URLSession. The Responsiveness test needs HTTP/2 and per-request timing, and URLSession provides both. It cannot do all that the draft asks, which we accept for a simpler engine: see section 3.1.
+- **Networking:** URLSession. The Responsiveness test needs HTTP/2 and per-request timing, and URLSession provides both. It cannot do all that the draft asks, which we accept for a simpler engine: see section 3.1, and section 6 on the Network framework.
 - **The engine is its own Swift package** inside this repository. It can be tested without the app, and a small command-line tool drives it when we check it against servers.
 - **Security settings:** App Sandbox with outgoing connections, and Xcode's Enhanced Security.
 - **Project:** `Tsubame.xcodeproj` at the repository root.
@@ -115,7 +121,7 @@ Servers are managed from the Test screen: a picker, with a "Manage servers" list
 
 ## 6. Technical notes
 
-These are the facts the design rests on, checked on 26 and 27 November 2026. Terms and addresses change, so re-check before relying on one.
+These are the facts the design rests on, checked on 26, 27 and 28 November 2026. Terms and addresses change, so re-check before relying on one.
 
 - The draft: <https://datatracker.ietf.org/doc/draft-ietf-ippm-responsiveness/>.
 - Apple's settings address is `https://mensura.cdn-apple.com/api/v1/gm/config`. Apple publishes no terms for other apps using it. It leads to different networks by place and by hour, and one of them offers only HTTP/1.1.
@@ -126,8 +132,10 @@ These are the facts the design rests on, checked on 26 and 27 November 2026. Ter
 - It uses HTTP/2 only over HTTPS. The draft allows a test over plain HTTP.
 - Over HTTP/1.1 a timing request cannot share a busy connection, so the draft lets a client use the system's own round-trip estimate instead. URLSession does not give it, so responsiveness can be measured only over HTTP/2.
 - When a server's settings contain `test_endpoint`, the draft says the client MUST connect to that machine while forming its requests from the addresses as written. URLSession offers no way to choose where a name leads. Apple's settings contain the field.
-- The draft says the client SHOULD keep the data waiting to be sent on a connection to about 5 ms' worth. URLSession gives no access to that setting. Timing requests on a busy upload connection wait behind that data, so responsiveness during upload can read worse than the line is.
-- It counts upload bytes when it hands them to the system, not when they leave the device. This was measured; Apple's documentation does not say. At 2 Mbit/s, the upload speed was off by up to about 20% for this reason.
+- The draft says the client SHOULD set `TCP_REPLENISH_TIME` to 5 ms where the system has it, which keeps the data waiting to be sent on a connection to about 5 ms' worth. For other systems it says `TCP_NOTSENT_LOWAT` gives the same effect, without a SHOULD. Apple's systems have no `TCP_REPLENISH_TIME`, and offer `TCP_NOTSENT_LOWAT` only on BSD sockets, not through URLSession or the Network framework. Timing requests on a busy upload connection wait behind that data, so responsiveness during upload can read worse than the line is.
+- It counts upload bytes when it hands them to the system, not when they leave the device. This was measured; Apple's documentation does not say. At 2 Mbit/s, the upload speed was off by up to about 20% for this reason. It has no count of the bytes that have left the device, so upload is counted when the server has answered each body (section 3.1).
+
+The Network framework would answer three of these. While a connection (`NWConnection`) runs, it reports the transport bytes it really sent in any stretch of time (its data transfer report) and TCP's own round-trip estimate, and it can connect to the machine a server's settings name. But it has no HTTP, and App Transport Security does not apply to it. The engine would have to write HTTP itself, and keep its own copy of the system's rules on plain HTTP and certificates (section 3.2). HTTP/2, which the draft says a client MUST support (its section 7), would be out of reach. The count of bytes sent was checked on loopback only. Version 1.0 stays on URLSession (section 4).
 
 **Platform rules**
 
