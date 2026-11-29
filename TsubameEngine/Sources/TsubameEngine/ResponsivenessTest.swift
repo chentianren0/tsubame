@@ -122,8 +122,8 @@ extension TestRun {
     private func fetchAddresses(_ settings: URL) async throws -> ResponsivenessAddresses {
         let connection = makeConnection()
         defer { connection.close() }
-        let answer = try await connection.run(.get(settings), keepingBody: true)
-        return try ResponsivenessAddresses(settings: answer.body ?? Data())
+        let answer = try await connection.run(.get(settings))
+        return try ResponsivenessAddresses(settings: answer.body)
     }
 
     // MARK: Load

@@ -187,7 +187,7 @@ extension TestRun {
     private func carryDownload(_ address: URL, on connection: Connection, counting moved: Shared<Int64>) async throws
         -> Never {
         while true {
-            let answer = try await connection.run(.get(address), receiving: moved)
+            let answer = try await connection.run(.download(address, counting: moved))
             guard answer.bytesReceived > 0 else { throw TestFailure.wrongAnswer }
         }
     }

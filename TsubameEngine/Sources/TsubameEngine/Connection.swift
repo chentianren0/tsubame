@@ -2,12 +2,19 @@ import Foundation
 import Synchronization
 
 /// A request that the test makes.
+///
+/// Only the download's answer may be large. A GET or a HEAD expects a small answer, which is kept: one longer than
+/// the limit fails as a wrong answer, so that a large or endless file given in its place fills neither the memory nor
+/// a data plan. URLSession's timeout counts only time without data, and would never end it.
 enum Request: Sendable {
-    /// A GET: the download, LibreSpeed's ping, a server's settings file and the timing requests.
+    /// A GET of a small answer: a ping, a timing request's 1-byte file, a server's settings file.
     case get(URL)
     /// A request for the headers only: the ping of OpenSpeedTest and of any address.
     case head(URL)
-    /// A POST that carries a body: the upload.
+    /// A GET that carries the download: its body bytes are counted as they arrive, whatever their number, and not
+    /// kept.
+    case download(URL, counting: Shared<Int64>)
+    /// A POST that carries a body: the upload. Its answer is not looked at.
     case post(URL, body: Data)
 }
 
@@ -19,8 +26,8 @@ struct Answer: Sendable {
     var bytesSent: Int64
     /// The body bytes the request received, as URLSession counts them.
     var bytesReceived: Int64
-    /// The answer's body, when the request asked to keep it.
-    var body: Data?
+    /// The answer's body, for a GET or a HEAD; empty for the others.
+    var body = Data()
     /// The handshakes of the connection that the request set up, when it set one up.
     var handshakes: Handshakes?
     /// The protocol of the request, as URLSession names it: `h2` for HTTP/2, `http/1.1` for HTTP/1.1.
@@ -114,21 +121,8 @@ final class Connection: Sendable {
     }
 
     /// Runs a request to its end.
-    ///
-    /// - Parameters:
-    ///   - received: Where a download adds its body bytes as they arrive.
-    ///   - keepingBody: Whether the answer keeps its body: for a small file only.
-    func run(
-        _ request: Request,
-        receiving received: Shared<Int64>? = nil,
-        keepingBody: Bool = false
-    ) async throws -> Answer {
-        let exchange = Exchange(
-            trustsAnyCertificate: trustsAnyCertificate,
-            received: received,
-            keepsBody: keepingBody,
-            traffic: traffic
-        )
+    func run(_ request: Request) async throws -> Answer {
+        let exchange = Exchange(for: request, trustsAnyCertificate: trustsAnyCertificate, traffic: traffic)
         let urlRequest = Self.urlRequest(request)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -136,7 +130,7 @@ final class Connection: Sendable {
                     isClosed.withLock { isClosed in
                         guard !isClosed else { return nil }
                         let task = switch request {
-                        case .get, .head: session.dataTask(with: urlRequest)
+                        case .get, .head, .download: session.dataTask(with: urlRequest)
                         case .post(_, let body): session.uploadTask(with: urlRequest, from: body)
                         }
                         task.delegate = exchange
@@ -152,7 +146,7 @@ final class Connection: Sendable {
     private static func urlRequest(_ request: Request) -> URLRequest {
         var urlRequest: URLRequest
         switch request {
-        case .get(let url):
+        case .get(let url), .download(let url, _):
             urlRequest = URLRequest(url: url)
         case .head(let url):
             urlRequest = URLRequest(url: url)
@@ -176,24 +170,37 @@ final class Connection: Sendable {
 /// exactly once. A cancel that comes before the task exists ends the request without making it, and so does a closed
 /// connection.
 private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
+    private let body: Body
     private let trustsAnyCertificate: Bool
-    private let received: Shared<Int64>?
-    private let keepsBody: Bool
     private let traffic: Shared<Traffic>
     private let state = Mutex(State())
+
+    /// What becomes of the answer's body.
+    private enum Body {
+        /// Counted as it arrives: the download.
+        case counted(Shared<Int64>)
+        /// Kept up to the limit: the answer of a GET or a HEAD.
+        case small
+        /// Not looked at: the upload's answer.
+        case ignored
+    }
 
     private struct State {
         var task: URLSessionTask?
         var continuation: CheckedContinuation<Answer, any Error>?
         var isCancelled = false
         var body = Data()
+        var isTooLong = false
         var metrics: URLSessionTaskTransactionMetrics?
     }
 
-    init(trustsAnyCertificate: Bool, received: Shared<Int64>?, keepsBody: Bool, traffic: Shared<Traffic>) {
+    init(for request: Request, trustsAnyCertificate: Bool, traffic: Shared<Traffic>) {
+        body = switch request {
+        case .get, .head: .small
+        case .download(_, let counting): .counted(counting)
+        case .post: .ignored
+        }
         self.trustsAnyCertificate = trustsAnyCertificate
-        self.received = received
-        self.keepsBody = keepsBody
         self.traffic = traffic
     }
 
@@ -219,10 +226,23 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         task?.cancel()
     }
 
+    /// A small answer that grows past the limit ends its request at once, as a wrong answer.
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        received?.modify { $0 += Int64(data.count) }
-        if keepsBody {
-            state.withLock { $0.body.append(data) }
+        switch body {
+        case .counted(let received):
+            received.modify { $0 += Int64(data.count) }
+        case .small:
+            let tooLong = state.withLock { state -> URLSessionTask? in
+                guard !state.isTooLong else { return nil }
+                state.body.append(data)
+                guard state.body.count > Settings.largestSmallAnswer else { return nil }
+                state.isTooLong = true
+                state.body = Data()
+                return state.task
+            }
+            tooLong?.cancel()
+        case .ignored:
+            break
         }
     }
 
@@ -237,14 +257,17 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             $0.received += task.countOfBytesReceived
         }
         // Letting go of the task breaks the cycle between the task and its delegate.
-        let (continuation, body, metrics, isCancelled) = state.withLock { state in
+        let (continuation, kept, isTooLong, metrics, isCancelled) = state.withLock { state in
             defer {
                 state.continuation = nil
                 state.task = nil
             }
-            return (state.continuation, state.body, state.metrics, state.isCancelled)
+            return (state.continuation, state.body, state.isTooLong, state.metrics, state.isCancelled)
         }
         continuation?.resume(with: Result {
+            if isTooLong {
+                throw TestFailure.wrongAnswer
+            }
             if let error {
                 if isCancelled || (error as? URLError)?.code == .cancelled {
                     throw CancellationError()
@@ -258,7 +281,7 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
                 time: metrics.flatMap(Self.time),
                 bytesSent: task.countOfBytesSent,
                 bytesReceived: task.countOfBytesReceived,
-                body: keepsBody ? body : nil,
+                body: kept,
                 handshakes: metrics.flatMap(Self.handshakes),
                 protocolName: metrics?.networkProtocolName,
                 isReusedConnection: metrics?.isReusedConnection ?? false

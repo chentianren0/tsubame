@@ -33,6 +33,9 @@ enum Settings {
     static let largestUploadBody = 20 * 1024 * 1024
     /// The time an upload request is sized to take, beside the ping, in seconds.
     static let uploadBodyTime = 0.25
+    /// The most bytes of an answer that should be small: a ping, a timing request's 1-byte file, a server's settings
+    /// file. A longer one is a wrong answer.
+    static let largestSmallAnswer = 64 * 1024
 
     /// The number of timing requests on new connections before any load, which give the idle delay. Apple's tool makes
     /// as many.
