@@ -3,12 +3,13 @@ import SwiftUI
 
 @main
 struct TsubameApp: App {
-    /// The app's store, on the device only (spec 4).
+    /// The app's store, on the device only (spec 4): the results and the
+    /// servers the user added.
     private let store: ModelContainer
 
     init() {
         do {
-            store = try ModelContainer(for: StoredResult.self, configurations: ModelConfiguration(cloudKitDatabase: .none))
+            store = try ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(cloudKitDatabase: .none))
         } catch {
             fatalError("The app's store could not be opened: \(error)")
         }

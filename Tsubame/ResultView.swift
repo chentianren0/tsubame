@@ -105,11 +105,7 @@ private struct ServerView: View {
                 }
             }
             if server.skipsCertificateCheck {
-                LabeledContent {
-                    Text("Not Checked", comment: "On the page of a result's server: the server's certificate was not checked, as the user chose.")
-                } label: {
-                    Text("Certificate", comment: "A row on the page of a result's server: whether the server's certificate was checked.")
-                }
+                CertificateNotCheckedRow()
             }
         }
         .formStyle(.grouped)
