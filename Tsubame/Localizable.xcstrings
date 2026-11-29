@@ -35,29 +35,53 @@
     "%@ RPM" : {
       "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
     },
+    "A server in Apple's format needs an address that starts with https://." : {
+      "comment" : "Below the settings address in the sheet to add or edit a server, when the address of a server in Apple's format does not use HTTPS."
+    },
+    "A server on your local network can use plain HTTP when you give it by its IP address." : {
+      "comment" : "The message of the alert shown when the system refused plain HTTP for the address of a server the user added or edited."
+    },
     "About" : {
       "comment" : "On iPhone and iPad: an item in Settings and the title of the page it opens, which shows the app's version, source code, licence and privacy policy."
     },
     "About Tsubame" : {
       "comment" : "On the Mac: the item in the app menu that opens the About window, and the title of that window. Tsubame is the app's name."
     },
+    "Add" : {
+      "comment" : "The button that adds the server, in the sheet to add a server. The app first tries the server."
+    },
+    "Add Server" : {
+      "comment" : "The button in the empty list of servers that opens the sheet to add a server.\nThe button in the list of servers that opens the sheet to add a server.\nThe title of the sheet in which the user adds a server."
+    },
+    "Add your own server, or a LibreSpeed or OpenSpeedTest server, to test against it." : {
+      "comment" : "The description of the list of servers when the user has added none."
+    },
     "Address" : {
-      "comment" : "On the page of a result's server: the address of the server."
+      "comment" : "The address of a LibreSpeed or OpenSpeedTest server: a label on the page of a result's server and in the sheet to add or edit a server."
     },
     "All Readings" : {
       "comment" : "A row below the chart of a number's readings, with their count, that leads to the list of every reading."
     },
     "Any address" : {
-      "comment" : "A kind of server, on the page of a result's server: a server given by a download address and an upload address."
+      "comment" : "A kind of server: a server given by a download address and an upload address. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Apple" : {
-      "comment" : "Apple's servers, as the server of a result in History and on a result's page."
+      "comment" : "Apple's servers, as the server of a result in History and on a result's page, and as a server in the server picker on the Test screen."
     },
     "Apple's servers" : {
-      "comment" : "A kind of server, on the page of a result's server: the servers Apple runs for its test."
+      "comment" : "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server and in the server picker on the Test screen."
+    },
+    "Can't Verify the Server's Certificate" : {
+      "comment" : "The title of the alert shown when the certificate of a server the user added or edited could not be verified. The alert offers Use Anyway."
     },
     "Certificate" : {
-      "comment" : "A row on the page of a result's server: whether the server's certificate was checked."
+      "comment" : "A row on the page of a result's server and in the sheet to edit a server: whether the server's certificate is checked."
+    },
+    "Certificate Refused" : {
+      "comment" : "The title of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again."
+    },
+    "Check the address, that the server is running and that you are connected, then try again." : {
+      "comment" : "The message of the alert shown when a server the user added or edited could not be reached: the address may be wrong, the server may be down, or the device may have no connection."
     },
     "Confidence" : {
       "comment" : "A row on the page of a speed or a responsiveness: how sure the number is, high, medium or low."
@@ -71,14 +95,23 @@
     "Couldn't Delete Results" : {
       "comment" : "The title of the alert shown when results in History cannot be deleted."
     },
+    "Couldn't Delete Server" : {
+      "comment" : "The title of the alert shown when a server in the list of servers cannot be removed."
+    },
     "Couldn't Export Results" : {
       "comment" : "The title of the alert shown when the results in History cannot be exported."
+    },
+    "Couldn't Reach the Server" : {
+      "comment" : "The title of the alert shown when the app tried a server the user added or edited, and the server could not be reached."
+    },
+    "Couldn't Save Server" : {
+      "comment" : "The title of the alert shown when a server the user added or edited cannot be saved."
     },
     "Data Used" : {
       "comment" : "A row on a result's page: all the data the test received and sent."
     },
     "Delete" : {
-      "comment" : "An item in the menu of a result in History that deletes the result."
+      "comment" : "An item in the menu of a result in History that deletes the result.\nAn item in the menu of a server in the list of servers that removes the server."
     },
     "Delete All Results" : {
       "comment" : "The button in the alert that confirms deleting every result in History."
@@ -96,13 +129,22 @@
       "comment" : "The heading, on a result's page, of the numbers measured while the test downloads."
     },
     "Download Address" : {
-      "comment" : "On the page of a result's server: the address the test downloads from."
+      "comment" : "The address the test downloads from: a label on the page of a result's server and in the sheet to add or edit a server."
     },
     "Downloaded" : {
       "comment" : "A row on the page of the download speed: the data the test received."
     },
     "Duration" : {
       "comment" : "A row on a result's page: how long the test took."
+    },
+    "Edit Server" : {
+      "comment" : "The title of the sheet in which the user edits a server."
+    },
+    "Edit…" : {
+      "comment" : "An item in the menu of a server in the list of servers that opens the sheet to edit it."
+    },
+    "Enter a web address that starts with http:// or https://." : {
+      "comment" : "Below an address in the sheet to add or edit a server, when the address is not a web address with a host."
     },
     "Export Results…" : {
       "comment" : "An item in the File menu on the Mac that exports every result in History as a JSON file."
@@ -129,7 +171,7 @@
       "comment" : "A number on a result's page, under Idle: how much the ping varies from one request to the next."
     },
     "LibreSpeed" : {
-      "comment" : "A kind of server, on the page of a result's server: a LibreSpeed server. A product name."
+      "comment" : "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Licence" : {
       "comment" : "On the About page: the label of the app's licence."
@@ -139,6 +181,9 @@
     },
     "Low" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement neither settled nor ran long enough."
+    },
+    "Manage Servers…" : {
+      "comment" : "An item in the server picker on the Test screen that opens the list of servers, where the user adds, edits and removes servers."
     },
     "Mbps" : {
       "comment" : "The unit of a speed, megabits per second, beside the axis of a chart."
@@ -158,17 +203,20 @@
     "No Results" : {
       "comment" : "The title of History when it holds no result."
     },
+    "No Servers" : {
+      "comment" : "The title of the list of servers when the user has added none."
+    },
     "No Value" : {
       "comment" : "In place of a number that a test measured but that has no value, in History and on a result's page."
     },
     "Not Checked" : {
-      "comment" : "On the page of a result's server: the server's certificate was not checked, as the user chose."
+      "comment" : "The server's certificate is not checked, as the user chose: on the page of a result's server, and in the sheet to edit a server."
     },
     "OpenSpeedTest" : {
-      "comment" : "A kind of server, on the page of a result's server: an OpenSpeedTest server. A product name."
+      "comment" : "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Own server in Apple's format" : {
-      "comment" : "A kind of server, on the page of a result's server: a server the user runs that speaks Apple's format."
+      "comment" : "A kind of server: a server the user runs that speaks Apple's format. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Ping" : {
       "comment" : "A number on a result's page, under Idle: the time a small request takes before the connection is loaded."
@@ -191,14 +239,20 @@
     "RPM" : {
       "comment" : "The unit of responsiveness, round trips per minute, beside the axis of a chart."
     },
+    "Save" : {
+      "comment" : "The button that saves the server, in the sheet to edit a server. The app first tries the server when its addresses changed."
+    },
     "Server" : {
-      "comment" : "A row on a result's page: the server the test ran against.\nThe title of the page with the details of a result's server."
+      "comment" : "A row on a result's page: the server the test ran against.\nThe server picker on the Test screen: the server to test against.\nThe title of the page with the details of a result's server."
+    },
+    "Servers" : {
+      "comment" : "The title of the list of the servers the user added, which the item Manage Servers opens."
     },
     "Settings" : {
       "comment" : "The place for the app's settings: a tab and the title of its screen."
     },
     "Settings Address" : {
-      "comment" : "On the page of a result's server: the address of the settings file of a server in Apple's format."
+      "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and in the sheet to add or edit a server."
     },
     "Source Code" : {
       "comment" : "On the About page: the label of the address of the app's source code."
@@ -218,14 +272,29 @@
     "Test" : {
       "comment" : "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."
     },
+    "The address of the server's page, as you open it in a browser." : {
+      "comment" : "Below the address in the sheet to add or edit a LibreSpeed or OpenSpeedTest server."
+    },
+    "The address of the server's settings file." : {
+      "comment" : "Below the settings address in the sheet to add or edit a server in Apple's format."
+    },
     "The results of your tests appear here." : {
       "comment" : "The description of History when it holds no result."
+    },
+    "The server answered, but not as a server of this type does. Check the address and the type." : {
+      "comment" : "The message of the alert shown when a server the user added or edited answered with an error, a redirect or an answer that is not of its type."
     },
     "The server did not offer HTTP/2, so responsiveness was not measured." : {
       "comment" : "Below the details of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test."
     },
     "The server you test against sees your IP address." : {
       "comment" : "On the welcome screen: the one sentence on privacy, above the link to the privacy policy."
+    },
+    "The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address." : {
+      "comment" : "The message of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again."
+    },
+    "This Address Needs HTTPS" : {
+      "comment" : "The title of the alert shown when the system refused plain HTTP for the address of a server the user added or edited."
     },
     "Time per Round Trip" : {
       "comment" : "A row on the page of a responsiveness: the same number as the time one round trip takes, in milliseconds."
@@ -239,6 +308,9 @@
     "TLS Handshake per Round Trip" : {
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
+    "Trying the server…" : {
+      "comment" : "In the sheet to add or edit a server: shown while the app makes one request to the server, before keeping it."
+    },
     "Tsubame" : {
       "comment" : "The app's name: on the Mac, the title of its main window and the name in its About window."
     },
@@ -249,16 +321,22 @@
       "comment" : "The suggested name of the file that History exports."
     },
     "Type" : {
-      "comment" : "A row on the page of a result's server: the kind of server, such as LibreSpeed."
+      "comment" : "A row on the page of a result's server: the kind of server, such as LibreSpeed.\nIn the sheet to add or edit a server: the label of the choice of the kind of server, such as LibreSpeed."
+    },
+    "Unexpected Answer" : {
+      "comment" : "The title of the alert shown when a server the user added or edited answered with an error, a redirect or an answer that is not of its type."
     },
     "Upload" : {
       "comment" : "The heading, on a result's page, of the numbers measured while the test uploads."
     },
     "Upload Address" : {
-      "comment" : "On the page of a result's server: the address the test uploads to."
+      "comment" : "The address the test uploads to: a label on the page of a result's server and in the sheet to add or edit a server."
     },
     "Uploaded" : {
       "comment" : "A row on the page of the upload speed: the data the test sent."
+    },
+    "Use Anyway" : {
+      "comment" : "In the alert shown when the server's certificate could not be verified: the button that uses the server anyway, without checking its certificate."
     },
     "Version" : {
       "comment" : "On the About page: the label of the app's version."
@@ -277,11 +355,20 @@
     "Welcome to Tsubame" : {
       "comment" : "The title of the welcome screen shown on the first launch. Tsubame is the app's name."
     },
+    "Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device." : {
+      "comment" : "The privacy notice for Apple's servers, below the server picker on the Test screen. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it."
+    },
+    "Whoever set up this server sees your IP address when you test. Your results stay on this device." : {
+      "comment" : "The privacy notice for a server the user added, below the server picker on the Test screen. It must agree with the privacy policy, which says that a server the user adds is run by whoever set it up."
+    },
     "Wi-Fi" : {
       "comment" : "The kind of connection a test ran on, in History and on a result's page."
     },
     "Wired" : {
       "comment" : "The kind of connection a test ran on, a cable such as Ethernet, in History and on a result's page."
+    },
+    "You can use the server anyway, and its certificate will then not be checked." : {
+      "comment" : "The message of the alert shown when the certificate of a server the user added or edited could not be verified. Below it are Cancel and Use Anyway."
     }
   },
   "version" : "1.3"
