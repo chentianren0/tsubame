@@ -96,10 +96,15 @@ struct Load: Sendable {
 extension TestRun {
     /// One direction under load (draft 5.4), as both tests run it.
     ///
-    /// It starts with one connection and adds one each step until the speed is stable, up to the most. Each step, it
-    /// adds up the body bytes that the load moved and takes the average speed, and the test says whether the direction
-    /// ends there. Beside the load runs what the test gives. A load request that fails ends the test with its failure
-    /// (draft 5.4).
+    /// It starts with one connection and adds one after each step until the speed is stable, up to the most. Each step,
+    /// it adds up the body bytes that the load moved and takes the average speed, and the test says whether the
+    /// direction ends there. Beside the load runs what the test gives. A load request that fails ends the test at once
+    /// with its failure (draft 5.4).
+    ///
+    /// No connection is added once the speed is stable, as Apple's tool does, though the draft adds one each step until
+    /// the direction ends (5.4): a connection added while responsiveness is measured adds data waiting in the line's
+    /// queue, so that each step's responsiveness reads lower than the one before and seldom becomes stable. The classic
+    /// test ends a direction in the step in which its speed became stable, so there it changes nothing.
     ///
     /// - Parameters:
     ///   - address: Where the load goes: the download's address or the upload's.
@@ -113,107 +118,62 @@ extension TestRun {
         beside: @escaping @Sendable (Load) async throws -> Never,
         end: @escaping @Sendable (Steps) -> [Metric: MetricResult]?
     ) async throws -> [Metric: MetricResult] {
-        let (steps, stepTaken) = AsyncStream.makeStream(of: Steps.self)
-        // The steps once more, for adding connections: a stream has one reader, and `load.steps` is for what runs
-        // beside.
-        let (connectionSteps, connectionStepTaken) = AsyncStream.makeStream(of: Steps.self)
-        let load = Load(begin: .now, connections: Shared([]), steps: steps)
+        let (stepStream, stepTaken) = AsyncStream.makeStream(of: Steps.self)
+        let load = Load(begin: .now, connections: Shared([]), steps: stepStream)
         let moved = Shared<Int64>(0)
-        return try await withThrowingTaskGroup(of: [Metric: MetricResult].self) { group in
-            group.addTask {
-                try await carry(direction, at: address, ping: ping, on: load, after: connectionSteps, counting: moved)
-            }
-            group.addTask { try await beside(load) }
-            group.addTask {
-                try await takeSteps(direction, of: load, moved: moved, end: end) { steps in
-                    stepTaken.yield(steps)
-                    connectionStepTaken.yield(steps)
-                }
-            }
-            // The steps are the one task that ends without failing; every other one ends only by failing.
-            let metrics = try await group.next()!
-            group.cancelAll()
-            return metrics
-        }
-    }
-
-    /// The connections that carry the load: the first at once, then one more after each step until the speed is
-    /// stable, up to the most. Each runs until the direction ends.
-    ///
-    /// None is added once the speed is stable, as Apple's tool does, though the draft adds one each step until the
-    /// direction ends (5.4). A connection added while responsiveness is measured adds data waiting in the line's queue,
-    /// so that each step's responsiveness reads lower than the one before and seldom becomes stable. The classic test
-    /// ends a direction in the step in which its speed became stable, so there it changes nothing.
-    ///
-    /// - Parameter steps: Each step that the direction goes on after.
-    private func carry(
-        _ direction: Direction,
-        at address: URL,
-        ping: TimeInterval,
-        on load: Load,
-        after steps: AsyncStream<Steps>,
-        counting moved: Shared<Int64>
-    ) async throws -> Never {
         // Every upload body is a slice of this one: the system then sets its length, and nothing is copied. Its content
         // is irrelevant (draft 7).
         let payload = direction == .upload ? Data(count: Settings.largestUploadBody) : Data()
-        try await withThrowingDiscardingTaskGroup { connections in
-            var steps = steps.makeAsyncIterator()
-            for index in 0..<Settings.maxConnections {
-                if index > 0 {
-                    guard let taken = await steps.next(), taken.stableStep == nil else { break }
-                }
-                connections.addTask {
-                    let connection = makeConnection()
-                    defer { connection.close() }
-                    load.connections.modify { $0.append(connection) }
-                    switch direction {
-                    case .download: try await carryDownload(address, on: connection, counting: moved)
-                    case .upload: try await carryUpload(address, payload, on: connection, counting: moved, ping: ping)
+        return try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await beside(load) }
+            var steps = Steps(ends: [(load.begin - start) / .seconds(1)])
+            var bytesPerStep: [Int64] = []
+            var counted: Int64 = 0
+            while true {
+                if steps.stableStep == nil, steps.count < Settings.maxConnections {
+                    group.addTask {
+                        let connection = makeConnection()
+                        defer { connection.close() }
+                        load.connections.modify { $0.append(connection) }
+                        switch direction {
+                        case .download: try await carryDownload(address, on: connection, counting: moved)
+                        case .upload:
+                            try await carryUpload(address, payload, on: connection, counting: moved, ping: ping)
+                        }
                     }
                 }
-            }
-        }
-        // The connections end only by failing, or when the direction does, which cancels this task.
-        throw CancellationError()
-    }
 
-    /// Each step, the body bytes moved since the step before and the average speed, until the test ends the direction.
-    /// Its numbers are those taken at that moment: what arrives later counts nothing.
-    private func takeSteps(
-        _ direction: Direction,
-        of load: Load,
-        moved: Shared<Int64>,
-        end: @Sendable (Steps) -> [Metric: MetricResult]?,
-        stepTaken: @Sendable (Steps) -> Void
-    ) async throws -> [Metric: MetricResult] {
-        var steps = Steps(ends: [(load.begin - start) / .seconds(1)])
-        var bytesPerStep: [Int64] = []
-        var counted: Int64 = 0
-        while true {
-            // A tight tolerance, because an average divides by the steps' whole time: with the system's own leeway a
-            // step ended up to 55 ms late, and a window of 4.05 seconds read 1.25% high.
-            try await Task.sleep(until: load.end(ofStep: steps.count + 1), tolerance: .milliseconds(1))
-            let total = moved.value
-            bytesPerStep.append(total - counted)
-            counted = total
-            let average = record(direction.speed, Numbers.averageSpeed(bytesPerStep: bytesPerStep))
-            steps.averages.append(average)
-            steps.ends.append(average.time)
-            if steps.stableStep == nil, Numbers.isStable(steps.averages.map(\.value)) {
-                steps.stableStep = steps.count
-            }
+                // A tight tolerance, because an average divides by the steps' whole time: with the system's own
+                // leeway a step ended up to 55 ms late, and a window of 4.05 seconds read 1.25% high.
+                let stepEnd = load.end(ofStep: steps.count + 1)
+                group.addTask { try await Task.sleep(until: stepEnd, tolerance: .milliseconds(1)) }
+                // The step's end is the one task that ends without failing. Every other one ends only by failing, and
+                // its failure ends the test here, at once.
+                _ = try await group.next()
 
-            guard let metrics = end(steps) else {
-                stepTaken(steps)
-                continue
+                // The numbers of the step are those taken at its end: what arrives later counts nothing.
+                let total = moved.value
+                bytesPerStep.append(total - counted)
+                counted = total
+                let average = record(direction.speed, Numbers.averageSpeed(bytesPerStep: bytesPerStep))
+                steps.averages.append(average)
+                steps.ends.append(average.time)
+                if steps.stableStep == nil, Numbers.isStable(steps.averages.map(\.value)) {
+                    steps.stableStep = steps.count
+                }
+
+                guard let metrics = end(steps) else {
+                    stepTaken.yield(steps)
+                    continue
+                }
+                // A speed of zero is no result: the line went dead, as it can while the interface stays up, or it
+                // never carried anything. A stable speed is never zero, so this is a direction that ran all its steps.
+                // While a direction still adds connections, nothing in the count tells a dead line from a slow upload,
+                // whose 16 KiB bodies may not end for seconds; at its end, they have.
+                guard average.value > 0 else { throw TestFailure.unreachable }
+                group.cancelAll()
+                return metrics
             }
-            // A speed of zero is no result: the line went dead, as it can while the interface stays up, or it never
-            // carried anything. A stable speed is never zero, so this is a direction that ran all its steps. While a
-            // direction still adds connections, nothing in the count tells a dead line from a slow upload, whose 16 KiB
-            // bodies may not end for seconds; at its end, they have.
-            guard average.value > 0 else { throw TestFailure.unreachable }
-            return metrics
         }
     }
 
