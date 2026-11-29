@@ -29,7 +29,7 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 **Apple's Responsiveness test.** The method is the IETF draft "Responsiveness under Working Conditions" (`draft-ietf-ippm-responsiveness`, version 09 at the time of writing), which Apple ships as the Mac's `networkQuality` tool. One run gives download speed, upload speed, idle delay, and responsiveness for each direction: how quickly the connection reacts while it is busy, in round trips per minute and in milliseconds.
 
 - We write our own implementation from the draft. Apple's is closed, and the open implementation nearest to Apple is nearly three years behind the draft.
-- It follows the draft except in three ways. It uses Apple's 1-second steps. It does not send every connection to the one machine a server's settings may name, and it cannot set a limit on the data waiting to be sent on a connection, because URLSession allows neither (section 6). Because of the last two, its numbers will not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
+- It uses Apple's 1-second steps. Otherwise it follows the draft, except where URLSession (section 6) or Apple's own servers leave no choice. Its numbers will therefore not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
 - The draft's timing settings are still changing, so ours are adjustable in code.
 
 **The classic test.** For servers that do not speak Apple's format, the app runs a download and upload test with the same engine. It gives download speed, upload speed, ping, jitter, and ping while the line is busy.
