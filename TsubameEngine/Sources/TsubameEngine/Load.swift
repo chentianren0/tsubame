@@ -96,9 +96,10 @@ struct Load: Sendable {
 extension TestRun {
     /// One direction under load (draft 5.4), as both tests run it.
     ///
-    /// It starts with one connection and adds one each step, up to the most. Each step, it adds up the body bytes that
-    /// the load moved and takes the average speed, and the test says whether the direction ends there. Beside the load
-    /// runs what the test gives. A load request that fails ends the test with its failure (draft 5.4).
+    /// It starts with one connection and adds one each step until the speed is stable, up to the most. Each step, it
+    /// adds up the body bytes that the load moved and takes the average speed, and the test says whether the direction
+    /// ends there. Beside the load runs what the test gives. A load request that fails ends the test with its failure
+    /// (draft 5.4).
     ///
     /// - Parameters:
     ///   - address: Where the load goes: the download's address or the upload's.
@@ -113,16 +114,56 @@ extension TestRun {
         end: @escaping @Sendable (Steps) -> [Metric: MetricResult]?
     ) async throws -> [Metric: MetricResult] {
         let (steps, stepTaken) = AsyncStream.makeStream(of: Steps.self)
+        // The steps once more, for adding connections: a stream has one reader, and `load.steps` is for what runs
+        // beside.
+        let (connectionSteps, connectionStepTaken) = AsyncStream.makeStream(of: Steps.self)
         let load = Load(begin: .now, connections: Shared([]), steps: steps)
         let moved = Shared<Int64>(0)
+        return try await withThrowingTaskGroup(of: [Metric: MetricResult].self) { group in
+            group.addTask {
+                try await carry(direction, at: address, ping: ping, on: load, after: connectionSteps, counting: moved)
+            }
+            group.addTask { try await beside(load) }
+            group.addTask {
+                try await takeSteps(direction, of: load, moved: moved, end: end) { steps in
+                    stepTaken.yield(steps)
+                    connectionStepTaken.yield(steps)
+                }
+            }
+            // The steps are the one task that ends without failing; every other one ends only by failing.
+            let metrics = try await group.next()!
+            group.cancelAll()
+            return metrics
+        }
+    }
+
+    /// The connections that carry the load: the first at once, then one more after each step until the speed is
+    /// stable, up to the most. Each runs until the direction ends.
+    ///
+    /// None is added once the speed is stable, as Apple's tool does, though the draft adds one each step until the
+    /// direction ends (5.4). A connection added while responsiveness is measured adds data waiting in the line's queue,
+    /// so that each step's responsiveness reads lower than the one before and seldom becomes stable. The classic test
+    /// ends a direction in the step in which its speed became stable, so there it changes nothing.
+    ///
+    /// - Parameter steps: Each step that the direction goes on after.
+    private func carry(
+        _ direction: Direction,
+        at address: URL,
+        ping: TimeInterval,
+        on load: Load,
+        after steps: AsyncStream<Steps>,
+        counting moved: Shared<Int64>
+    ) async throws -> Never {
         // Every upload body is a slice of this one: the system then sets its length, and nothing is copied. Its content
         // is irrelevant (draft 7).
         let payload = direction == .upload ? Data(count: Settings.largestUploadBody) : Data()
-        return try await withThrowingTaskGroup(of: [Metric: MetricResult].self) { group in
-            // The first connection at once, then one more at the end of each step.
+        try await withThrowingDiscardingTaskGroup { connections in
+            var steps = steps.makeAsyncIterator()
             for index in 0..<Settings.maxConnections {
-                group.addTask {
-                    try await Task.sleep(until: load.end(ofStep: index))
+                if index > 0 {
+                    guard let taken = await steps.next(), taken.stableStep == nil else { break }
+                }
+                connections.addTask {
                     let connection = makeConnection()
                     defer { connection.close() }
                     load.connections.modify { $0.append(connection) }
@@ -132,15 +173,9 @@ extension TestRun {
                     }
                 }
             }
-            group.addTask { try await beside(load) }
-            group.addTask {
-                try await takeSteps(direction, of: load, moved: moved, end: end, stepTaken: stepTaken)
-            }
-            // The steps are the one task that ends without failing; every other one ends only by failing.
-            let metrics = try await group.next()!
-            group.cancelAll()
-            return metrics
         }
+        // The connections end only by failing, or when the direction does, which cancels this task.
+        throw CancellationError()
     }
 
     /// Each step, the body bytes moved since the step before and the average speed, until the test ends the direction.
@@ -150,7 +185,7 @@ extension TestRun {
         of load: Load,
         moved: Shared<Int64>,
         end: @Sendable (Steps) -> [Metric: MetricResult]?,
-        stepTaken: AsyncStream<Steps>.Continuation
+        stepTaken: @Sendable (Steps) -> Void
     ) async throws -> [Metric: MetricResult] {
         var steps = Steps(ends: [(load.begin - start) / .seconds(1)])
         var bytesPerStep: [Int64] = []
@@ -170,7 +205,7 @@ extension TestRun {
             }
 
             guard let metrics = end(steps) else {
-                stepTaken.yield(steps)
+                stepTaken(steps)
                 continue
             }
             // A speed of zero is no result: the line went dead, as it can while the interface stays up, or it never

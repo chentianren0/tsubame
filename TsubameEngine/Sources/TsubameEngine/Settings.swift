@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Those named after the IETF draft keep the draft's values (`draft-ietf-ippm-responsiveness`, Table 1), except the
 /// length of a step: 1 second in place of the draft's 5 (spec 3.1). The draft's INP and INC are 1: a direction starts
-/// with one connection and adds one each step.
+/// with one connection and adds one each step, here until its speed is stable, as Apple's tool does.
 enum Settings {
     /// The length of a step: the draft's interval duration (ID).
     static let step = Duration.seconds(1)
