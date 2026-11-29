@@ -66,8 +66,7 @@ struct TsubameApp: App {
         }
         .modelContainer(store)
         // An app in the background is soon suspended, and a test that runs
-        // on then measures the pause, so it stops, as with Stop. The app's
-        // phase is the background only when all its windows are.
+        // on then measures the pause, so it stops, as with Stop.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 runner.stop()
