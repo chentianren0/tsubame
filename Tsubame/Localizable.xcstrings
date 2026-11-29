@@ -92,8 +92,8 @@
     "Check the address, that the server is running and that you are connected, then try again." : {
       "comment" : "Shown when a server the user added could not be reached, in the alert of the sheet that tries it and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection."
     },
-    "Check the server's certificate. To use the server without checking it, remove the server and add it again." : {
-      "comment" : "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate."
+    "Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again." : {
+      "comment" : "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network."
     },
     "Choose Another Server" : {
       "comment" : "On the Test screen, when the server could not be reached: a menu of the other servers, which chooses one to test against."
