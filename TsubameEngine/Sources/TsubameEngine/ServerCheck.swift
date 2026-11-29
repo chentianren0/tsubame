@@ -12,7 +12,8 @@ extension Server {
     ///
     /// The requests run on one connection, as a test's requests do, so they fail in the same ways: the check passes
     /// when each answer's status is 2xx, throws the ``TestFailure`` of the first request that fails, and throws
-    /// `CancellationError` when it is cancelled. It does not wait for the network to become available, so a wrong
+    /// `CancellationError` when it is cancelled. An answer that should be small and is not fails as a wrong answer, so
+    /// a large file entered as a settings address fails at once. It does not wait for the network to become available, so a wrong
     /// address fails at once.
     ///
     /// Apple's servers are built in, and the user never adds them, so they are never checked.
