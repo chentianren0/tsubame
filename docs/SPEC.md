@@ -29,7 +29,7 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 **Apple's Responsiveness test.** The method is the IETF draft "Responsiveness under Working Conditions" (`draft-ietf-ippm-responsiveness`, version 09 at the time of writing), which Apple ships as the Mac's `networkQuality` tool. One run gives download speed, upload speed, idle delay, and responsiveness for each direction: how quickly the connection reacts while it is busy, in round trips per minute and in milliseconds.
 
 - We write our own implementation from the draft. Apple's is closed, and the open implementation nearest to Apple is nearly three years behind the draft.
-- It uses Apple's 1-second steps, combines the two delays as Apple's tool does, and like that tool stops adding connections once the speed is stable. Otherwise it follows the draft, except where URLSession (section 6) or Apple's own servers leave no choice. Its numbers will therefore not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
+- It uses Apple's 1-second steps, combines the two delays as Apple's tool does, sends its upload and works out its upload speed as that tool does, and like that tool stops adding connections once the speed is stable. Otherwise it follows the draft, except where URLSession (section 6) or Apple's own servers leave no choice. Its numbers will therefore not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
 - The draft's timing settings are still changing, so ours are adjustable in code.
 
 **The classic test.** For servers that do not speak Apple's format, the app runs a download and upload test with the same engine. It gives download speed, upload speed, ping, jitter, and ping while the line is busy.
@@ -127,7 +127,7 @@ These are the facts the design rests on, checked on 26 and 27 November 2026. Ter
 - Over HTTP/1.1 a timing request cannot share a busy connection, so the draft lets a client use the system's own round-trip estimate instead. URLSession does not give it, so responsiveness can be measured only over HTTP/2.
 - When a server's settings contain `test_endpoint`, the draft says the client MUST connect to that machine while forming its requests from the addresses as written. URLSession offers no way to choose where a name leads. Apple's settings contain the field.
 - The draft says the client SHOULD keep the data waiting to be sent on a connection to about 5 ms' worth. URLSession gives no access to that setting. Timing requests on a busy upload connection wait behind that data, so responsiveness during upload can read worse than the line is.
-- It counts upload bytes when it hands them to the system, not when they leave the device. This was measured; Apple's documentation does not say. At 2 Mbit/s, the upload speed was off by up to about 20% for this reason.
+- It counts upload bytes when it hands them to the system, not when they leave the device. This was measured; Apple's documentation does not say. The classic test therefore counts an upload body only once the server has answered it. The Responsiveness test counts as Apple's tool does, so its upload speed reads high, most on a slow line or one with a deep queue.
 
 **Platform rules**
 
