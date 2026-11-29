@@ -11,5 +11,10 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tsubame connects to the test servers you add on your local network.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 </dict>
 </plist>

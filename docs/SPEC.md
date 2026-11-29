@@ -79,7 +79,7 @@ Three main places: **Test**, **History** and **Settings**.
 
 - **iPhone:** a tab bar at the bottom.
 - **iPhone Duo:** the tab bar where the system puts it for the screen in use, closed or open.
-- **iPad:** a tab bar at the top that can become a sidebar.
+- **iPad:** a tab bar at the top that can become a sidebar, and one window.
 - **Mac:** a sidebar with Test and History, one main window, Settings in its own window, and a Test menu with Start and Stop.
 
 Servers are managed from the Test screen: a picker, with a "Manage servers" list and a sheet to add or edit.
