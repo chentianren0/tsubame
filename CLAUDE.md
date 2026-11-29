@@ -10,7 +10,7 @@ One session coordinates: it plans the pieces, keeps the issues up to date, start
 
 A session runs on Opus at xhigh effort, or at max effort for harder work. A review or a simple investigation runs at high effort. The most difficult design work can use Fable at xhigh effort.
 
-Pieces that do not depend on each other are built at the same time. A session stays with its piece: it runs the tests that cover its change and one build if the app is touched, opens the pull request, tells the coordinating session, and stops. Fixes after a review go back to it, because it knows the piece. When the piece is merged, the coordinating session archives its sessions and removes the worktree and the branch.
+Pieces that do not depend on each other are built at the same time. A session stays with its piece: it runs the tests that cover its change and that GitHub does not run, opens the pull request, waits until GitHub's checks pass, tells the coordinating session, and stops. Fixes after a review go back to it, because it knows the piece. When the piece is merged, the coordinating session archives its sessions and removes the worktree and the branch.
 
 Only one simulator runs at a time, because of the Mac's memory. Shut yours down when you finish.
 
