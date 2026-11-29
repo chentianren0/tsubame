@@ -46,13 +46,13 @@ public enum TestUpdate: Sendable {
 
 /// The kind of failure that ended a test. The app words it: the engine holds no text for the user.
 public enum TestFailure: Error, Sendable, Hashable {
-    /// The server could not be reached.
+    /// The server could not be reached, or the line to it went quiet during the test.
     case unreachable
     /// The system refused plain HTTP for the server's address.
     case plainHTTPRefused
     /// The server's certificate could not be verified.
     case certificateNotVerified
-    /// The server answered wrongly: with a status other than 2xx, a redirect among them, with a download that has no
-    /// body bytes, or with nothing counted in a whole direction.
+    /// The server answered wrongly: with a status other than 2xx, a redirect among them, or with a download that has no
+    /// body bytes.
     case wrongAnswer
 }

@@ -17,12 +17,22 @@ enum Numbers {
 
     /// Whether a speed is stable: the newest averages vary by less than the tolerance, as a share of the newest
     /// (draft 5.4). Their standard deviation divides by their number.
+    ///
+    /// Only averages over a whole window count, so the newest ones all do from the seventh step on. The first averages
+    /// cover fewer steps: had every byte arrived in the first step, they would be equal without the line being steady.
     static func isStable(_ averages: [Double]) -> Bool {
-        guard averages.count >= Settings.averagedSteps, let newest = averages.last else { return false }
+        guard averages.count >= 2 * Settings.averagedSteps - 1, let newest = averages.last else { return false }
         let window = averages.suffix(Settings.averagedSteps)
         let mean = window.reduce(0, +) / Double(window.count)
         let variance = window.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(window.count)
         return variance.squareRoot() < Settings.stabilityTolerance * newest
+    }
+
+    /// Whether the line went quiet: the newest steps that an average covers, every one of them, counted nothing. A
+    /// speed of zero is then no result: the line could not be reached. Before as many steps have passed, it is too early
+    /// to tell.
+    static func isQuiet(bytesPerStep: [Int64]) -> Bool {
+        bytesPerStep.count >= Settings.averagedSteps && bytesPerStep.suffix(Settings.averagedSteps).allSatisfy { $0 == 0 }
     }
 
     /// How sure a speed is (draft 5.4.1): high when it became stable, medium when as many steps ran as an average
