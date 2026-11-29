@@ -117,15 +117,25 @@ enum Numbers {
         )
     }
 
-    /// The delay of a new connection, in milliseconds: the mean of its TCP handshake, its TLS handshake per round trip
-    /// and its request (draft 5.3.1). Before any load, it is the idle delay. Nil when one of the three is missing.
+    /// The delay of a new connection, in milliseconds: the mean of those of its TCP handshake, its TLS handshake per
+    /// round trip and its request (draft 5.3.1) that are not zero. Before any load, it is the idle delay.
+    ///
+    /// A zero is left out, as Apple's tool does. URLSession gives the handshakes in whole milliseconds, so a zero is a
+    /// handshake shorter than its clock shows, not a time; averaged in, it would pull the delay down by at least a
+    /// third. A trimmed mean is zero only when every reading in it is.
+    ///
+    /// Nil when one of the three has no reading, and when all three are zero, which would leave no time that was
+    /// measured: a delay of 0 ms would read as a perfect line and double the responsiveness it goes into.
     static func newConnectionDelay(tcp: Double?, tls: Double?, request: Double?) -> Double? {
         guard let tcp, let tls, let request else { return nil }
-        return (tcp + tls + request) / 3
+        let measured = [tcp, tls, request].filter { $0 != 0 }
+        guard !measured.isEmpty else { return nil }
+        return measured.reduce(0, +) / Double(measured.count)
     }
 
     /// The responsiveness, in round trips per minute: the round trips a minute at the mean of the delay on new
-    /// connections and the delay on load connections. Nil when one of the four sets has no reading.
+    /// connections and the delay on load connections. Nil when one of the two delays is missing: when one of the four
+    /// sets has no reading, or the three times of new connections are all zero.
     ///
     /// This is how Apple's tool combines the two delays. The draft takes the mean of two RPM figures instead (5.3.1),
     /// which the fast part carries when requests on load connections are much slower; so combined, the milliseconds

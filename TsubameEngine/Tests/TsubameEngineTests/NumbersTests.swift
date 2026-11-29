@@ -147,6 +147,29 @@ import Testing
         #expect(Numbers.responsiveness(delays) == 1500)
     }
 
+    /// A time of zero is left out of the delay on new connections, as Apple's tool does. Behind a relay that answers
+    /// the TCP handshake itself, Apple's tool logged these trimmed means: TCP 0.000, TLS 92.621, request on new
+    /// connections 89.517 and request on load connections 303.174, and from them a delay on new connections of 91.069
+    /// and a responsiveness of 304.381.
+    ///
+    /// By hand: (92.621 + 89.517) / 2 = 91.069 ms, and 60000 / ((91.069 + 303.174) / 2) = 304.381 round trips a
+    /// minute, to the log's three decimals. Dividing by three would give 60.713 ms and 329.77.
+    @Test func zeroTimeIsLeftOutOfTheDelayOnNewConnections() throws {
+        let delays = Delays(tcp: 0, tls: 92.621, newRequest: 89.517, loadRequest: 303.174)
+        let newConnection = try #require(
+            Numbers.newConnectionDelay(tcp: delays.tcp, tls: delays.tls, request: delays.newRequest)
+        )
+        #expect(abs(newConnection - 91.069) < 0.0005)
+        #expect(abs(try #require(Numbers.responsiveness(delays)) - 304.381) < 0.0005)
+    }
+
+    /// With all three times zero there is no time that was measured, and no delay: not 0 ms, nor a division of nothing
+    /// by nothing.
+    @Test func allZeroTimesGiveNoDelayOnNewConnections() {
+        #expect(Numbers.newConnectionDelay(tcp: 0, tls: 0, request: 0) == nil)
+        #expect(Numbers.responsiveness(Delays(tcp: 0, tls: 0, newRequest: 0, loadRequest: 50)) == nil)
+    }
+
     /// Without a request on a load connection in the last steps there is no responsiveness, not one from new
     /// connections alone.
     @Test func setWithoutReadingGivesNoResponsiveness() {

@@ -85,7 +85,7 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     /// final responsiveness. Readings: every timing request of the direction.
     case uploadLoadConnectionRequest
 
-    /// Idle delay, in milliseconds: the mean of its three times. Responsiveness test.
+    /// Idle delay, in milliseconds: the mean of those of its three times that are not zero. Responsiveness test.
     /// Readings: none of its own; they are in its three times.
     case idleDelay
     /// The TCP handshake of a new connection before any load, in milliseconds. Its value is the trimmed mean of its
