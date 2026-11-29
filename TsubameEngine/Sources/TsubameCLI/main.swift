@@ -7,7 +7,9 @@ import Foundation
 import TsubameEngine
 
 let usage = """
-    usage: tsubame-cli librespeed <address> [options]
+    usage: tsubame-cli apple [options]
+           tsubame-cli appleformat <settings address> [options]
+           tsubame-cli librespeed <address> [options]
            tsubame-cli openspeedtest <address> [options]
            tsubame-cli any <download address> <upload address> [options]
 
@@ -43,6 +45,8 @@ func address(_ text: String) -> URL {
 }
 
 let kind: Server.Kind = switch (positional.first, positional.count) {
+case ("apple", 1): .apple
+case ("appleformat", 2): .appleFormat(settings: address(positional[1]))
 case ("librespeed", 2): .libreSpeed(address: address(positional[1]))
 case ("openspeedtest", 2): .openSpeedTest(address: address(positional[1]))
 case ("any", 3): .anyAddress(download: address(positional[1]), upload: address(positional[2]))
@@ -57,26 +61,44 @@ func number(_ value: Double?, _ digits: Int = 2) -> String {
 func unit(_ metric: Metric) -> String {
     switch metric {
     case .downloadSpeed, .uploadSpeed: "Mbit/s"
+    case .downloadResponsiveness, .uploadResponsiveness: "RPM"
     default: "ms"
     }
 }
 
+/// The times of the single timing requests while a direction loads the line: up to 200 readings a second, which are
+/// counted in the result rather than printed.
+func isLoadedTimingRequest(_ metric: Metric) -> Bool {
+    switch metric {
+    case .downloadTCPHandshake, .downloadTLSHandshake, .downloadNewConnectionRequest, .downloadLoadConnectionRequest,
+         .uploadTCPHandshake, .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest:
+        true
+    default:
+        false
+    }
+}
+
 func printResult(_ result: TestResult) {
-    print("\nresult")
+    print("\nresult of the \(result.metrics[.ping] == nil ? "Responsiveness" : "classic") test")
     for metric in Metric.allCases {
         guard let measured = result.metrics[metric] else { continue }
-        var line = "  \(metric.rawValue.padding(toLength: 18, withPad: " ", startingAt: 0))"
+        var line = "  \(metric.rawValue.padding(toLength: 30, withPad: " ", startingAt: 0))"
             + "\(number(measured.value)) \(unit(metric))"
+        if unit(metric) == "RPM", let value = measured.value, value > 0 {
+            line += " (\(number(60_000 / value)) ms)"
+        }
         if let confidence = measured.confidence {
-            line += ", \(confidence.rawValue) confidence, \(measured.readings.count) steps"
-        } else if !measured.readings.isEmpty {
-            line += ", \(measured.readings.count) readings"
+            line += ", \(confidence.rawValue) confidence"
+        }
+        if !measured.readings.isEmpty {
+            // A speed has a reading for each step, a responsiveness one for each second with a result.
+            line += ", \(measured.readings.count) \(unit(metric) == "Mbit/s" ? "steps" : "readings")"
         }
         print(line)
     }
     let megabytes = { (bytes: Int64) in number(Double(bytes) / 1_000_000, 1) }
-    print("  data used         sent \(megabytes(result.bytesSent)) MB, received \(megabytes(result.bytesReceived)) MB")
-    print("  duration          \(number(result.duration, 1)) s")
+    print("  data used                     sent \(megabytes(result.bytesSent)) MB, received \(megabytes(result.bytesReceived)) MB")
+    print("  duration                      \(number(result.duration, 1)) s")
 }
 
 let started = ContinuousClock.now
@@ -95,8 +117,9 @@ let test = Task {
     for try await update in SpeedTest.run(server) {
         switch update {
         case .reading(let metric, let reading):
+            guard !isLoadedTimingRequest(metric) else { continue }
             print("\(number(reading.time).padding(toLength: 7, withPad: " ", startingAt: 0)) s  "
-                + "\(metric.rawValue.padding(toLength: 18, withPad: " ", startingAt: 0))"
+                + "\(metric.rawValue.padding(toLength: 30, withPad: " ", startingAt: 0))"
                 + "\(number(reading.value)) \(unit(metric))")
         case .finished(let result):
             printResult(result)

@@ -1,7 +1,7 @@
 import Testing
 @testable import TsubameEngine
 
-// The answers here are worked out by hand from issue 23 and the IETF draft, not from the code.
+// The answers here are worked out by hand from issues 23 and 24 and the IETF draft, not from the code.
 
 @Suite struct SpeedTests {
     /// 1,000,000 bytes in the first step are 8,000,000 bits; the draft divides them by the whole 4 seconds even in the
@@ -110,16 +110,88 @@ import Testing
             Reading(time: 17, value: 40),
             Reading(time: 17.01, value: 1000),
         ]
-        #expect(Numbers.busyPing(readings, stepEnds: stepEnds) == 30)
+        #expect(Numbers.trimmedMean(readings, inLastStepsOf: stepEnds) == 30)
     }
 
     /// A direction of 4 steps keeps all its readings.
     @Test func busyPingOfFourStepsTakesThemAll() {
         let readings = [Reading(time: 10.2, value: 20), Reading(time: 13.9, value: 40)]
-        #expect(Numbers.busyPing(readings, stepEnds: [10, 11, 12, 13, 14]) == 30)
+        #expect(Numbers.trimmedMean(readings, inLastStepsOf: [10, 11, 12, 13, 14]) == 30)
     }
 
     @Test func busyPingWithoutReadingsHasNoValue() {
-        #expect(Numbers.busyPing([], stepEnds: [10, 11, 12, 13, 14]) == nil)
+        #expect(Numbers.trimmedMean([], inLastStepsOf: [10, 11, 12, 13, 14]) == nil)
+    }
+}
+
+@Suite struct ResponsivenessTests {
+    /// A direction began at 10 s and ran 7 steps: the last 4 run from 13 s, exclusive, to 17 s. In them the TCP
+    /// handshakes are 19 of 10 ms and one of 400 ms, whose slowest is dropped: 10. The TLS handshakes give 20, the
+    /// requests on new connections 30, and the requests on load connections 50 and 70, so 60. Readings at 12 and 13 s
+    /// finished before the window, and one at 17.5 s after it.
+    ///
+    /// The delay on new connections is (10 + 20 + 30) / 3 = 20 ms, on load connections 60 ms. Their mean is 40 ms,
+    /// so the responsiveness is 60000 / 40 = 1500 round trips a minute. The draft's mean of two RPM figures,
+    /// (3000 + 1000) / 2, would give 2000.
+    @Test func responsivenessCombinesTheLastFourSteps() {
+        let stepEnds: [Double] = [10, 11, 12, 13, 14, 15, 16, 17]
+        let early = Reading(time: 12, value: 1000)
+        let timings = Timings(
+            tcp: [early] + Array(repeating: Reading(time: 14, value: 10), count: 19) + [Reading(time: 16, value: 400)],
+            tls: [early, Reading(time: 13.1, value: 20), Reading(time: 17, value: 20)],
+            newRequest: [Reading(time: 13, value: 1000), Reading(time: 15, value: 30), Reading(time: 17.5, value: 1000)],
+            loadRequest: [early, Reading(time: 14, value: 50), Reading(time: 16.9, value: 70)]
+        )
+        let delays = Numbers.delays(timings, stepEnds: stepEnds)
+        #expect(delays == Delays(tcp: 10, tls: 20, newRequest: 30, loadRequest: 60))
+        #expect(Numbers.responsiveness(delays) == 1500)
+    }
+
+    /// Without a request on a load connection in the last steps there is no responsiveness, not one from new
+    /// connections alone.
+    @Test func setWithoutReadingGivesNoResponsiveness() {
+        #expect(Numbers.responsiveness(Delays(tcp: 10, tls: 20, newRequest: 30, loadRequest: nil)) == nil)
+    }
+
+    /// The last four results are 1000, 1010, 990 and 1000: their standard deviation is √50 ≈ 7.1, below 5% of 1000
+    /// (50), so the responsiveness is stable. Spread as 800, 1000, 1200, 1000 it is √20000 ≈ 141, above 50.
+    @Test func responsivenessStableWhenTheLastFourVaryLittle() {
+        #expect(Numbers.responsivenessIsStable([nil, 1000, 1010, 990, 1000]))
+        #expect(!Numbers.responsivenessIsStable([800, 1000, 1200, 1000]))
+    }
+
+    /// A second without a result is not stable, and three results are too few.
+    @Test func responsivenessNotStableWithAGapOrTooFewResults() {
+        #expect(!Numbers.responsivenessIsStable([1000, 1000, nil, 1000]))
+        #expect(!Numbers.responsivenessIsStable([1000, 1000, 1000]))
+    }
+
+    /// Draft 5.4.1, counting the steps from the one in which the speed became stable, that one included: from step 7
+    /// to step 10 are 4 steps, medium; from 17 to 20 also 4, medium; from 18 to 20 only 3, low. A speed that never
+    /// became stable leaves no step, low; a responsiveness that became stable is high.
+    @Test func responsivenessConfidence() {
+        #expect(Numbers.responsivenessConfidence(isStable: true, speedStableAt: 7, steps: 10) == .high)
+        #expect(Numbers.responsivenessConfidence(isStable: false, speedStableAt: 7, steps: 10) == .medium)
+        #expect(Numbers.responsivenessConfidence(isStable: false, speedStableAt: 17, steps: 20) == .medium)
+        #expect(Numbers.responsivenessConfidence(isStable: false, speedStableAt: 18, steps: 20) == .low)
+        #expect(Numbers.responsivenessConfidence(isStable: false, speedStableAt: nil, steps: 20) == .low)
+    }
+
+    /// A pair counts 5,000 + 1,000 bytes, 48,000 bits. At 10 Mbit/s, 5% is 500,000 bit/s, so a pair takes 96 ms of it;
+    /// at 1 Mbit/s 960 ms. At 48 Mbit/s it is 20 ms, the draft's 100 timing requests a second, and faster lines keep
+    /// to that limit.
+    @Test func pairIntervalKeepsThePairsWithinFivePercent() {
+        let expected: [(speed: Double, interval: Duration)] = [
+            (10, .milliseconds(96)), (1, .milliseconds(960)), (48, .milliseconds(20)), (1000, .milliseconds(20)),
+        ]
+        for (speed, interval) in expected {
+            let worked = Numbers.pairInterval(averageSpeed: speed)!
+            #expect(abs((worked - interval) / .seconds(1)) < 1e-6, "\(speed) Mbit/s")
+        }
+    }
+
+    /// No pair fits within 5% of nothing.
+    @Test func noPairsAtZeroSpeed() {
+        #expect(Numbers.pairInterval(averageSpeed: 0) == nil)
     }
 }

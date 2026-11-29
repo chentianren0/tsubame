@@ -2,12 +2,19 @@ import Foundation
 import Synchronization
 
 /// A request that the test makes.
+///
+/// Only the download's answer may be large. A GET or a HEAD expects a small answer, which is kept: one longer than
+/// the limit fails as a wrong answer, so that a large or endless file given in its place fills neither the memory nor
+/// a data plan. URLSession's timeout counts only time without data, and would never end it.
 enum Request: Sendable {
-    /// A GET: the download, and LibreSpeed's ping.
+    /// A GET of a small answer: a ping, a timing request's 1-byte file, a server's settings file.
     case get(URL)
     /// A request for the headers only: the ping of OpenSpeedTest and of any address.
     case head(URL)
-    /// A POST that carries a body: the upload.
+    /// A GET that carries the download: its body bytes are counted as they arrive, whatever their number, and not
+    /// kept.
+    case download(URL, counting: Shared<Int64>)
+    /// A POST that carries a body: the upload. Its answer is not looked at.
     case post(URL, body: Data)
 }
 
@@ -19,6 +26,27 @@ struct Answer: Sendable {
     var bytesSent: Int64
     /// The body bytes the request received, as URLSession counts them.
     var bytesReceived: Int64
+    /// The answer's body, for a GET or a HEAD; empty for the others.
+    var body = Data()
+    /// The handshakes of the connection that the request set up, when it set one up.
+    var handshakes: Handshakes?
+    /// The protocol of the request, as URLSession names it: `h2` for HTTP/2, `http/1.1` for HTTP/1.1.
+    var protocolName: String?
+    /// Whether the request went on a connection that was already open. Over HTTP/2 a request on a session that carries
+    /// another one shares its connection.
+    var isReusedConnection = false
+}
+
+/// The handshakes of a new connection, in seconds.
+///
+/// URLSession gives their moments in whole milliseconds, so on a local network they read 0 or 1 ms. Through a system
+/// proxy, the TCP handshake is the one to the proxy.
+struct Handshakes: Sendable {
+    /// From the start of the TCP handshake to the start of the TLS handshake.
+    var tcp: TimeInterval
+    /// The TLS handshake divided by its number of round trips: 1 for TLS 1.3, 2 for TLS 1.2 (draft 5.3). URLSession
+    /// never resumes a TLS session, so every handshake is a full one.
+    var tlsPerRoundTrip: TimeInterval
 }
 
 /// The body bytes that all requests of a test sent and received, as URLSession counts them.
@@ -54,6 +82,7 @@ final class Shared<Value: Sendable>: Sendable {
 /// Each connection is a session of its own, because over HTTP/2 one session puts all its requests on one connection.
 final class Connection: Sendable {
     private let session: URLSession
+    private let isClosed = Mutex(false)
     private let trustsAnyCertificate: Bool
     private let traffic: Shared<Traffic>
 
@@ -81,25 +110,32 @@ final class Connection: Sendable {
     }
 
     /// Ends the connection: cancels what still runs on it and invalidates its session.
+    ///
+    /// A request made on it afterwards ends as cancelled, without a task: a task made in an invalidated session stops
+    /// the process. A timing request may pick a connection that carries the load just as its direction ends.
     func close() {
-        session.invalidateAndCancel()
+        isClosed.withLock { isClosed in
+            isClosed = true
+            session.invalidateAndCancel()
+        }
     }
 
     /// Runs a request to its end.
-    ///
-    /// - Parameter received: Where a download adds its body bytes as they arrive.
-    func run(_ request: Request, receiving received: Shared<Int64>? = nil) async throws -> Answer {
-        let exchange = Exchange(trustsAnyCertificate: trustsAnyCertificate, received: received, traffic: traffic)
+    func run(_ request: Request) async throws -> Answer {
+        let exchange = Exchange(for: request, trustsAnyCertificate: trustsAnyCertificate, traffic: traffic)
         let urlRequest = Self.urlRequest(request)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 exchange.start(continuation) {
-                    let task = switch request {
-                    case .get, .head: session.dataTask(with: urlRequest)
-                    case .post(_, let body): session.uploadTask(with: urlRequest, from: body)
+                    isClosed.withLock { isClosed in
+                        guard !isClosed else { return nil }
+                        let task = switch request {
+                        case .get, .head, .download: session.dataTask(with: urlRequest)
+                        case .post(_, let body): session.uploadTask(with: urlRequest, from: body)
+                        }
+                        task.delegate = exchange
+                        return task
                     }
-                    task.delegate = exchange
-                    return task
                 }
             }
         } onCancel: {
@@ -110,7 +146,7 @@ final class Connection: Sendable {
     private static func urlRequest(_ request: Request) -> URLRequest {
         var urlRequest: URLRequest
         switch request {
-        case .get(let url):
+        case .get(let url), .download(let url, _):
             urlRequest = URLRequest(url: url)
         case .head(let url):
             urlRequest = URLRequest(url: url)
@@ -131,31 +167,47 @@ final class Connection: Sendable {
 /// One request on its way: the delegate of its task, which hands the task's end to the caller who waits for it.
 ///
 /// URLSession ends every task it has resumed with `didCompleteWithError`, a cancelled one too, so the caller is woken
-/// exactly once. A cancel that comes before the task exists ends the request without making it.
+/// exactly once. A cancel that comes before the task exists ends the request without making it, and so does a closed
+/// connection.
 private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
+    private let body: Body
     private let trustsAnyCertificate: Bool
-    private let received: Shared<Int64>?
     private let traffic: Shared<Traffic>
     private let state = Mutex(State())
+
+    /// What becomes of the answer's body.
+    private enum Body {
+        /// Counted as it arrives: the download.
+        case counted(Shared<Int64>)
+        /// Kept up to the limit: the answer of a GET or a HEAD.
+        case small
+        /// Not looked at: the upload's answer.
+        case ignored
+    }
 
     private struct State {
         var task: URLSessionTask?
         var continuation: CheckedContinuation<Answer, any Error>?
         var isCancelled = false
-        var time: TimeInterval?
+        var body = Data()
+        var isTooLong = false
+        var metrics: URLSessionTaskTransactionMetrics?
     }
 
-    init(trustsAnyCertificate: Bool, received: Shared<Int64>?, traffic: Shared<Traffic>) {
+    init(for request: Request, trustsAnyCertificate: Bool, traffic: Shared<Traffic>) {
+        body = switch request {
+        case .get, .head: .small
+        case .download(_, let counting): .counted(counting)
+        case .post: .ignored
+        }
         self.trustsAnyCertificate = trustsAnyCertificate
-        self.received = received
         self.traffic = traffic
     }
 
-    /// Makes the task and resumes it, unless the request was cancelled first.
-    func start(_ continuation: CheckedContinuation<Answer, any Error>, makeTask: () -> URLSessionTask) {
+    /// Makes the task and resumes it, unless the request was cancelled first or the connection gives no task.
+    func start(_ continuation: CheckedContinuation<Answer, any Error>, makeTask: () -> URLSessionTask?) {
         let started = state.withLock { state in
-            guard !state.isCancelled else { return false }
-            let task = makeTask()
+            guard !state.isCancelled, let task = makeTask() else { return false }
             state.task = task
             state.continuation = continuation
             task.resume()
@@ -174,18 +226,29 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         task?.cancel()
     }
 
+    /// A small answer that grows past the limit ends its request at once, as a wrong answer.
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        received?.modify { $0 += Int64(data.count) }
+        switch body {
+        case .counted(let received):
+            received.modify { $0 += Int64(data.count) }
+        case .small:
+            let tooLong = state.withLock { state -> URLSessionTask? in
+                guard !state.isTooLong else { return nil }
+                state.body.append(data)
+                guard state.body.count > Settings.largestSmallAnswer else { return nil }
+                state.isTooLong = true
+                state.body = Data()
+                return state.task
+            }
+            tooLong?.cancel()
+        case .ignored:
+            break
+        }
     }
 
-    /// The time of a request runs from `requestStartDate` to `responseEndDate` of its last transaction, which URLSession
-    /// gives to the microsecond. The metrics arrive when the task ends, also for a cancelled task.
+    /// The metrics of the request's last transaction. They arrive when the task ends, also for a cancelled task.
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        guard let last = metrics.transactionMetrics.last,
-              let start = last.requestStartDate,
-              let end = last.responseEndDate
-        else { return }
-        state.withLock { $0.time = end.timeIntervalSince(start) }
+        state.withLock { $0.metrics = metrics.transactionMetrics.last }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
@@ -194,14 +257,17 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             $0.received += task.countOfBytesReceived
         }
         // Letting go of the task breaks the cycle between the task and its delegate.
-        let (continuation, time, isCancelled) = state.withLock { state in
+        let (continuation, kept, isTooLong, metrics, isCancelled) = state.withLock { state in
             defer {
                 state.continuation = nil
                 state.task = nil
             }
-            return (state.continuation, state.time, state.isCancelled)
+            return (state.continuation, state.body, state.isTooLong, state.metrics, state.isCancelled)
         }
         continuation?.resume(with: Result {
+            if isTooLong {
+                throw TestFailure.wrongAnswer
+            }
             if let error {
                 if isCancelled || (error as? URLError)?.code == .cancelled {
                     throw CancellationError()
@@ -211,8 +277,38 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             guard let response = task.response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
                 throw TestFailure.wrongAnswer
             }
-            return Answer(time: time, bytesSent: task.countOfBytesSent, bytesReceived: task.countOfBytesReceived)
+            return Answer(
+                time: metrics.flatMap(Self.time),
+                bytesSent: task.countOfBytesSent,
+                bytesReceived: task.countOfBytesReceived,
+                body: kept,
+                handshakes: metrics.flatMap(Self.handshakes),
+                protocolName: metrics?.networkProtocolName,
+                isReusedConnection: metrics?.isReusedConnection ?? false
+            )
         })
+    }
+
+    /// The time of a request runs from `requestStartDate` to `responseEndDate`, which URLSession gives to the
+    /// microsecond.
+    private static func time(_ metrics: URLSessionTaskTransactionMetrics) -> TimeInterval? {
+        guard let start = metrics.requestStartDate, let end = metrics.responseEndDate else { return nil }
+        return end.timeIntervalSince(start)
+    }
+
+    /// The handshakes of a request that set up its connection: TCP from `connectStartDate` to
+    /// `secureConnectionStartDate`, and TLS from there to `secureConnectionEndDate`.
+    private static func handshakes(_ metrics: URLSessionTaskTransactionMetrics) -> Handshakes? {
+        guard !metrics.isReusedConnection,
+              let connectStart = metrics.connectStartDate,
+              let tlsStart = metrics.secureConnectionStartDate,
+              let tlsEnd = metrics.secureConnectionEndDate
+        else { return nil }
+        let roundTrips: Double = metrics.negotiatedTLSProtocolVersion == .TLSv13 ? 1 : 2
+        return Handshakes(
+            tcp: tlsStart.timeIntervalSince(connectStart),
+            tlsPerRoundTrip: tlsEnd.timeIntervalSince(tlsStart) / roundTrips
+        )
     }
 
     func urlSession(

@@ -4,6 +4,8 @@ import Foundation
 ///
 /// It knows no clock and no network: the test passes it counts, times and readings, and acts on what it gives back.
 enum Numbers {
+    // MARK: Speed
+
     /// The average speed after a step, in megabits per second (draft 5.4).
     ///
     /// The body bytes moved in the newest steps that an average covers, divided by the time of that many steps. In the
@@ -15,17 +17,12 @@ enum Numbers {
         return Double(bytes) * 8 / seconds / 1_000_000
     }
 
-    /// Whether a speed is stable: the newest averages vary by less than the tolerance, as a share of the newest
-    /// (draft 5.4). Their standard deviation divides by their number.
+    /// Whether a speed is stable: the newest averages vary by less than the tolerance (draft 5.4).
     ///
     /// Only averages over a whole window count, so the newest ones all do from the seventh step on. The first averages
     /// cover fewer steps: had every byte arrived in the first step, they would be equal without the line being steady.
     static func isStable(_ averages: [Double]) -> Bool {
-        guard averages.count >= 2 * Settings.averagedSteps - 1, let newest = averages.last else { return false }
-        let window = averages.suffix(Settings.averagedSteps)
-        let mean = window.reduce(0, +) / Double(window.count)
-        let variance = window.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(window.count)
-        return variance.squareRoot() < Settings.stabilityTolerance * newest
+        averages.count >= 2 * Settings.averagedSteps - 1 && variesLittle(averages.suffix(Settings.averagedSteps))
     }
 
     /// How sure a speed is (draft 5.4.1): high when it became stable, medium when as many steps ran as an average
@@ -40,6 +37,8 @@ enum Numbers {
         }
     }
 
+    // MARK: Readings
+
     /// The mean of readings after dropping the slowest 5% (draft 5.3.1): of n readings, the ⌊n/20⌋ largest. Nil when
     /// there is no reading.
     static func trimmedMean(_ readings: [Double]) -> Double? {
@@ -47,6 +46,17 @@ enum Numbers {
         let dropped = readings.count * (100 - Settings.trimmedMeanPercentage) / 100
         let kept = readings.sorted().dropLast(dropped)
         return kept.reduce(0, +) / Double(kept.count)
+    }
+
+    /// The trimmed mean of the readings that finished in a direction's last steps, as many as an average covers.
+    ///
+    /// `stepEnds` holds the moment the direction began, then the moment each of its steps ended, in seconds from the
+    /// start of the test. A reading belongs to the step in which it finished. Nil when no reading finished in those
+    /// steps.
+    static func trimmedMean(_ readings: [Reading], inLastStepsOf stepEnds: [TimeInterval]) -> Double? {
+        guard let end = stepEnds.last else { return nil }
+        let start = stepEnds[max(0, stepEnds.count - 1 - Settings.averagedSteps)]
+        return trimmedMean(readings.filter { $0.time > start && $0.time <= end }.map(\.value))
     }
 
     /// Jitter: the mean of the differences between one reading and the next, each taken without its sign. RFC 4689
@@ -58,17 +68,7 @@ enum Numbers {
         return differences.reduce(0, +) / Double(differences.count)
     }
 
-    /// Ping while the line is busy: the trimmed mean of the readings that finished in the direction's last steps, as
-    /// many as an average covers.
-    ///
-    /// `stepEnds` holds the moment the direction began, then the moment each of its steps ended, in seconds from the
-    /// start of the test. A reading belongs to the step in which it finished. Nil when no reading finished in those
-    /// steps.
-    static func busyPing(_ readings: [Reading], stepEnds: [TimeInterval]) -> Double? {
-        guard let end = stepEnds.last else { return nil }
-        let start = stepEnds[max(0, stepEnds.count - 1 - Settings.averagedSteps)]
-        return trimmedMean(readings.filter { $0.time > start && $0.time <= end }.map(\.value))
-    }
+    // MARK: Upload
 
     /// The size of a connection's next upload body, in bytes.
     ///
@@ -89,4 +89,109 @@ enum Numbers {
         let next = min(sized, Double(2 * size), Double(Settings.largestUploadBody))
         return max(Int(next), Settings.smallestUploadBody)
     }
+
+    // MARK: Responsiveness
+
+    /// The time from the start of one pair of timing requests to the start of the next (draft 5.3), or nil at a speed
+    /// of zero, when there may be none.
+    ///
+    /// It keeps to the draft's limit of timing requests a second, and is longer when that is needed to keep the pairs
+    /// within their share of the newest average speed: the time that a pair's bytes take at that share.
+    ///
+    /// - Parameter averageSpeed: The newest average speed, in megabits per second.
+    static func pairInterval(averageSpeed: Double) -> Duration? {
+        guard averageSpeed > 0 else { return nil }
+        let shortest = Settings.step / (Settings.maxTimingRequestsPerSecond / 2)
+        let bits = Double(Settings.newConnectionRequestBytes + Settings.loadConnectionRequestBytes) * 8
+        let seconds = bits / (Settings.timingShare * averageSpeed * 1_000_000)
+        return max(shortest, .seconds(seconds))
+    }
+
+    /// The trimmed means of the four sets of times that finished in a direction's last steps (draft 5.3.1).
+    static func delays(_ timings: Timings, stepEnds: [TimeInterval]) -> Delays {
+        Delays(
+            tcp: trimmedMean(timings.tcp, inLastStepsOf: stepEnds),
+            tls: trimmedMean(timings.tls, inLastStepsOf: stepEnds),
+            newRequest: trimmedMean(timings.newRequest, inLastStepsOf: stepEnds),
+            loadRequest: trimmedMean(timings.loadRequest, inLastStepsOf: stepEnds)
+        )
+    }
+
+    /// The delay of a new connection, in milliseconds: the mean of its TCP handshake, its TLS handshake per round trip
+    /// and its request (draft 5.3.1). Before any load, it is the idle delay. Nil when one of the three is missing.
+    static func newConnectionDelay(tcp: Double?, tls: Double?, request: Double?) -> Double? {
+        guard let tcp, let tls, let request else { return nil }
+        return (tcp + tls + request) / 3
+    }
+
+    /// The responsiveness, in round trips per minute: the round trips a minute at the mean of the delay on new
+    /// connections and the delay on load connections. Nil when one of the four sets has no reading.
+    ///
+    /// This is how Apple's tool combines the two delays. The draft takes the mean of two RPM figures instead (5.3.1),
+    /// which the fast part carries when requests on load connections are much slower; so combined, the milliseconds
+    /// shown are a delay that was measured.
+    static func responsiveness(_ delays: Delays) -> Double? {
+        guard let newConnection = newConnectionDelay(tcp: delays.tcp, tls: delays.tls, request: delays.newRequest),
+              let loadConnection = delays.loadRequest
+        else { return nil }
+        return 60_000 / ((newConnection + loadConnection) / 2)
+    }
+
+    /// Whether a responsiveness is final by being stable (draft 5.4): the results of the newest steps vary by less than
+    /// the tolerance. A step without a result is not stable.
+    ///
+    /// - Parameter results: The result of each step from the one in which the speed became stable, nil where a step
+    ///   had none.
+    static func responsivenessIsStable(_ results: [Double?]) -> Bool {
+        let window = results.suffix(Settings.averagedSteps).compactMap(\.self)
+        return window.count == Settings.averagedSteps && variesLittle(window)
+    }
+
+    /// How sure a responsiveness is (draft 5.4.1): high when it became stable, medium when as many steps as an average
+    /// covers ran from the one in which the speed became stable, that one included, low otherwise.
+    ///
+    /// - Parameters:
+    ///   - speedStableAt: The step in which the speed became stable, counted from 1, or nil when it did not.
+    ///   - steps: The steps the direction ran.
+    static func responsivenessConfidence(isStable: Bool, speedStableAt: Int?, steps: Int) -> Confidence {
+        confidence(isStable: isStable, steps: speedStableAt.map { steps - $0 + 1 } ?? 0)
+    }
+
+    // MARK: Stability
+
+    /// Whether values vary by less than the tolerance, as a share of the newest (draft 5.4). Their standard deviation
+    /// divides by their number.
+    private static func variesLittle(_ values: some BidirectionalCollection<Double>) -> Bool {
+        guard let newest = values.last else { return false }
+        let mean = values.reduce(0, +) / Double(values.count)
+        let variance = values.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(values.count)
+        return variance.squareRoot() < Settings.stabilityTolerance * newest
+    }
+}
+
+/// The times that timing requests measured, in milliseconds, each a reading at the moment its request finished.
+struct Timings: Sendable {
+    /// The TCP handshakes of new connections.
+    var tcp: [Reading] = []
+    /// The TLS handshakes of new connections, each divided by its number of round trips.
+    var tls: [Reading] = []
+    /// The requests on new connections.
+    var newRequest: [Reading] = []
+    /// The requests on connections that carry the load.
+    var loadRequest: [Reading] = []
+
+    /// The timings that finished by a moment, in seconds from the start of the test.
+    func until(_ time: TimeInterval) -> Timings {
+        let upTo = { (readings: [Reading]) in readings.filter { $0.time <= time } }
+        return Timings(tcp: upTo(tcp), tls: upTo(tls), newRequest: upTo(newRequest), loadRequest: upTo(loadRequest))
+    }
+}
+
+/// The trimmed means of the four sets of times behind a responsiveness (draft 5.3.1), in milliseconds. Each is nil
+/// when its set has no reading.
+struct Delays: Sendable, Equatable {
+    var tcp: Double?
+    var tls: Double?
+    var newRequest: Double?
+    var loadRequest: Double?
 }
