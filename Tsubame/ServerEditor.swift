@@ -27,7 +27,9 @@ struct ServerEditor: View {
     @State private var draft: ServerDraft
     @State private var addressProblem: ServerDraft.Problem?
     @State private var checkFailure: CheckFailure?
-    /// The request that tries the server, while it runs.
+    /// The request that tries the server, from Add until it fails, or until
+    /// the sheet closes once the server is kept: Add stays off meanwhile, so
+    /// that a second tap while the sheet closes cannot keep the server twice.
     @State private var check: Task<Void, Never>?
     @State private var saveFailed = false
 
@@ -219,11 +221,13 @@ struct ServerEditor: View {
                     failure: error as? TestFailure ?? .unreachable,
                     skippedCertificateCheck: skippingCertificateCheck
                 )
+                check = nil
             }
-            check = nil
         }
     }
 
+    /// Saves the server and closes the sheet. If it cannot be saved, the sheet
+    /// stays, and Add can be tried again.
     private func keep(_ server: Server) {
         if let stored {
             stored.server = server
@@ -236,6 +240,7 @@ struct ServerEditor: View {
         } catch {
             modelContext.rollback()
             saveFailed = true
+            check = nil
         }
     }
 }
@@ -380,7 +385,7 @@ private struct CheckFailure: Equatable {
     var message: LocalizedStringResource {
         switch failure {
         case .unreachable:
-            LocalizedStringResource("Check the address and try again.", comment: "The message of the alert shown when a server the user added or edited could not be reached.")
+            LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "The message of the alert shown when a server the user added or edited could not be reached: the address may be wrong, the server may be down, or the device may have no connection.")
         case .plainHTTPRefused:
             LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "The message of the alert shown when the system refused plain HTTP for the address of a server the user added or edited.")
         case .certificateNotVerified where skippedCertificateCheck:

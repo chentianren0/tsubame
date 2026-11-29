@@ -13,9 +13,11 @@ import TsubameEngine
 /// - Breaks stored results: a new property that is not optional, a property,
 ///   case or associated-value label renamed or removed, a type changed. A
 ///   result that no longer decodes cannot be shown or exported; a server that
-///   no longer decodes breaks History's list.
-/// `SampleResults.json` is the guard: the store test decodes it, so keep the
-/// file of the shipped version as it is.
+///   no longer decodes breaks History's list. `StoredServer` keeps `Server` in
+///   the same form, and the Test screen reads every stored server, so a
+///   stored server that no longer decodes stops the app at every launch.
+/// `SampleResults.json` is the guard: the store test decodes it, and it holds
+/// each kind of server, so keep the file of the shipped version as it is.
 @Model
 final class StoredResult {
     // What History's list shows, copied from the result into properties of

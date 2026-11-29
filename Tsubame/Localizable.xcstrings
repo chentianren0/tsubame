@@ -80,8 +80,8 @@
     "Certificate Refused" : {
       "comment" : "The title of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again."
     },
-    "Check the address and try again." : {
-      "comment" : "The message of the alert shown when a server the user added or edited could not be reached."
+    "Check the address, that the server is running and that you are connected, then try again." : {
+      "comment" : "The message of the alert shown when a server the user added or edited could not be reached: the address may be wrong, the server may be down, or the device may have no connection."
     },
     "Confidence" : {
       "comment" : "A row on the page of a speed or a responsiveness: how sure the number is, high, medium or low."

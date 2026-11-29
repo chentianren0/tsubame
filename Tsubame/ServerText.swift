@@ -51,13 +51,17 @@ nonisolated enum ServerKind: CaseIterable {
 }
 
 extension Server {
-    /// A short name for the server: Apple, or the host of its address.
+    /// A short name for the server: Apple, or the host of its address, with
+    /// the port when the address gives one, so that servers on one machine
+    /// read apart (`nas.local:3000`, `[fe80::1]:8989`).
     var shortName: String {
         switch kind {
         case .apple:
-            String(localized: "Apple", comment: "Apple's servers, as the server of a result in History and on a result's page, and as a server in the server picker on the Test screen.")
+            return String(localized: "Apple", comment: "Apple's servers, as the server of a result in History and on a result's page, and as a server in the server picker on the Test screen.")
         case .appleFormat(let address), .libreSpeed(let address), .openSpeedTest(let address), .anyAddress(let address, _):
-            address.host(percentEncoded: false) ?? address.absoluteString
+            guard let host = address.host(percentEncoded: false) else { return address.absoluteString }
+            guard let port = address.port else { return host }
+            return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
         }
     }
 

@@ -90,13 +90,16 @@ private struct ServerPicker: View {
                 }
             } label: {
                 Label {
+                    // One line, shortened in the middle, where a host's
+                    // name is least telling; the menu shows it whole.
                     Text(server.shortName)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 } icon: {
                     Image(systemName: "server.rack")
                 }
             }
             .buttonStyle(.bordered)
-            .fixedSize()
             .accessibilityLabel(Text("Server", comment: "The server picker on the Test screen: the server to test against."))
             .accessibilityValue(Text(server.shortName))
 
