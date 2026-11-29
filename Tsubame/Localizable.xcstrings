@@ -39,7 +39,10 @@
       "comment" : "Below the settings address in the sheet to add or edit a server, when the address of a server in Apple's format does not use HTTPS."
     },
     "A server on your local network can use plain HTTP when you give it by its IP address." : {
-      "comment" : "The message of the alert shown when the system refused plain HTTP for the address of a server the user added or edited."
+      "comment" : "Shown when the system refused plain HTTP for a server's address, in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
+    },
+    "A test can use hundreds of megabytes, and more than a gigabyte on a very fast line." : {
+      "comment" : "The message of the question before a test on mobile data, and the first sentence below its switch in Settings."
     },
     "About" : {
       "comment" : "On iPhone and iPad: an item in Settings and the title of the page it opens, which shows the app's version, source code, licence and privacy policy."
@@ -51,7 +54,7 @@
       "comment" : "The button that adds the server, in the sheet to add a server. The app first tries the server."
     },
     "Add Server" : {
-      "comment" : "The button in the empty list of servers that opens the sheet to add a server.\nThe button in the list of servers that opens the sheet to add a server.\nThe title of the sheet in which the user adds a server."
+      "comment" : "On the Test screen, when the server could not be reached and there is no other: the button that opens the sheet to add a server.\nThe button in the empty list of servers that opens the sheet to add a server.\nThe button in the list of servers that opens the sheet to add a server.\nThe title of the sheet in which the user adds a server."
     },
     "Add your own server, or a LibreSpeed or OpenSpeedTest server, to test against it." : {
       "comment" : "The description of the list of servers when the user has added none."
@@ -71,17 +74,26 @@
     "Apple's servers" : {
       "comment" : "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server and in the server picker on the Test screen."
     },
+    "Ask Before Testing on Mobile Data" : {
+      "comment" : "A switch in Settings: whether the app asks before each test on mobile data, which includes an iPhone's Personal Hotspot."
+    },
     "Can't Verify the Server's Certificate" : {
-      "comment" : "The title of the alert shown when the certificate of a server the user added or edited could not be verified. The alert offers Use Anyway."
+      "comment" : "The title shown when a server's certificate could not be verified: in the alert of the sheet that tries a server the user added or edited, which offers Use Anyway, and on the Test screen when a test fails."
     },
     "Certificate" : {
       "comment" : "A row on the page of a result's server and in the sheet to edit a server: whether the server's certificate is checked."
     },
     "Certificate Refused" : {
-      "comment" : "The title of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again."
+      "comment" : "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails."
+    },
+    "Check that you are connected, then try again." : {
+      "comment" : "On the Test screen, when a test against Apple's servers failed because they could not be reached: the device may have no connection."
     },
     "Check the address, that the server is running and that you are connected, then try again." : {
-      "comment" : "The message of the alert shown when a server the user added or edited could not be reached: the address may be wrong, the server may be down, or the device may have no connection."
+      "comment" : "Shown when a server the user added could not be reached, in the alert of the sheet that tries it and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection."
+    },
+    "Choose Another Server" : {
+      "comment" : "On the Test screen, when the server could not be reached: a menu of the other servers, which chooses one to test against."
     },
     "Confidence" : {
       "comment" : "A row on the page of a speed or a responsiveness: how sure the number is, high, medium or low."
@@ -102,7 +114,10 @@
       "comment" : "The title of the alert shown when the results in History cannot be exported."
     },
     "Couldn't Reach the Server" : {
-      "comment" : "The title of the alert shown when the app tried a server the user added or edited, and the server could not be reached."
+      "comment" : "The title shown when a server could not be reached: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
+    },
+    "Couldn't Save Result" : {
+      "comment" : "The title of the alert shown when the result of a test cannot be saved to History."
     },
     "Couldn't Save Server" : {
       "comment" : "The title of the alert shown when a server the user added or edited cannot be saved."
@@ -194,6 +209,9 @@
     "Mobile" : {
       "comment" : "The kind of connection a test ran on, mobile data, in History and on a result's page."
     },
+    "Mobile data includes a connection through an iPhone's Personal Hotspot." : {
+      "comment" : "Below the switch in Settings that makes the app ask before a test on mobile data: a Mac or an iPad joined to an iPhone's hotspot is on mobile data too."
+    },
     "More" : {
       "comment" : "The button on the Mac that opens History's menu, which holds Export and Delete All."
     },
@@ -239,6 +257,9 @@
     "RPM" : {
       "comment" : "The unit of responsiveness, round trips per minute, beside the axis of a chart."
     },
+    "Run" : {
+      "comment" : "The button in the question before a test on mobile data that runs the test."
+    },
     "Save" : {
       "comment" : "The button that saves the server, in the sheet to edit a server. The app first tries the server when its addresses changed."
     },
@@ -261,16 +282,22 @@
       "comment" : "A number on a result's page, under Download or Upload: the speed, in megabits per second."
     },
     "Start" : {
-      "comment" : "An item in the Test menu on the Mac that starts a speed test."
+      "comment" : "Starts a speed test: the button on the Test screen, and on the Mac an item in the Test menu."
     },
     "Stop" : {
-      "comment" : "An item in the Test menu on the Mac that stops the running speed test."
+      "comment" : "Stops the running speed test: the button on the Test screen, and on the Mac an item in the Test menu."
     },
     "TCP Handshake" : {
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TCP."
     },
     "Test" : {
       "comment" : "The place where the user runs a speed test: a tab, an item in the sidebar, the title of its screen, and on the Mac the menu that holds Start and Stop."
+    },
+    "Test on Mobile Data?" : {
+      "comment" : "The title of the question before a test on mobile data, which includes an iPhone's Personal Hotspot. Its buttons are Cancel and Run."
+    },
+    "Test Your Connection" : {
+      "comment" : "On the Test screen before a test, above Start: what the screen is for."
     },
     "The address of the server's page, as you open it in a browser." : {
       "comment" : "Below the address in the sheet to add or edit a LibreSpeed or OpenSpeedTest server."
@@ -282,7 +309,7 @@
       "comment" : "The description of History when it holds no result."
     },
     "The server answered, but not as a server of this type does. Check the address and the type." : {
-      "comment" : "The message of the alert shown when a server the user added or edited answered with an error, a redirect or an answer that is not of its type."
+      "comment" : "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails."
     },
     "The server did not offer HTTP/2, so responsiveness was not measured." : {
       "comment" : "Below the details of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test."
@@ -291,10 +318,10 @@
       "comment" : "On the welcome screen: the one sentence on privacy, above the link to the privacy policy."
     },
     "The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address." : {
-      "comment" : "The message of the alert shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again."
+      "comment" : "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails."
     },
     "This Address Needs HTTPS" : {
-      "comment" : "The title of the alert shown when the system refused plain HTTP for the address of a server the user added or edited."
+      "comment" : "The title shown when the system refused plain HTTP for a server's address: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
     },
     "Time per Round Trip" : {
       "comment" : "A row on the page of a responsiveness: the same number as the time one round trip takes, in milliseconds."
@@ -324,7 +351,7 @@
       "comment" : "A row on the page of a result's server: the kind of server, such as LibreSpeed.\nIn the sheet to add or edit a server: the label of the choice of the kind of server, such as LibreSpeed."
     },
     "Unexpected Answer" : {
-      "comment" : "The title of the alert shown when a server the user added or edited answered with an error, a redirect or an answer that is not of its type."
+      "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
     },
     "Upload" : {
       "comment" : "The heading, on a result's page, of the numbers measured while the test uploads."

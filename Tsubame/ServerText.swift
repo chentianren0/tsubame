@@ -94,6 +94,54 @@ extension Server {
     }
 }
 
+/// What the app says when a server fails, in the sheet that tries a server
+/// before keeping it (issue 25) and on the Test screen (issue 26), so that one
+/// kind of failure reads the same in both. The engine gives the kind and holds
+/// no text.
+extension TestFailure {
+    /// The failure's title. A certificate refused for a server whose
+    /// certificate is not checked is the system's second refusal: it accepts
+    /// such a certificate only at a local address (spec 3.2).
+    func title(for server: Server) -> LocalizedStringResource {
+        switch self {
+        case .unreachable:
+            LocalizedStringResource("Couldn't Reach the Server", comment: "The title shown when a server could not be reached: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+        case .plainHTTPRefused:
+            LocalizedStringResource("This Address Needs HTTPS", comment: "The title shown when the system refused plain HTTP for a server's address: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+        case .certificateNotVerified where server.skipsCertificateCheck:
+            LocalizedStringResource("Certificate Refused", comment: "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails.")
+        case .certificateNotVerified:
+            LocalizedStringResource("Can't Verify the Server's Certificate", comment: "The title shown when a server's certificate could not be verified: in the alert of the sheet that tries a server the user added or edited, which offers Use Anyway, and on the Test screen when a test fails.")
+        case .wrongAnswer:
+            LocalizedStringResource("Unexpected Answer", comment: "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+        }
+    }
+
+    /// What the user can check or do, or nil where there is nothing more to
+    /// say than the title. Apple's servers have no address the user gave, so
+    /// their messages leave it out. For a certificate that can't be verified
+    /// the sheet offers its own choice, to use the server anyway.
+    func message(for server: Server) -> LocalizedStringResource? {
+        let isBuiltIn = ServerKind(server.kind) == nil
+        switch self {
+        case .unreachable where isBuiltIn:
+            return LocalizedStringResource("Check that you are connected, then try again.", comment: "On the Test screen, when a test against Apple's servers failed because they could not be reached: the device may have no connection.")
+        case .unreachable:
+            return LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "Shown when a server the user added could not be reached, in the alert of the sheet that tries it and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection.")
+        case .plainHTTPRefused:
+            return LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "Shown when the system refused plain HTTP for a server's address, in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+        case .certificateNotVerified where server.skipsCertificateCheck:
+            return LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails.")
+        case .certificateNotVerified:
+            return nil
+        case .wrongAnswer where isBuiltIn:
+            return nil
+        case .wrongAnswer:
+            return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails.")
+        }
+    }
+}
+
 /// The row that says that a server's certificate is not checked, as the user
 /// chose: on the page of a result's server, and in the sheet to edit a server.
 struct CertificateNotCheckedRow: View {

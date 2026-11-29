@@ -1,11 +1,24 @@
 import SwiftUI
 import TsubameEngine
 
-/// The page for one result (spec 3.5): the test's main numbers first, each
-/// direction led by its speed, then the server, the connection, the duration
-/// and the data used. Each number opens to its readings and the times behind
-/// it; which numbers there are shows which test ran.
+/// The page for one result in History (spec 3.5), titled with its date.
 struct ResultView: View {
+    let result: TestResult
+    let connection: ConnectionKind?
+
+    var body: some View {
+        ResultForm(result: result, connection: connection)
+            .navigationTitle(Text(result.date, format: .dateTime.day().month().year().hour().minute()))
+            .toolbarTitleDisplayMode(.inline)
+    }
+}
+
+/// What a result shows, on its page in History and on the Test screen when its
+/// test ends: the test's main numbers first, each direction led by its speed,
+/// then the server, the connection, the duration and the data used. Each
+/// number opens to its readings and the times behind it; which numbers there
+/// are shows which test ran.
+struct ResultForm: View {
     let result: TestResult
     let connection: ConnectionKind?
 
@@ -51,8 +64,6 @@ struct ResultView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(Text(result.date, format: .dateTime.day().month().year().hour().minute()))
-        .toolbarTitleDisplayMode(.inline)
     }
 }
 
