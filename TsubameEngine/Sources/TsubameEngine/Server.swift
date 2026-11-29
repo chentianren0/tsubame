@@ -4,9 +4,11 @@ import Foundation
 public struct Server: Sendable, Codable, Hashable {
     /// The kind of server, with the addresses the user gave for it.
     public enum Kind: Sendable, Codable, Hashable {
-        /// Apple's servers, built in. Tested with the Responsiveness test.
+        /// Apple's servers, built in. Tested with the Responsiveness test, or with the classic test on the same
+        /// addresses where they do not offer HTTP/2.
         case apple
-        /// A server in Apple's format, given by its settings address. Tested with the Responsiveness test.
+        /// A server in Apple's format, given by its settings address. Tested with the Responsiveness test, or with the
+        /// classic test on the same addresses where it does not offer HTTP/2.
         case appleFormat(settings: URL)
         /// A LibreSpeed server, given by its address. Tested with the classic test.
         case libreSpeed(address: URL)

@@ -11,7 +11,8 @@ public enum SpeedTest {
         AsyncThrowingStream { continuation in
             let test = Task {
                 do {
-                    let result = try await procedure(for: server) { continuation.yield($0) }.run()
+                    let run = TestRun(server: server) { continuation.yield($0) }
+                    let result = try await procedure(of: run)
                     continuation.yield(.finished(result))
                     continuation.finish()
                 } catch {
@@ -22,23 +23,23 @@ public enum SpeedTest {
         }
     }
 
-    private static func procedure(
-        for server: Server,
-        report: @escaping @Sendable (TestUpdate) -> Void
-    ) -> ClassicTest {
-        let addresses: ClassicAddresses = switch server.kind {
-        case .libreSpeed(let address): .libreSpeed(address)
-        case .openSpeedTest(let address): .openSpeedTest(address)
-        case .anyAddress(let download, let upload): .anyAddress(download: download, upload: upload)
-        case .apple, .appleFormat: preconditionFailure("The Responsiveness test is built in issue 24.")
+    /// Apple's servers and a server in Apple's format get the Responsiveness test, which gives way to the classic test
+    /// on the same addresses when the server does not offer HTTP/2. The other kinds get the classic test.
+    private static func procedure(of run: TestRun) async throws -> TestResult {
+        switch run.server.kind {
+        case .apple: try await run.responsivenessTest(settings: ResponsivenessAddresses.apple)
+        case .appleFormat(let settings): try await run.responsivenessTest(settings: settings)
+        case .libreSpeed(let address): try await run.classicTest(.libreSpeed(address))
+        case .openSpeedTest(let address): try await run.classicTest(.openSpeedTest(address))
+        case .anyAddress(let download, let upload): try await run.classicTest(.anyAddress(download: download, upload: upload))
         }
-        return ClassicTest(server: server, addresses: addresses, report: report)
     }
 }
 
 /// What a running test reports.
 public enum TestUpdate: Sendable {
-    /// A reading of a metric, as it is taken: the average speed each step, and each ping before and during the load.
+    /// A reading of a metric, as it is taken: the average speed each step, each ping before and during the load, each
+    /// timing request, and each result of a responsiveness.
     case reading(Metric, Reading)
     /// The test's result. It is the last update.
     case finished(TestResult)
@@ -52,7 +53,7 @@ public enum TestFailure: Error, Sendable, Hashable {
     case plainHTTPRefused
     /// The server's certificate could not be verified.
     case certificateNotVerified
-    /// The server answered wrongly: with a status other than 2xx, a redirect among them, or with a download that has no
-    /// body bytes.
+    /// The server answered wrongly: with a status other than 2xx, a redirect among them, with a download that has no
+    /// body bytes, or with a settings file that the Responsiveness test refuses.
     case wrongAnswer
 }

@@ -52,45 +52,50 @@ public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseItera
     case uploadBusyPing
 
     /// Responsiveness while the download loads the line, in round trips per minute. Responsiveness test.
-    /// Readings: the result of each second in which one is computed.
+    /// Readings: the result of each second from the one in which the speed became stable, where it has one.
     case downloadResponsiveness
-    /// The TCP handshake of a new connection while the download runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// The TCP handshake of a new connection while the download runs, in milliseconds. Its value is the trimmed mean
+    /// behind the final responsiveness. Readings: every timing request of the direction.
     case downloadTCPHandshake
     /// The TLS handshake of a new connection while the download runs, divided by its number of round trips,
-    /// in milliseconds. Readings: its trimmed mean each time a responsiveness result is computed.
+    /// in milliseconds. Its value is the trimmed mean behind the final responsiveness.
+    /// Readings: every timing request of the direction.
     case downloadTLSHandshake
-    /// A request on a new connection while the download runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a new connection while the download runs, in milliseconds. Its value is the trimmed mean behind the
+    /// final responsiveness. Readings: every timing request of the direction.
     case downloadNewConnectionRequest
-    /// A request on a connection that carries the download, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a connection that carries the download, in milliseconds. Its value is the trimmed mean behind the
+    /// final responsiveness. Readings: every timing request of the direction.
     case downloadLoadConnectionRequest
 
     /// Responsiveness while the upload loads the line, in round trips per minute. Responsiveness test.
-    /// Readings: the result of each second in which one is computed.
+    /// Readings: the result of each second from the one in which the speed became stable, where it has one.
     case uploadResponsiveness
-    /// The TCP handshake of a new connection while the upload runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// The TCP handshake of a new connection while the upload runs, in milliseconds. Its value is the trimmed mean
+    /// behind the final responsiveness. Readings: every timing request of the direction.
     case uploadTCPHandshake
     /// The TLS handshake of a new connection while the upload runs, divided by its number of round trips,
-    /// in milliseconds. Readings: its trimmed mean each time a responsiveness result is computed.
+    /// in milliseconds. Its value is the trimmed mean behind the final responsiveness.
+    /// Readings: every timing request of the direction.
     case uploadTLSHandshake
-    /// A request on a new connection while the upload runs, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a new connection while the upload runs, in milliseconds. Its value is the trimmed mean behind the
+    /// final responsiveness. Readings: every timing request of the direction.
     case uploadNewConnectionRequest
-    /// A request on a connection that carries the upload, in milliseconds.
-    /// Readings: its trimmed mean each time a responsiveness result is computed.
+    /// A request on a connection that carries the upload, in milliseconds. Its value is the trimmed mean behind the
+    /// final responsiveness. Readings: every timing request of the direction.
     case uploadLoadConnectionRequest
 
-    /// Idle delay, in milliseconds. Responsiveness test. Readings: none of its own; they are in its three times.
+    /// Idle delay, in milliseconds: the mean of its three times. Responsiveness test.
+    /// Readings: none of its own; they are in its three times.
     case idleDelay
-    /// The TCP handshake of a new connection before any load, in milliseconds. Readings: its 20 readings.
+    /// The TCP handshake of a new connection before any load, in milliseconds. Its value is the trimmed mean of its
+    /// readings, of which none is dropped. Readings: its 8 readings.
     case idleTCPHandshake
     /// The TLS handshake of a new connection before any load, divided by its number of round trips, in milliseconds.
-    /// Readings: its 20 readings.
+    /// Its value is the trimmed mean of its readings, of which none is dropped. Readings: its 8 readings.
     case idleTLSHandshake
-    /// A request on a new connection before any load, in milliseconds. Readings: its 20 readings.
+    /// A request on a new connection before any load, in milliseconds. Its value is the trimmed mean of its readings,
+    /// of which none is dropped. Readings: its 8 readings.
     case idleRequest
 }
 
