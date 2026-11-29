@@ -32,7 +32,7 @@ public struct TestResult: Sendable, Codable, Hashable {
     }
 }
 
-/// A number that a test measures. The classic test (issue 4) and the Responsiveness test (issue 5) define how.
+/// A number that a test measures. The classic test (issue 23) and the Responsiveness test (issue 24) define how.
 ///
 /// Each case says the metric's unit and what its readings are.
 public enum Metric: String, Sendable, Codable, CodingKeyRepresentable, CaseIterable {
