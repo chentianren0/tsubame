@@ -117,25 +117,28 @@ enum Numbers {
         )
     }
 
-    /// The delay of a new connection, in milliseconds: the mean of those of its TCP handshake, its TLS handshake per
-    /// round trip and its request (draft 5.3.1) that are not zero. Before any load, it is the idle delay.
+    /// The delay of a new connection, in milliseconds: the mean of its TCP handshake, its TLS handshake per round trip
+    /// and its request (draft 5.3.1), leaving out a handshake under 1 ms and a request of zero. Before any load, it is
+    /// the idle delay.
     ///
-    /// A zero is left out, as Apple's tool does. URLSession gives the handshakes in whole milliseconds, so a zero is a
-    /// handshake shorter than its clock shows, not a time; averaged in, it would pull the delay down by at least a
-    /// third. A trimmed mean is zero only when every reading in it is.
+    /// URLSession gives the handshakes in whole milliseconds, so most handshakes shorter than that read 0 and a few
+    /// read 1, and a trimmed mean under 1 ms says only that they were shorter than its clock shows. That happens with a
+    /// relay or a proxy on the device that answers the TCP handshake itself. Apple's tool reads such a handshake as 0
+    /// and leaves a zero out; averaged in, it would pull the delay down by a third. The request is timed to the
+    /// microsecond, so only a zero is left out.
     ///
-    /// Nil when one of the three has no reading, and when all three are zero, which would leave no time that was
+    /// Nil when one of the three has no reading, and when all three are left out, which leaves no time that was
     /// measured: a delay of 0 ms would read as a perfect line and double the responsiveness it goes into.
     static func newConnectionDelay(tcp: Double?, tls: Double?, request: Double?) -> Double? {
         guard let tcp, let tls, let request else { return nil }
-        let measured = [tcp, tls, request].filter { $0 != 0 }
+        let measured = [tcp, tls].filter { $0 >= 1 } + [request].filter { $0 != 0 }
         guard !measured.isEmpty else { return nil }
         return measured.reduce(0, +) / Double(measured.count)
     }
 
     /// The responsiveness, in round trips per minute: the round trips a minute at the mean of the delay on new
     /// connections and the delay on load connections. Nil when one of the two delays is missing: when one of the four
-    /// sets has no reading, or the three times of new connections are all zero.
+    /// sets has no reading, or all three times of new connections are left out.
     ///
     /// This is how Apple's tool combines the two delays. The draft takes the mean of two RPM figures instead (5.3.1),
     /// which the fast part carries when requests on load connections are much slower; so combined, the milliseconds
