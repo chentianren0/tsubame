@@ -11,7 +11,8 @@ struct SpeedLine: View {
     /// The moment the running test started, while the direction is measured
     /// and the line moves. Nil while the line is at rest.
     let clock: Date?
-    let glints: Bool
+    /// The moment the test started, while a glint travels along the hairline.
+    let glints: Date?
     let color: Color
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,7 +28,7 @@ struct SpeedLine: View {
                 .fill(.quaternary)
                 .frame(height: 1)
             // With Reduce Motion the glint is left out.
-            Glint(isOn: glints && !reduceMotion)
+            Glint(since: reduceMotion ? nil : glints)
             if let shown = drawn ?? last {
                 SpeedTrace(
                     record: shown.record,
@@ -45,6 +46,8 @@ struct SpeedLine: View {
                     }
                 }
                 .opacity(drawn == nil ? 0 : 1)
+                // A line that goes is gone before the movement ends.
+                .animation(drawn == nil ? .easeOut(duration: 0.25) : .smooth(duration: 0.4), value: drawn == nil)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -64,7 +67,13 @@ struct SpeedLine: View {
 /// A soft light that travels along the hairline, again and again, while the
 /// server is reached. It is neutral: colour arrives with the data.
 private struct Glint: View {
-    let isOn: Bool
+    /// The moment the light first set out from the leading edge, or nil
+    /// when there is no light.
+    let since: Date?
+
+    /// The moment it last set out, by which a light that goes stands where
+    /// it was.
+    @State private var origin = Date.distantPast
 
     /// The time of one passage, in seconds, and the length of the light, as
     /// a share of the hairline.
@@ -72,8 +81,10 @@ private struct Glint: View {
     private static let length = 0.3
 
     var body: some View {
+        let isOn = since != nil
         TimelineView(.animation(paused: !isOn)) { timeline in
-            let passage = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
+            let time = max(0, timeline.date.timeIntervalSince(since ?? origin))
+            let passage = time.truncatingRemainder(dividingBy: Self.period) / Self.period
             Canvas { context, size in
                 let length = size.width * Self.length
                 let start = -length + (size.width + length) * passage
@@ -92,6 +103,11 @@ private struct Glint: View {
         .opacity(isOn ? 1 : 0)
         // The light stands still once it is off, so it goes quickly.
         .animation(.easeOut(duration: 0.15), value: isOn)
+        .onChange(of: since, initial: true) {
+            if let since {
+                origin = since
+            }
+        }
     }
 }
 

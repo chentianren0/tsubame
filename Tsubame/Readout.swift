@@ -171,9 +171,9 @@ struct Readout: View, Animatable {
     /// The moment the running test started, while the direction is measured
     /// and its line moves. Nil while the line is at rest.
     let clock: Date?
-    /// Whether a glint travels along the hairline: while the server is
-    /// reached.
-    let glints: Bool
+    /// The moment the test started, while the server is reached and a glint
+    /// travels along the hairline. Nil when none does.
+    let glints: Date?
     /// The direction's other main number, after a test.
     let caption: Measured?
 
@@ -187,7 +187,7 @@ struct Readout: View, Animatable {
         speed: Double?,
         record: SpeedRecord?,
         clock: Date?,
-        glints: Bool,
+        glints: Date?,
         caption: Measured?
     ) {
         self.direction = direction

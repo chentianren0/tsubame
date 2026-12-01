@@ -219,9 +219,14 @@ private struct Instrument: View {
             speed: speed,
             record: record,
             clock: clock,
-            glints: phase == .reaching && direction == .download,
+            glints: phase == .reaching && direction == .download ? clockOfTest : nil,
             caption: caption
         )
+    }
+
+    /// The moment the running test started.
+    private var clockOfTest: Date? {
+        if case .running(let test) = state { test.started } else { nil }
     }
 
     /// The height of the line of the direction that is being measured. With
@@ -337,8 +342,8 @@ private struct IdleNumbers: View {
 /// plain glass: it changes in place.
 private struct TestControls: View {
     @Environment(TestRunner.self) private var runner
-    /// Whether the window is the active one. On the Mac an inactive window
-    /// takes the accent colour from its buttons.
+    /// Whether the window is the active one. On the Mac the buttons of an
+    /// inactive window do not carry the accent colour.
     @Environment(\.appearsActive) private var appearsActive
     /// The chosen server.
     let server: Server
@@ -362,14 +367,12 @@ private struct TestControls: View {
             } label: {
                 Text(isRunning ? Self.stop : Self.start)
                     .font(.headline)
-                    .foregroundStyle(isRunning || !appearsActive ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
                     .lineLimit(1)
                     .contentTransition(.numericText())
-                    .frame(minWidth: isRunning ? 96 : 160, minHeight: 38)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 16)
+                    .frame(minWidth: isRunning ? 120 : 184, minHeight: 50)
             }
-            .buttonStyle(.glass(isRunning ? .regular : .regular.tint(.accentColor)))
-            .buttonBorderShape(.capsule)
+            .buttonStyle(InstrumentButtonStyle(isProminent: !isRunning && appearsActive))
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .bottomTrailing) {
@@ -400,6 +403,28 @@ private struct TestControls: View {
     private static func status(_ server: Server, _ connection: ConnectionKind?) -> Text {
         guard let connection else { return Text(server.shortName) }
         return .dotted(Text(server.shortName), Text(connection.name))
+    }
+}
+
+/// The style of the instrument's one button: a capsule of glass in every
+/// state, which carries the accent colour, with a white label, while it is
+/// prominent. The colour is laid on the glass, because the glass of the Mac
+/// takes no tint of its own. One style for both states, so that the button
+/// changes in place.
+private struct InstrumentButtonStyle: ButtonStyle {
+    let isProminent: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .background {
+                Capsule()
+                    .fill(.tint)
+                    .opacity(isProminent ? 1 : 0)
+            }
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(.capsule)
     }
 }
 
