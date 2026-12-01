@@ -1,6 +1,6 @@
 # Tsubame specification
 
-Draft, 26 November 2026. This file records what has been decided for version 1.0. Where a decision has a reason, the reason is given beside it.
+Draft, 26 November 2026. This file records what has been decided for the first release. Where a decision has a reason, the reason is given beside it.
 
 ## 1. What Tsubame is
 
@@ -8,7 +8,7 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 
 - **Free and open source.** The licence is GPL version 3 or later. The source is on GitHub and the app ships on the App Store.
 - **Systems.** iOS 27, iPadOS 27 and macOS 27 only.
-- **Languages.** English, French, Japanese, Simplified Chinese and Traditional Chinese, all in version 1.0.
+- **Languages.** English, French, Japanese, Simplified Chinese and Traditional Chinese, all in the first release.
 - **Later.** The app may grow into a wider internet and Wi-Fi toolkit.
 
 ## 2. Principles
@@ -22,7 +22,7 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 - **The app does not send the user elsewhere.** An address is shown as text that can be copied. Nothing in the app opens the browser or another app.
 - **Our own app, built from open-source parts** where good ones exist. Copyleft code is acceptable.
 
-## 3. Version 1.0
+## 3. The first release
 
 ### 3.1 Tests
 
@@ -115,9 +115,9 @@ The interface is designed as a whole, in the manner of Apple's own apps: simple 
 - **Text:** every user-facing string is localisable from the start, in a String Catalog.
 - **Debug build:** it can load sample results, so layouts can be judged without running a test. It can also play a sample test: the readings of one of the sample results, in their own time, through the path of a real test, without the network and without saving. The launch argument `-sampleTest` with `apple`, `classic` or `failure` chooses the sample that Start plays, and `-startsTest YES` starts a test as the app opens. The interface tests run on it.
 - **Tests:** Swift Testing.
-- **Third-party code:** version 1.0 links no third-party library. The open implementation in section 6 is read as a worked example.
+- **Third-party code:** the first release links no third-party library. The open implementation in section 6 is read as a worked example.
 
-## 5. Not in version 1.0
+## 5. Not in the first release
 
 - **M-Lab's public test.** It is the one public network that explicitly allows third-party apps, but it publishes each tester's IP address and so needs a consent screen.
 - **iperf3,** for tests inside a home or office network.
