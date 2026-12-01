@@ -1034,7 +1034,7 @@
               {"time": 10.647, "value": 413.658},
               {"time": 11.647, "value": 413.761}
             ],
-            "value": 410.391
+            "value": 413.761
           },
           "downloadTCPHandshake": {
             "readings": [
@@ -5651,7 +5651,7 @@
               {"time": 9.294, "value": 943.334},
               {"time": 10.294, "value": 943.239}
             ],
-            "value": 937.15
+            "value": 943.239
           },
           "downloadTCPHandshake": {
             "readings": [
@@ -8559,7 +8559,7 @@
               {"time": 29.694, "value": 935.663},
               {"time": 30.694, "value": 935.598}
             ],
-            "value": 929.341
+            "value": 935.598
           },
           "uploadTCPHandshake": {
             "readings": [

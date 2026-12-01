@@ -2,6 +2,10 @@ import Foundation
 
 /// A test against a server, as the app runs it.
 public enum SpeedTest {
+    /// The time from one speed reading of a direction to the next, in seconds: the length of a step. A direction's
+    /// first reading comes one step after the direction began.
+    public static let step: TimeInterval = Settings.step / .seconds(1)
+
     /// Starts a test against a server, with the procedure that the server's kind takes (spec 3.2).
     ///
     /// The stream gives the test's readings as they are taken, and its result last. A test that fails ends the stream

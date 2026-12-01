@@ -85,6 +85,19 @@ The interface is designed as a whole, in the manner of Apple's own apps: simple 
 - **Text size.** The screens that are read follow the user's text size up to the third accessibility size. The Test screen's numbers keep their size, and its labels follow the standard sizes.
 - **Mac:** one main window, Settings in its own window, and a Test menu with Start and Stop.
 
+**The Test screen** (issue 61) is one instrument whose parts are always there: two readouts, Download above Upload, then a status line and one button. The app opens on it.
+
+- **A readout** is a direction's label, its speed, and below the speed the line of that speed over the time of the direction. At rest, before a test and after one, both readouts have the same middle size. While a direction is measured, its readout is large and the other is one small row that keeps its number.
+- **A test changes the size and the content of these parts and never swaps one for another,** so each change of state (ready, reaching the server, download, upload, finished, stopped, failed) is one movement of things already on the screen, which the next change can take over at any moment. With Reduce Motion a readout changes size by a fade between its two sizes, and the line is drawn reading by reading.
+- **The number leads, and the line is its record:** thin, with no axes, labels or grid. It shows the engine's speed readings, the average each second (section 3.1), joined by a smooth curve that shows no speed between them that no reading gave. Before there is data, a readout shows a dash with the unit, one quiet line of text in the number's place, and a flat hairline. A number that arrives rolls in in the dash's place, and a number that changes rolls. A number that leaves fades as one piece with its unit, and the dash comes after it.
+- **A speed of 1,000 Mbps or more is written without a decimal,** everywhere in the app, so that a speed never needs more than five digits.
+- **After a test** each readout shows the direction's other main number below its line, its responsiveness or its loaded ping, and one row below the readouts shows the idle numbers. A stopped test leaves nothing. A failed test shows its title and its sentence below the readouts.
+- **The status line** names the server and the kind of connection, and says so while the server is reached. **The button** is Start, in the accent colour, or Stop, in plain glass: it changes in place.
+- **Colour arrives with the data.** A blue carries download and a violet carries upload, and a direction never depends on its colour alone: each readout has its arrow and its label. The app's accent colour is the download blue, a shade deeper in the dark appearance, so that white text on it keeps its contrast.
+- **The instrument fits the space it has** and never scrolls: where the space is short, its numbers and lines shrink in proportion. On iPhone the readouts are in the upper part of the screen and the button is low. In a wide window the same instrument sits in a column in the middle, and in a large window it grows, by one factor for all its sizes, up to about 1.3. Where a screen folds, the readouts keep to one side of the fold and the status line and the button to the other. An iPhone Duo that is open flat is one surface, and the column sits in its middle.
+- **Orientation.** The app supports only the upright orientation on iPhone. An iPhone Duo is upright while it is closed, and turns freely while it is open: the one setting does both, as tried in the simulator of iOS 27.3.
+- **A trial menu** is on the Test screen until the redesign is done, with one switch: the line while a test runs.
+
 ### 3.7 About and privacy
 
 - **In the app.** About shows the app's icon, the version, the address of the source repository, the licence and the way to the privacy policy. On iPhone and iPad it is part of the Settings page. On the Mac it is the app's own About window, as in Apple's apps.
@@ -100,7 +113,7 @@ The interface is designed as a whole, in the manner of Apple's own apps: simple 
 - **Security settings:** App Sandbox with outgoing connections, and Xcode's Enhanced Security.
 - **Project:** `Tsubame.xcodeproj` at the repository root.
 - **Text:** every user-facing string is localisable from the start, in a String Catalog.
-- **Debug build:** it can load sample results, so layouts can be judged without running a test.
+- **Debug build:** it can load sample results, so layouts can be judged without running a test. It can also play a sample test: the readings of one of the sample results, in their own time, through the path of a real test, without the network and without saving. The launch argument `-sampleTest` with `apple`, `classic` or `failure` chooses the sample that Start plays, and `-startsTest YES` starts a test as the app opens. The interface tests run on it.
 - **Tests:** Swift Testing.
 - **Third-party code:** version 1.0 links no third-party library. The open implementation in section 6 is read as a worked example.
 

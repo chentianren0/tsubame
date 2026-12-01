@@ -25,10 +25,16 @@ struct TsubameApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        // On the Mac: one main window.
+        // On the Mac: one main window, and the Test menu.
         Window(Text("Tsubame", comment: "The app's name: on the Mac, the title of its main window."), id: "main") {
             ContentView()
                 .environment(runner)
+                .frame(minWidth: 340, minHeight: 480)
+        }
+        .defaultSize(width: 440, height: 720)
+        .windowResizability(.contentMinSize)
+        .commands {
+            TestCommands()
         }
         .modelContainer(store)
         #else

@@ -57,7 +57,7 @@ extension Server {
     var shortName: String {
         switch kind {
         case .apple:
-            return String(localized: "Apple", comment: "Apple's servers, as the server of a result in History and on a result's page, and as a server in the server picker on the Test screen.")
+            return String(localized: "Apple", comment: "Apple's servers, as a server's short name: in the status line on the Test screen, as in Apple · Wi-Fi, and as the server of a result.")
         case .appleFormat(let address), .libreSpeed(let address), .openSpeedTest(let address), .anyAddress(let address, _):
             guard let host = address.host(percentEncoded: false) else { return address.absoluteString }
             guard let port = address.port else { return host }

@@ -10,17 +10,17 @@ import UIKit
 /// app: on iPad, every window shows the same test.
 ///
 /// It holds the test, not the Test screen, so that the test goes on while the
-/// user looks at History, and so that its result is saved wherever the user
-/// is when it ends. A test that ends with a result saves it to History; one
-/// that is stopped saves nothing, and neither does one that fails.
+/// user looks elsewhere, and so that its result is saved wherever the user is
+/// when it ends. A test that ends with a result saves it to History; one that
+/// is stopped saves nothing, and neither does one that fails.
 @Observable
 final class TestRunner {
-    enum State {
+    enum State: Equatable {
         /// No test is running, and there is nothing to show from the last one:
         /// none has run, or it was stopped.
         case ready
-        /// A test is running. Its readings so far are in `live`.
-        case running
+        /// A test is running, and has measured this so far.
+        case running(RunningTest)
         /// The last test ended with this result, on this kind of connection.
         case finished(TestResult, ConnectionKind?)
         /// The last test, against this server, failed.
@@ -28,13 +28,20 @@ final class TestRunner {
     }
 
     private(set) var state = State.ready {
-        didSet { keepsScreenOn(isRunning) }
+        didSet {
+            if isRunning != oldValue.isRunning {
+                keepsScreenOn(isRunning)
+            }
+        }
     }
 
-    /// The readings of the running test. They change many times a second, so
-    /// they are apart from `state`, and only the view that shows them is
-    /// redrawn with them.
-    private(set) var live = LiveReadings()
+    /// The kind of connection the device is on now, or nil when it is none of
+    /// the three.
+    private(set) var connection: ConnectionKind?
+
+    /// The server of a test that waits for the user's answer to the question
+    /// about mobile data (spec 3.4), or nil when none does.
+    var question: Server?
 
     /// Whether the last result could not be saved to History.
     var saveFailed = false
@@ -51,51 +58,46 @@ final class TestRunner {
         Task { [weak self] in
             for await path in NWPathMonitor() {
                 self?.path = path
+                self?.connection = ConnectionKind(path)
             }
         }
     }
 
     var isRunning: Bool {
-        if case .running = state { true } else { false }
+        state.isRunning
     }
 
     /// Whether the connection is what the system calls expensive: mobile
     /// data, or an iPhone's Personal Hotspot, which a Mac or an iPad may be
     /// joined to (spec 3.4).
-    var isOnMobileData: Bool {
+    private var isOnMobileData: Bool {
         path?.isExpensive ?? false
     }
 
-    /// Starts a test against a server. The kind of connection the result
-    /// records is the one the test starts on.
+    /// Starts a test against a server. On mobile data it asks first, unless
+    /// the user turned the question off in Settings (spec 3.4): the test then
+    /// waits in `question` for `run`.
     func start(_ server: Server) {
         guard !isRunning else { return }
-        let connection = path.flatMap(ConnectionKind.init)
-        live = LiveReadings()
-        state = .running
-        test = Task {
-            do {
-                for try await update in SpeedTest.run(server) {
-                    // A stopped test has already left its state, and must
-                    // not come back with a reading or a result.
-                    guard !Task.isCancelled else { return }
-                    switch update {
-                    case .reading(let metric, let reading):
-                        var live = live
-                        if live.add(reading, of: metric) {
-                            self.live = live
-                        }
-                    case .finished(let result):
-                        save(result, connection: connection)
-                        state = .finished(result, connection)
-                    }
-                }
-            } catch {
-                guard !Task.isCancelled else { return }
-                // The engine ends a test only with a `TestFailure`.
-                state = .failed(error as? TestFailure ?? .unreachable, server)
-            }
+        #if DEBUG
+        if let sample = SampleTest.chosen {
+            play(sample)
+            return
         }
+        #endif
+        let asks = UserDefaults.standard.object(forKey: MobileData.asksKey) as? Bool ?? true
+        if asks && isOnMobileData {
+            question = server
+        } else {
+            run(server)
+        }
+    }
+
+    /// Starts a test against a server without asking. The kind of connection
+    /// the result records is the one the test starts on.
+    func run(_ server: Server) {
+        guard !isRunning else { return }
+        run(SpeedTest.run(server), against: server, on: connection, saves: true)
     }
 
     /// Stops the running test: the engine ends every transfer within a
@@ -112,6 +114,52 @@ final class TestRunner {
     func clearFailure() {
         if case .failed = state {
             state = .ready
+        }
+    }
+
+    #if DEBUG
+    /// Plays a sample test (spec 4) through the path of a real one, without
+    /// the network. Its result is not saved.
+    private func play(_ sample: SampleTest) {
+        run(sample.updates(), against: sample.server, on: sample.connection, saves: false)
+    }
+    #endif
+
+    /// Runs a test from its updates, to its result or its failure.
+    private func run(
+        _ updates: AsyncThrowingStream<TestUpdate, any Error>,
+        against server: Server,
+        on connection: ConnectionKind?,
+        saves: Bool
+    ) {
+        guard !isRunning else { return }
+        var running = RunningTest(server: server, connection: connection, started: .now)
+        state = .running(running)
+        test = Task {
+            do {
+                for try await update in updates {
+                    // A stopped test has already left its state, and must
+                    // not come back with a reading or a result.
+                    guard !Task.isCancelled else { return }
+                    switch update {
+                    case .reading(let metric, let reading):
+                        // The times behind a number arrive up to 200 a
+                        // second, and seldom change what there is to show.
+                        if running.add(reading, of: metric) {
+                            state = .running(running)
+                        }
+                    case .finished(let result):
+                        if saves {
+                            save(result, connection: connection)
+                        }
+                        state = .finished(result, connection)
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                // The engine ends a test only with a `TestFailure`.
+                state = .failed(error as? TestFailure ?? .unreachable, server)
+            }
         }
     }
 
@@ -137,30 +185,105 @@ final class TestRunner {
     }
 }
 
-/// What a running test has measured so far: the latest reading of each of a
-/// result's main numbers, and the group of numbers it is measuring.
-struct LiveReadings {
-    /// The latest reading of each main number that has one, in its metric's
-    /// unit.
-    private(set) var latest: [Metric: Double] = [:]
+extension TestRunner.State {
+    var isRunning: Bool {
+        if case .running = self { true } else { false }
+    }
+}
+
+/// A running test, as far as the Test screen shows it: where it is, and the
+/// speed of each direction so far. Its other numbers come with its result.
+struct RunningTest: Equatable {
+    let server: Server
+    /// The kind of connection the test started on.
+    let connection: ConnectionKind?
+    /// The moment the test started, which places the present among the times
+    /// of its readings.
+    let started: Date
+
     /// The group the test is measuring. Every test measures its idle numbers
     /// first, starting with the request that reaches the server.
     private(set) var group = MetricGroup.idle
+    private(set) var download: SpeedRecord?
+    private(set) var upload: SpeedRecord?
 
     /// Takes in a reading, and says whether it changed what there is to show.
-    /// The times behind a number arrive up to 200 a second, and only move the
-    /// group along: they are in the result once the test ends.
+    /// For the screen, a direction begins with the first reading of its
+    /// group.
     mutating func add(_ reading: Reading, of metric: Metric) -> Bool {
         var changed = false
         if group != metric.group {
             group = metric.group
             changed = true
+            // A classic test's first reading of a direction is a ping, taken
+            // as its answer arrives: the direction began as it was sent.
+            let isPing = metric == .downloadBusyPing || metric == .uploadBusyPing
+            let began = isPing ? reading.time - reading.value / 1000 : reading.time
+            switch group {
+            case .download:
+                download = SpeedRecord(began: began)
+            case .upload:
+                download?.end(at: reading.time)
+                upload = SpeedRecord(began: began)
+            case .idle:
+                break
+            }
         }
-        if !metric.isTime {
-            latest[metric] = reading.value
+        switch metric {
+        case .downloadSpeed:
+            download?.add(reading)
             changed = true
+        case .uploadSpeed:
+            upload?.add(reading)
+            changed = true
+        default:
+            break
         }
         return changed
+    }
+}
+
+/// The speed of one direction over its time: what the direction's line draws.
+struct SpeedRecord: Equatable {
+    /// When the direction began, in seconds from the start of the test.
+    private(set) var began: TimeInterval
+    /// The direction's speed readings, oldest first: the average each step.
+    private(set) var readings: [Reading] = []
+    /// When the direction stopped being measured, in seconds from the start
+    /// of the test, or nil while it is measured. Its line stands at that
+    /// moment from then on.
+    private(set) var ended: TimeInterval?
+
+    /// The record of a direction that has just begun.
+    init(began: TimeInterval) {
+        self.began = began
+    }
+
+    /// The record of a direction in the result of a test that ended at a
+    /// time, or nil for a direction without a reading.
+    init?(_ speed: MetricResult?, ended: TimeInterval) {
+        guard let speed, let first = speed.readings.first else { return nil }
+        began = first.time
+        speed.readings.forEach { add($0) }
+        self.ended = ended
+    }
+
+    /// Takes in the direction's next reading. The first one comes a step
+    /// after the direction began, which may be before the screen learned of
+    /// it: Apple's test reports nothing of a direction before its first speed.
+    mutating func add(_ reading: Reading) {
+        began = min(began, reading.time - SpeedTest.step)
+        readings.append(reading)
+    }
+
+    /// Ends the direction: the test has moved on.
+    mutating func end(at time: TimeInterval) {
+        ended = time
+    }
+
+    /// The direction's speed: its newest reading.
+    var speed: Double? {
+        readings.last?.value
     }
 }
 
