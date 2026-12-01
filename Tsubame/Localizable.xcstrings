@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@" : {
+      "comment" : "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. The first placeholder is the name, the second the number with its unit."
+    },
     "%@ Mbps" : {
       "comment" : "A speed in megabits per second, such as 412.3 Mbps."
     },
@@ -12,6 +15,12 @@
     },
     "%@ RPM" : {
       "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
+    },
+    "%@ · %@" : {
+      "comment" : "Two things in one row on the Test screen, with a dot between them: the server and the kind of connection in the status line, such as Apple · Wi-Fi, or two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms."
+    },
+    "%@, %@" : {
+      "comment" : "What VoiceOver reads as the value of a readout on the Test screen after a test: the speed, then the direction's other number with its name, such as 412.3 megabits per second, Responsiveness 1,250 round trips per minute."
     },
     "A server in Apple's format needs an address that starts with https://." : {
       "comment" : "Below the settings address in the sheet to add or edit a server, when the address of a server in Apple's format does not use HTTPS."
@@ -29,7 +38,7 @@
       "comment" : "A kind of server: a server given by a download address and an upload address. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Apple" : {
-      "comment" : "Apple's servers, as the server of a result in History and on a result's page, and as a server in the server picker on the Test screen."
+      "comment" : "Apple's servers, as a server's short name: in the status line on the Test screen, as in Apple · Wi-Fi, and as the server of a result."
     },
     "Apple's servers" : {
       "comment" : "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server and in the server picker on the Test screen."
@@ -49,11 +58,17 @@
     "Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again." : {
       "comment" : "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network."
     },
+    "Connecting…" : {
+      "comment" : "The status line on the Test screen from Start until the download begins, while the app reaches the server."
+    },
     "Couldn't Reach the Server" : {
       "comment" : "The title shown when a server could not be reached: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
     },
+    "Couldn't Save Result" : {
+      "comment" : "The title of the alert shown when the result of a test cannot be saved to History."
+    },
     "Download" : {
-      "comment" : "The heading, on a result's page, of the numbers measured while the test downloads."
+      "comment" : "The download direction of a test: the label of its readout on the Test screen, what VoiceOver says when the download begins, and the heading of its numbers in a result."
     },
     "Download Address" : {
       "comment" : "The address the test downloads from: a label on the page of a result's server and in the sheet to add or edit a server."
@@ -71,16 +86,16 @@
       "comment" : "The heading, on a result's page, of the numbers measured before the test loads the connection."
     },
     "Idle Delay" : {
-      "comment" : "A number on a result's page, under Idle: the average of the TCP handshake, the TLS handshake and the request on a new connection, before the connection is loaded."
+      "comment" : "The name of a number of a result, measured before the connection is loaded: the average of the TCP handshake, the TLS handshake and the request on a new connection. On the Test screen it stands before the number, as in Idle Delay 14.0 ms."
     },
     "Jitter" : {
-      "comment" : "A number on a result's page, under Idle: how much the ping varies from one request to the next."
+      "comment" : "The name of a number of a result, measured before the connection is loaded: how much the ping varies from one request to the next. On the Test screen it stands before the number, as in Jitter 0.8 ms."
     },
     "LibreSpeed" : {
       "comment" : "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Loaded Ping" : {
-      "comment" : "A number on a result's page, under Download or Upload: the ping while the test loads the connection."
+      "comment" : "The name of a number of a result, for download or for upload: the ping while the test loads the connection. On the Test screen it stands before the number below a readout, as in Loaded Ping 23.4 ms."
     },
     "Low" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement neither settled nor ran long enough."
@@ -92,13 +107,13 @@
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement ran long enough but did not settle."
     },
     "Mobile" : {
-      "comment" : "The kind of connection a test ran on, mobile data, in History and on a result's page."
+      "comment" : "The kind of connection, mobile data, in the status line on the Test screen, as in Apple · Mobile, and in a result."
     },
     "ms" : {
       "comment" : "The unit of a time, milliseconds, beside the axis of a chart."
     },
     "No Value" : {
-      "comment" : "In place of a number that a test measured but that has no value, in History and on a result's page."
+      "comment" : "In place of a number that a test measured but that has no value, on the Test screen and in a result."
     },
     "OpenSpeedTest" : {
       "comment" : "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
@@ -107,7 +122,7 @@
       "comment" : "A kind of server: a server the user runs that speaks Apple's format. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
     "Ping" : {
-      "comment" : "A number on a result's page, under Idle: the time a small request takes before the connection is loaded."
+      "comment" : "The name of a number of a result, measured before the connection is loaded: the time a small request takes. On the Test screen it stands before the number, as in Ping 12.1 ms."
     },
     "Request on a Loaded Connection" : {
       "comment" : "A time behind responsiveness: the time a small request takes on a connection that carries the test's load."
@@ -116,10 +131,13 @@
       "comment" : "A time behind responsiveness or idle delay: the time a small request takes on a connection made for it."
     },
     "Responsiveness" : {
-      "comment" : "A number on a result's page, under Download or Upload: how quickly the connection reacts while it is loaded, in round trips per minute."
+      "comment" : "The name of a number of a result, for download or for upload: how quickly the connection reacts while it is loaded, in round trips per minute. On the Test screen it stands before the number below a readout, as in Responsiveness 1,250 RPM."
     },
     "RPM" : {
       "comment" : "The unit of responsiveness, round trips per minute, beside the axis of a chart."
+    },
+    "Run" : {
+      "comment" : "The button in the question before a test on mobile data that runs the test."
     },
     "Settings Address" : {
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and in the sheet to add or edit a server."
@@ -130,8 +148,23 @@
     "Speed" : {
       "comment" : "A number on a result's page, under Download or Upload: the speed, in megabits per second."
     },
+    "Start" : {
+      "comment" : "Starts a speed test: the button on the Test screen, and on the Mac an item in the Test menu."
+    },
+    "Stop" : {
+      "comment" : "Stops the running speed test: the button on the Test screen, and on the Mac an item in the Test menu."
+    },
     "TCP Handshake" : {
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TCP."
+    },
+    "Test" : {
+      "comment" : "On the Mac, the menu that holds Start and Stop."
+    },
+    "Test finished" : {
+      "comment" : "What VoiceOver says when a speed test ends with a result."
+    },
+    "Test on Mobile Data?" : {
+      "comment" : "The title of the question before a test on mobile data, which includes an iPhone's Personal Hotspot. Its buttons are Cancel and Run."
     },
     "The address of the server's page, as you open it in a browser." : {
       "comment" : "Below the address in the sheet to add or edit a LibreSpeed or OpenSpeedTest server."
@@ -158,7 +191,7 @@
       "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
     },
     "Upload" : {
-      "comment" : "The heading, on a result's page, of the numbers measured while the test uploads."
+      "comment" : "The upload direction of a test: the label of its readout on the Test screen, what VoiceOver says when the upload begins, and the heading of its numbers in a result."
     },
     "Upload Address" : {
       "comment" : "The address the test uploads to: a label on the page of a result's server and in the sheet to add or edit a server."
@@ -173,10 +206,10 @@
       "comment" : "The privacy notice for a server the user added, below the server picker on the Test screen. It must agree with the privacy policy, which says that a server the user adds is run by whoever set it up."
     },
     "Wi-Fi" : {
-      "comment" : "The kind of connection a test ran on, in History and on a result's page."
+      "comment" : "The kind of connection, in the status line on the Test screen, as in Apple · Wi-Fi, and in a result."
     },
     "Wired" : {
-      "comment" : "The kind of connection a test ran on, a cable such as Ethernet, in History and on a result's page."
+      "comment" : "The kind of connection, a cable such as Ethernet, in the status line on the Test screen, as in Apple · Wired, and in a result."
     },
     "You can use the server anyway, and its certificate will then not be checked." : {
       "comment" : "The message of the alert shown when the certificate of a server the user added or edited could not be verified. Below it are Cancel and Use Anyway."
