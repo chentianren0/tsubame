@@ -137,8 +137,8 @@ final class TestRunner {
     }
 }
 
-/// What a running test has measured so far: the latest reading of each of the
-/// main numbers on a result's page, and the group of numbers it is measuring.
+/// What a running test has measured so far: the latest reading of each of a
+/// result's main numbers, and the group of numbers it is measuring.
 struct LiveReadings {
     /// The latest reading of each main number that has one, in its metric's
     /// unit.
@@ -147,9 +147,9 @@ struct LiveReadings {
     /// first, starting with the request that reaches the server.
     private(set) var group = MetricGroup.idle
 
-    /// Takes in a reading, and says whether what the screen shows changed.
+    /// Takes in a reading, and says whether it changed what there is to show.
     /// The times behind a number arrive up to 200 a second, and only move the
-    /// group along: they are on the number's page once the test ends.
+    /// group along: they are in the result once the test ends.
     mutating func add(_ reading: Reading, of metric: Metric) -> Bool {
         var changed = false
         if group != metric.group {

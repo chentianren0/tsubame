@@ -25,7 +25,7 @@ struct StoredResultTests {
         try writer.mainContext.save()
 
         // Read as History reads them: the list first, which leaves each
-        // result out, then the result, as its page does.
+        // result out, then the result, when it is opened.
         let reader = try ModelContainer(for: StoredResult.self, configurations: configuration)
         let stored = try reader.mainContext.fetch(FetchDescriptor<StoredResult>(sortBy: [SortDescriptor(\.date, order: .reverse)]))
         #expect(stored.map(\.result) == samples.map(\.test))
