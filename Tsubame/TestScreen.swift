@@ -237,10 +237,6 @@ private struct Instrument: View {
         showsLine ? ReadoutSizes.largeLine : ReadoutSizes.largeHairline
     }
 
-    /// The scale at which the instrument fits a height in each of its two
-    /// arrangements: both readouts at the middle size with a note below, and
-    /// one large above or below a row. Each height grows evenly with the
-    /// scale, so the scale that fits follows from the heights at 0 and at 1.
     /// The scale of the instrument and the space above its readouts, in a
     /// height of which the system covers some at the top. The space that is
     /// left goes above and below the instrument, more of it below: the
@@ -273,6 +269,10 @@ private struct Instrument: View {
     /// an iPad window's controls.
     private static let clearance: CGFloat = 8
 
+    /// The scale at which the instrument fits a height in each of its two
+    /// arrangements: both readouts at the middle size with a note below, and
+    /// one large above or below a row. Each height grows evenly with the
+    /// scale, so the scale that fits follows from the heights at 0 and at 1.
     private func scale(fitting height: CGFloat) -> CGFloat {
         // Where there is room to spare, the instrument grows, as far as its
         // window lets it: from 1 on, every size grows evenly with the scale.
