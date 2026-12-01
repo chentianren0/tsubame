@@ -1,8 +1,8 @@
-import SwiftUI
+import Foundation
 import TsubameEngine
 
 /// A kind of server that the user adds (spec 3.2), without its addresses: the
-/// choice in the sheet to add or edit a server, and the names of a server's
+/// kind the user chooses when adding a server, and the names of a server's
 /// kind and addresses wherever they are shown.
 nonisolated enum ServerKind: CaseIterable {
     case appleFormat
@@ -94,8 +94,8 @@ extension Server {
     }
 }
 
-/// What the app says when a server fails, in the sheet that tries a server
-/// before keeping it (issue 25) and on the Test screen (issue 26), so that one
+/// What the app says when a server fails, when it is tried before it is kept
+/// (issue 25, `CheckFailure`) and when a test fails (issue 26), so that one
 /// kind of failure reads the same in both. The engine gives the kind and holds
 /// no text.
 extension TestFailure {
@@ -121,8 +121,8 @@ extension TestFailure {
     /// gave, so their messages leave it out: a certificate or an answer that
     /// is wrong there most often comes from a network that wants the user to
     /// sign in, or that stands in for the servers. For a certificate that
-    /// can't be verified the sheet offers its own choice, to use the server
-    /// anyway.
+    /// can't be verified when a server is tried, `CheckFailure` offers its own
+    /// choice, to use the server anyway.
     func message(for server: Server) -> LocalizedStringResource {
         let isBuiltIn = ServerKind(server.kind) == nil
         switch self {
@@ -140,18 +140,6 @@ extension TestFailure {
             return LocalizedStringResource("Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again.", comment: "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network.")
         case .wrongAnswer:
             return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails.")
-        }
-    }
-}
-
-/// The row that says that a server's certificate is not checked, as the user
-/// chose: on the page of a result's server, and in the sheet to edit a server.
-struct CertificateNotCheckedRow: View {
-    var body: some View {
-        LabeledContent {
-            Text("Not Checked", comment: "The server's certificate is not checked, as the user chose: on the page of a result's server, and in the sheet to edit a server.")
-        } label: {
-            Text("Certificate", comment: "A row on the page of a result's server and in the sheet to edit a server: whether the server's certificate is checked.")
         }
     }
 }

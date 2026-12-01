@@ -73,20 +73,21 @@ A test can move hundreds of megabytes, and more than a gigabyte on a very fast l
 - **A result keeps its own copy of the server's details,** so that editing or deleting a server does not change old results.
 - **History.** The user can review results, delete one or all, and export them as JSON. The export carries a version number.
 
-### 3.6 Structure
+### 3.6 Interface
 
-Three main places: **Test**, **History** and **Settings**.
+The interface is designed as a whole, in the manner of Apple's own apps: simple on the surface but not empty, with one clear focus on each screen. The first interface, built from the system's stock forms and lists, was removed. The new one is built piece by piece (issue 59), and this section grows with it. What is decided:
 
-- **iPhone:** a tab bar at the bottom.
-- **iPhone Duo:** the tab bar where the system puts it for the screen in use, closed or open.
-- **iPad:** a tab bar at the top that can become a sidebar, and one window.
-- **Mac:** a sidebar with Test and History, one main window, Settings in its own window, and a Test menu with Start and Stop.
-
-Servers are managed from the Test screen: a picker, with a "Manage servers" list and a sheet to add or edit.
+- **Three places:** Test, History and Settings.
+- **Layers follow importance.** A result has three levels: the two speeds at a glance; the full result, with every main number and its chart, the server, the connection and the data used; and the evidence, the raw readings and the times behind a number.
+- **Animation** where something important appears, disappears or changes.
+- **Who sees the user's IP address** is said in the welcome, where a server is chosen, and in the privacy policy.
+- **iPhone is used upright.** iPad, iPhone Duo and Mac follow the size of the window.
+- **Text size.** The screens that are read follow the user's text size up to the third accessibility size. The Test screen's numbers keep their size, and its labels follow the standard sizes.
+- **Mac:** one main window, Settings in its own window, and a Test menu with Start and Stop.
 
 ### 3.7 About and privacy
 
-- **In the app.** An About page shows the version, the address of the source repository, the licence, and the privacy text. On iPhone and iPad it is in Settings. On the Mac it is the app's own About window, as in Apple's apps.
+- **In the app.** About shows the app's icon, the version, the address of the source repository, the licence and the way to the privacy policy. On iPhone and iPad it is part of the Settings page. On the Mac it is the app's own About window, as in Apple's apps.
 - **Privacy policy.** It is a document in this repository, in English only, and the app shows it untranslated.
 
 ## 4. Technology

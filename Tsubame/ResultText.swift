@@ -1,7 +1,7 @@
 import SwiftUI
 import TsubameEngine
 
-/// The groups of numbers on a result's page, in the order they appear.
+/// The groups of a result's numbers, in order.
 enum MetricGroup: CaseIterable {
     case download
     case upload
@@ -19,7 +19,7 @@ enum MetricGroup: CaseIterable {
     }
 
     /// The group's main numbers, in the engine's order. The times behind a
-    /// number are on that number's page instead.
+    /// number are shown with that number instead.
     var metrics: [Metric] {
         Metric.allCases.filter { $0.group == self && !$0.isTime }
     }
@@ -40,7 +40,7 @@ extension Metric {
         }
     }
 
-    /// The times that the number combines (issue 24), which its page shows.
+    /// The times that the number combines (issue 24), shown with it.
     var times: [Metric] {
         switch self {
         case .downloadResponsiveness:
@@ -104,7 +104,7 @@ extension Metric {
         }
     }
 
-    /// Whether the metric is a speed, which leads its direction on a result's page.
+    /// Whether the metric is a speed, which leads its direction.
     var isSpeed: Bool {
         self == .downloadSpeed || self == .uploadSpeed
     }
@@ -188,8 +188,8 @@ extension TestResult {
         metric.times.filter { metrics[$0] != nil }
     }
 
-    /// The data the test moved in a speed's direction, with its name, which
-    /// the speed's page shows.
+    /// The data the test moved in a speed's direction, with its name, shown
+    /// with the speed.
     func data(of metric: Metric) -> (name: LocalizedStringResource, bytes: Int64)? {
         switch metric {
         case .downloadSpeed:

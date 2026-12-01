@@ -25,3 +25,10 @@ final class StoredServer {
         self.server = server
     }
 }
+
+extension StoredServer {
+    /// The user default that remembers the user's choice of server: the `id`
+    /// of a server the user added, or empty for Apple's servers, the default.
+    /// A chosen server that was removed leaves Apple's servers chosen.
+    static let chosenKey = "chosenServer"
+}

@@ -3,8 +3,8 @@ import Testing
 import TsubameEngine
 @testable import Tsubame
 
-/// What the sheet to add or edit a server asks of the addresses the user
-/// types (issue 25), and that editing a server without changing it keeps it.
+/// What the app asks of the addresses the user types for a server (issue 25),
+/// and that editing a server without changing it keeps it.
 struct ServerDraftTests {
     /// A server in Apple's format needs HTTPS wherever it is: its test needs
     /// HTTP/2, which URLSession uses only over HTTPS (spec 3.2). Nothing else
@@ -28,7 +28,7 @@ struct ServerDraftTests {
         #expect(throws: ServerDraft.Problem.notAWebAddress(index: 0)) { try draft.server() }
     }
 
-    /// Opening a server in the sheet and saving it unchanged gives the same
+    /// Opening a server to edit it and saving it unchanged gives the same
     /// server back. Otherwise the app would try the server again, and a
     /// server whose certificate is not checked would lose the user's choice.
     /// The addresses include an IPv6 address with its interface, a path with

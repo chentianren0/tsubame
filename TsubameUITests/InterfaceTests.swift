@@ -19,25 +19,6 @@ extension XCUIApplication {
     /// The app, shared by every interface test, so that each test can quit it
     /// when it ends.
     @MainActor static let tsubame = XCUIApplication()
-
-    /// Launches the app as it is after the first launch, with the welcome
-    /// screen already seen. The launch argument sets the value in the app's
-    /// user defaults for this launch only.
-    func launchPastWelcome() {
-        launchArguments = ["-showsWelcome", "NO"]
-        launch()
-    }
-}
-
-extension XCUIElement {
-    /// Taps the element on iPhone and iPad, and clicks it on the Mac.
-    func press() {
-        #if os(macOS)
-        click()
-        #else
-        tap()
-        #endif
-    }
 }
 
 /// Quits the app when each test of the suite ends. Being recursive, it reaches
