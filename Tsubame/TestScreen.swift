@@ -165,10 +165,11 @@ private struct Instrument: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let scale = scale(fitting: proxy.size.height - Self.topMargin)
-            // The space that is left goes above and below the instrument,
-            // more of it below: the readouts sit in the upper part.
-            let spare = max(0, proxy.size.height - Self.topMargin - atRest(scale))
+            // The readouts begin below what covers the window's top there,
+            // such as the controls of an iPad window. Where they are clear
+            // of it already, nothing changes.
+            let placed = placement(in: proxy.size.height, clearing: Self.covered(in: proxy))
+            let scale = placed.scale
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: Self.gap * scale) {
                     readout(.download, scale: scale)
@@ -183,7 +184,7 @@ private struct Instrument: View {
                     }
                     .padding(.top, Self.gap * scale)
             }
-            .padding(.top, Self.topMargin + spare * (fit.isFolded ? 0.5 : Self.spareAbove))
+            .padding(.top, placed.top)
         }
         .padding(.horizontal, Column.margin)
     }
@@ -235,6 +236,38 @@ private struct Instrument: View {
     private var largeLine: CGFloat {
         showsLine ? ReadoutSizes.largeLine : ReadoutSizes.largeHairline
     }
+
+    /// The scale of the instrument and the space above its readouts, in a
+    /// height of which the system covers some at the top. The space that is
+    /// left goes above and below the instrument, more of it below: the
+    /// readouts sit in the upper part.
+    private func placement(in height: CGFloat, clearing covered: CGFloat) -> (scale: CGFloat, top: CGFloat) {
+        func placement(below margin: CGFloat) -> (scale: CGFloat, top: CGFloat) {
+            let scale = scale(fitting: height - margin)
+            let spare = max(0, height - margin - atRest(scale))
+            return (scale, margin + spare * (fit.isFolded ? 0.5 : Self.spareAbove))
+        }
+        let free = placement(below: Self.topMargin)
+        return free.top >= covered ? free : placement(below: covered)
+    }
+
+    /// How far down from its top the instrument is covered by something of
+    /// the system's, such as the controls of an iPad window. The system
+    /// says where, with the space to keep around it. The first 27.0 systems
+    /// cannot say.
+    private static func covered(in proxy: GeometryProxy) -> CGFloat {
+        guard #available(iOS 27.1, macOS 27.1, *) else { return 0 }
+        return proxy.reservedRegions(kind: .occlusion)
+            .map(\.frame)
+            .filter { $0.minY < proxy.size.height / 2 && $0.maxX > 0 && $0.minX < proxy.size.width }
+            .map { $0.maxY + Self.clearance }
+            .max() ?? 0
+    }
+
+    /// The air between what covers the window's top and the readouts below
+    /// it, beside the space the system keeps: its own ends at the shadow of
+    /// an iPad window's controls.
+    private static let clearance: CGFloat = 8
 
     /// The scale at which the instrument fits a height in each of its two
     /// arrangements: both readouts at the middle size with a note below, and

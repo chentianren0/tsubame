@@ -47,6 +47,8 @@ final class TestRunner {
     var saveFailed = false
 
     @ObservationIgnored private var test: Task<Void, Never>?
+    /// When the last test was stopped.
+    @ObservationIgnored private var stopped = Date.distantPast
     @ObservationIgnored private let store: ModelContext
     /// The path the device's connections take, as the system last reported
     /// it. The system reports it as soon as the monitor starts, so it is
@@ -97,7 +99,7 @@ final class TestRunner {
     /// the result records is the one the test starts on.
     func run(_ server: Server) {
         guard !isRunning else { return }
-        run(SpeedTest.run(server), against: server, on: connection, saves: true)
+        run({ SpeedTest.run(server) }, against: server, on: connection, saves: true)
     }
 
     /// Stops the running test: the engine ends every transfer within a
@@ -106,6 +108,7 @@ final class TestRunner {
         guard isRunning else { return }
         test?.cancel()
         test = nil
+        stopped = .now
         state = .ready
     }
 
@@ -121,23 +124,30 @@ final class TestRunner {
     /// Plays a sample test (spec 4) through the path of a real one, without
     /// the network. Its result is not saved.
     private func play(_ sample: SampleTest) {
-        run(sample.updates(), against: sample.server, on: sample.connection, saves: false)
+        run({ sample.updates() }, against: sample.server, on: sample.connection, saves: false)
     }
     #endif
 
-    /// Runs a test from its updates, to its result or its failure.
+    /// Runs a test from its updates, which begin when they are asked for, to
+    /// its result or its failure.
     private func run(
-        _ updates: AsyncThrowingStream<TestUpdate, any Error>,
+        _ updates: @escaping () -> AsyncThrowingStream<TestUpdate, any Error>,
         against server: Server,
         on connection: ConnectionKind?,
         saves: Bool
     ) {
         guard !isRunning else { return }
-        var running = RunningTest(server: server, connection: connection, started: .now)
+        // A test that follows a stopped one begins a step after the stop.
+        // Data of the stopped test may still be on the line for a moment,
+        // and would be measured with the new test's idle numbers. The screen
+        // shows the new test at once, reaching its server.
+        let begins = max(.now, stopped + SpeedTest.step)
+        var running = RunningTest(server: server, connection: connection, started: begins)
         state = .running(running)
         test = Task {
             do {
-                for try await update in updates {
+                try await Task.sleep(for: .seconds(begins.timeIntervalSinceNow))
+                for try await update in updates() {
                     // A stopped test has already left its state, and must
                     // not come back with a reading or a result.
                     guard !Task.isCancelled else { return }
