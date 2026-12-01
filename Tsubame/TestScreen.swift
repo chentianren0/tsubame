@@ -21,10 +21,10 @@ struct TestScreen: View {
     var body: some View {
         @Bindable var runner = runner
         let phase = runner.state.phase
-        TestLayout {
-            Instrument(state: runner.state, showsLine: showsLine)
-        } controls: {
-            TestControls(server: server)
+        TestLayout { fit in
+            Instrument(state: runner.state, showsLine: showsLine, fit: fit)
+        } controls: { fit in
+            TestControls(server: server, growth: fit.growth)
         }
         // One spring carries every change of state. It does not bounce, and
         // a change that comes during it takes it over.
@@ -154,6 +154,7 @@ enum Trial {
 private struct Instrument: View {
     let state: TestRunner.State
     let showsLine: Bool
+    let fit: Fit
 
     /// The heights of a label and of a caption at the text size, for fitting
     /// the instrument to its space.
@@ -174,7 +175,7 @@ private struct Instrument: View {
                     readout(.upload, scale: scale)
                 }
 
-                TestNote(state: state)
+                TestNote(state: state, growth: max(1, scale))
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.height
                     } action: { height in
@@ -182,7 +183,7 @@ private struct Instrument: View {
                     }
                     .padding(.top, Self.gap * scale)
             }
-            .padding(.top, Self.topMargin + spare * Self.spareAbove)
+            .padding(.top, Self.topMargin + spare * (fit.isFolded ? 0.5 : Self.spareAbove))
         }
         .padding(.horizontal, Column.margin)
     }
@@ -240,6 +241,11 @@ private struct Instrument: View {
     /// one large above or below a row. Each height grows evenly with the
     /// scale, so the scale that fits follows from the heights at 0 and at 1.
     private func scale(fitting height: CGFloat) -> CGFloat {
+        // Where there is room to spare, the instrument grows, as far as its
+        // window lets it: from 1 on, every size grows evenly with the scale.
+        if height >= atRest(1) {
+            return min(fit.growth, height / atRest(1))
+        }
         let fits = [atRest, running].map { need in
             (height - need(0)) / (need(1) - need(0))
         }
@@ -255,7 +261,7 @@ private struct Instrument: View {
     /// lines in every state, so that the readouts have one size whatever
     /// follows a test, and more where a long failure needs it.
     private func atRest(_ scale: CGFloat) -> CGFloat {
-        2 * height(.middle, scale) + 2 * Self.gap * scale + max(Self.noteLines * captionHeight, noteHeight)
+        2 * height(.middle, scale) + 2 * Self.gap * scale + max(Self.noteLines * captionHeight * max(1, scale), noteHeight)
     }
 
     /// The height of the instrument while a direction is measured: one
@@ -268,7 +274,9 @@ private struct Instrument: View {
     /// above the note.
     private static let topMargin: CGFloat = 16
     private static let gap: CGFloat = 32
-    /// The share of the spare space that goes above the instrument.
+    /// The share of the spare space that goes above the instrument. Where the
+    /// screen folds, the instrument sits in the middle of its side, as the
+    /// controls do in theirs.
     private static let spareAbove: CGFloat = 0.45
     /// The lines of text that the note below the readouts keeps room for: the
     /// title of a failure and its sentence.
@@ -293,6 +301,7 @@ extension TestPhase {
 /// the title and the sentence of a failure.
 private struct TestNote: View {
     let state: TestRunner.State
+    let growth: CGFloat
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -303,7 +312,7 @@ private struct TestNote: View {
             case .failed(let failure, let server):
                 VStack(alignment: .leading, spacing: 2) {
                     Text(failure.title(for: server))
-                        .font(.footnote.weight(.semibold))
+                        .fontWeight(.semibold)
                         .foregroundStyle(.primary)
                     Text(failure.message(for: server))
                 }
@@ -313,7 +322,7 @@ private struct TestNote: View {
                 EmptyView()
             }
         }
-        .font(.footnote)
+        .font(.footnote.scaled(by: growth))
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -347,12 +356,14 @@ private struct TestControls: View {
     @Environment(\.appearsActive) private var appearsActive
     /// The chosen server.
     let server: Server
+    /// The factor by which the instrument is larger than its first size.
+    let growth: CGFloat
 
     var body: some View {
         let isRunning = runner.isRunning
-        VStack(spacing: 14) {
+        VStack(spacing: 14 * growth) {
             status
-                .font(.footnote)
+                .font(.footnote.scaled(by: growth))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -366,11 +377,11 @@ private struct TestControls: View {
                 }
             } label: {
                 Text(isRunning ? Self.stop : Self.start)
-                    .font(.headline)
+                    .font(.headline.scaled(by: growth))
                     .lineLimit(1)
                     .contentTransition(.numericText())
-                    .padding(.horizontal, 16)
-                    .frame(minWidth: isRunning ? 120 : 184, minHeight: 50)
+                    .padding(.horizontal, 16 * growth)
+                    .frame(minWidth: (isRunning ? 120 : 184) * growth, minHeight: 50 * growth)
             }
             .buttonStyle(InstrumentButtonStyle(isProminent: !isRunning && appearsActive))
         }
@@ -443,8 +454,8 @@ extension Text {
 /// instrument sits in a column in the middle. Where the screen folds, as an
 /// iPhone Duo's does half open, each part keeps to its own side of the fold.
 private struct TestLayout<Instrument: View, Controls: View>: View {
-    @ViewBuilder let instrument: Instrument
-    @ViewBuilder let controls: Controls
+    @ViewBuilder let instrument: (Fit) -> Instrument
+    @ViewBuilder let controls: (Fit) -> Controls
 
     var body: some View {
         GeometryReader { proxy in
@@ -453,23 +464,29 @@ private struct TestLayout<Instrument: View, Controls: View>: View {
             let isStacked = fold != nil && !isSideBySide
             let isWide = proxy.size.width >= Column.wideWidth
             let layout = isSideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            // In a large window the instrument grows, by one factor for all
+            // its sizes, as far as the window's width and height both allow.
+            let room = min((proxy.size.width - 2 * Column.margin) / Column.width, proxy.size.height / Column.height)
+            let growth = fold == nil && isWide ? min(Column.largestGrowth, max(1, room)) : 1
+            let fit = Fit(growth: growth, isFolded: fold != nil)
+            let width = Column.width * growth + 2 * Column.margin
 
             layout {
-                instrument
-                    .frame(maxWidth: Column.width, maxHeight: fold == nil ? .infinity : Column.height)
+                instrument(fit)
+                    .frame(maxWidth: width, maxHeight: fold == nil ? .infinity : Column.height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .frame(width: isSideBySide ? fold?.minX : nil, height: isStacked ? fold?.minY : nil)
                 Color.clear
                     .frame(width: isSideBySide ? fold?.width : nil, height: isSideBySide ? nil : fold?.height ?? 0)
-                controls
-                    .frame(maxWidth: Column.width)
+                controls(fit)
+                    .frame(maxWidth: width)
                     .frame(maxWidth: .infinity, maxHeight: fold == nil ? nil : .infinity)
                     .frame(
                         width: isSideBySide ? fold.map { proxy.size.width - $0.maxX } : nil,
                         height: isStacked ? fold.map { proxy.size.height - $0.maxY } : nil
                     )
             }
-            .frame(maxHeight: fold == nil && isWide ? Column.height : .infinity)
+            .frame(maxHeight: fold == nil && isWide ? Column.height * growth : .infinity)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
     }
@@ -487,13 +504,24 @@ private struct TestLayout<Instrument: View, Controls: View>: View {
 
 }
 
+/// How the instrument fits its window.
+struct Fit: Equatable {
+    /// The factor by which the instrument may be larger than its first size:
+    /// 1, and more in a large window.
+    let growth: CGFloat
+    /// Whether the screen folds between the instrument and its controls.
+    let isFolded: Bool
+}
+
 /// The column that the instrument sits in.
 private enum Column {
     /// The space beside the instrument.
     static let margin: CGFloat = 24
-    /// The largest size of the column, with its margins.
-    static let width: CGFloat = 520 + 2 * margin
+    /// The size of the column in a wide window, before any growth and without
+    /// its margins, and the most it grows by in a large one.
+    static let width: CGFloat = 520
     static let height: CGFloat = 660
+    static let largestGrowth: CGFloat = 1.3
     /// The width from which a window is wide: the instrument then sits in the
     /// middle, with its controls close below it.
     static let wideWidth: CGFloat = 600

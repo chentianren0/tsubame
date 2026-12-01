@@ -14,6 +14,8 @@ struct SpeedLine: View {
     /// The moment the test started, while a glint travels along the hairline.
     let glints: Date?
     let color: Color
+    /// The factor by which the instrument is larger than its first size.
+    let growth: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The line that was drawn last. A line that is no longer there fades in
@@ -35,7 +37,8 @@ struct SpeedLine: View {
                     clock: shown.clock,
                     isShown: drawn != nil,
                     rest: shown.record.ended == nil ? 0 : 1,
-                    color: color
+                    color: color,
+                    growth: growth
                 )
                 // A line settles into its rest. A line that begins where a
                 // resting one was does not move out of that rest: it begins
@@ -128,6 +131,7 @@ private struct SpeedTrace: View, Animatable {
     /// animated, so that the line settles into its rest.
     var rest: Double
     let color: Color
+    let growth: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -150,7 +154,7 @@ private struct SpeedTrace: View, Animatable {
                 context.translateBy(x: Self.margin, y: Self.margin)
                 let size = CGSize(width: size.width - 2 * Self.margin, height: size.height - 2 * Self.margin)
                 guard size.width > 0, size.height > 0 else { return }
-                let shape = TraceShape(record: record, now: now, rest: rest, arrivesAtOnce: reduceMotion, size: size)
+                let shape = TraceShape(record: record, now: now, rest: rest, arrivesAtOnce: reduceMotion, size: size, growth: growth)
                 shape.draw(in: &context, color: color)
             }
             .padding(-Self.margin)
@@ -173,7 +177,6 @@ struct TraceShape {
     static let arrival = Spring.smooth(duration: 0.5)
     /// The time the ring takes to leave the head when a reading lands.
     static let ringTime: TimeInterval = 0.7
-    static let headRadius: CGFloat = 4
     /// The length over which the fill fades towards the head.
     static let fillFade: CGFloat = 36
 
@@ -186,6 +189,9 @@ struct TraceShape {
     let ring: Double?
     let ringStrength: Double
     let size: CGSize
+    /// The width of the line and the radius of its head.
+    let lineWidth: CGFloat
+    let headRadius: CGFloat
 
     /// - Parameters:
     ///   - now: The present, in seconds from the start of the test: the
@@ -195,8 +201,11 @@ struct TraceShape {
     ///     them while the line settles.
     ///   - arrivesAtOnce: Whether a reading is drawn at its height at once,
     ///     as it is with Reduce Motion.
-    init(record: SpeedRecord, now: TimeInterval?, rest: Double, arrivesAtOnce: Bool, size: CGSize) {
+    init(record: SpeedRecord, now: TimeInterval?, rest: Double, arrivesAtOnce: Bool, size: CGSize, growth: CGFloat) {
         self.size = size
+        lineWidth = 2.5 * growth
+        headRadius = 4 * growth
+        let headRadius = headRadius
         let readings = record.readings
         let last = readings.last?.time ?? record.began
         let present = max(now ?? last, last)
@@ -215,7 +224,7 @@ struct TraceShape {
         let end = liveEnd + (last - liveEnd) * rest
         let span = max(end - record.began, .leastNonzeroMagnitude)
         // The head's dot ends at the trailing edge.
-        let x = { (time: TimeInterval) in (size.width - Self.headRadius) * (time - record.began) / span }
+        let x = { (time: TimeInterval) in (size.width - headRadius) * (time - record.began) / span }
 
         // Up: the speed, from zero to a ceiling a little above the highest
         // reading. The ceiling moves with the reading that raises it.
@@ -258,7 +267,7 @@ struct TraceShape {
         area.addLine(to: CGPoint(x: head.x, y: size.height))
         area.addLine(to: CGPoint(x: 0, y: size.height))
         area.closeSubpath()
-        let fade = min(Self.fillFade, size.width - Self.headRadius - head.x)
+        let fade = min(Self.fillFade, size.width - headRadius - head.x)
         context.drawLayer { layer in
             layer.fill(
                 area,
@@ -281,14 +290,14 @@ struct TraceShape {
             }
         }
 
-        context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
 
         if let ring {
-            let radius = Self.headRadius + 12 * ring
+            let radius = headRadius * (1 + 3 * ring)
             let circle = Path(ellipseIn: CGRect(x: head.x - radius, y: head.y - radius, width: 2 * radius, height: 2 * radius))
             context.stroke(circle, with: .color(color.opacity(0.5 * (1 - ring) * ringStrength)), lineWidth: 1.5)
         }
-        let dot = CGRect(x: head.x - Self.headRadius, y: head.y - Self.headRadius, width: 2 * Self.headRadius, height: 2 * Self.headRadius)
+        let dot = CGRect(x: head.x - headRadius, y: head.y - headRadius, width: 2 * headRadius, height: 2 * headRadius)
         context.fill(Path(ellipseIn: dot), with: .color(color))
     }
 }

@@ -107,6 +107,12 @@ nonisolated struct ReadoutSizes {
     /// How much of the caption's height the readout keeps below its line: all
     /// of it at the middle size, none in a row or at the large size.
     let captionShare: CGFloat
+    /// The factor by which the instrument is larger than its first size, in
+    /// a large window: 1 or more. The labels, the captions and the units,
+    /// which keep their size where the instrument shrinks, grow by it.
+    let growth: CGFloat
+    /// The space between the line and the caption below it.
+    var captionGap: CGFloat { 6 * growth }
 
     /// - Parameter largeLine: The height of the line at the large size.
     init(emphasis: Double, scale: CGFloat, largeLine: CGFloat = Self.largeLine) {
@@ -116,9 +122,11 @@ nonisolated struct ReadoutSizes {
             emphasis < 1 ? row + (middle - row) * emphasis : middle + (large - middle) * (emphasis - 1)
         }
         // The row's number is read beside its label, so it keeps its size
-        // where the instrument is scaled down.
-        number = value(20, 56 * scale, 96 * scale)
-        unit = value(13, 17, 20)
+        // where the instrument is scaled down, and so does every unit. In a
+        // large window they grow with the rest.
+        growth = max(1, scale)
+        number = value(20 * growth, 56 * scale, 96 * scale)
+        unit = value(13, 17, 20) * growth
         weight = value(0.3, 0.3, 0.23)
         line = value(0, 56 * scale, largeLine * scale)
         lineGap = value(0, 6 * scale, 12 * scale)
@@ -133,20 +141,20 @@ nonisolated struct ReadoutSizes {
     static let largeHairline: CGFloat = 12
     /// The space between the label and the number below it.
     static let labelGap: CGFloat = 0
-    /// The space between the line and the caption below it.
-    static let captionGap: CGFloat = 6
     /// The height of a line of the number's font, as a share of its size.
     static let numberLineHeight: CGFloat = 1.2
 
     /// The height of a readout at an emphasis, as its layout gives it, for
-    /// fitting the instrument to its space.
+    /// fitting the instrument to its space. The heights of the label and of
+    /// the caption are those at the text size, before any growth.
     static func height(_ emphasis: Emphasis, scale: CGFloat, label: CGFloat, caption: CGFloat, largeLine: CGFloat) -> CGFloat {
         let sizes = ReadoutSizes(emphasis: emphasis.rawValue, scale: scale, largeLine: largeLine)
+        let label = label * sizes.growth
         let number = sizes.number * numberLineHeight
         if emphasis == .row {
             return label
         }
-        return label + labelGap + number + sizes.lineGap + sizes.line + (captionGap + caption) * sizes.captionShare
+        return label + labelGap + number + sizes.lineGap + sizes.line + (sizes.captionGap + caption * sizes.growth) * sizes.captionShare
     }
 }
 
@@ -214,11 +222,11 @@ struct Readout: View, Animatable {
         let sizes = ReadoutSizes(emphasis: reduceMotion ? emphasis.rawValue : position, scale: scale, largeLine: largeLine)
         ZStack(alignment: .topLeading) {
             ReadoutLayout(sizes: sizes) {
-                ReadoutLabel(direction: direction, hasData: speed != nil || clock != nil)
+                ReadoutLabel(direction: direction, hasData: speed != nil || clock != nil, growth: sizes.growth)
                 SpeedNumber(value: speed, sizes: sizes)
-                SpeedLine(record: record, clock: clock, glints: glints, color: direction.color)
+                SpeedLine(record: record, clock: clock, glints: glints, color: direction.color, growth: sizes.growth)
                     .opacity(sizes.drop)
-                ReadoutCaption(caption: caption)
+                ReadoutCaption(caption: caption, growth: sizes.growth)
                     .opacity(sizes.captionShare)
             }
             .id(reduceMotion ? emphasis : .middle)
@@ -245,16 +253,17 @@ struct Readout: View, Animatable {
 private struct ReadoutLabel: View {
     let direction: TestDirection
     let hasData: Bool
+    let growth: CGFloat
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 5 * growth) {
             Image(systemName: direction.symbol)
                 .fontWeight(.semibold)
                 .imageScale(.small)
                 .foregroundStyle(hasData ? AnyShapeStyle(direction.color) : AnyShapeStyle(.tertiary))
             Text(direction.title)
         }
-        .font(.subheadline.weight(.medium))
+        .font(.subheadline.weight(.medium).scaled(by: growth))
         .foregroundStyle(.secondary)
         .lineLimit(1)
     }
@@ -262,45 +271,86 @@ private struct ReadoutLabel: View {
 
 /// The number of a readout with its unit: one string, so that a translation
 /// can reorder the two, with the unit set smaller. Its size does not follow
-/// the text size setting (issue 59). The digits have one width and roll as
-/// the number changes.
+/// the text size setting (issue 59). The digits have one width.
+///
+/// Before there is a number, a dash stands in its place, at the unit's size:
+/// one quiet line of text on the number's baseline. A number that arrives
+/// rolls in, in the dash's place, and a number that changes rolls. A number
+/// that leaves fades as one piece with its unit, moving with its readout, and
+/// the dash comes after it.
 private struct SpeedNumber: View {
     let value: Double?
     let sizes: ReadoutSizes
 
+    /// The last number there was, which is still shown while it fades.
+    @State private var last: Double?
+    /// Whether there is a number now: what the end of a fade goes by.
+    @State private var hasValue = false
+    /// Whether the dash has taken the place of the number that left.
+    @State private var showsDash = true
+    /// Whether a number that leaves has faded.
+    @State private var isFaded = false
+
     var body: some View {
-        Text("\(number) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
-            .font(.system(size: sizes.unit, weight: .medium))
-            .foregroundStyle(value == nil ? .tertiary : .secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .contentTransition(.numericText(value: value ?? 0))
-            .animation(.smooth(duration: 0.4), value: value)
+        let shown = value ?? (showsDash ? nil : last)
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            // A line of the number's font without width, so that the readout
+            // keeps its height and its baseline while it shows the dash.
+            Text(verbatim: "0")
+                .font(numberFont)
+                .frame(width: 0)
+                .hidden()
+            Text("\(number(shown)) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
+                .font(.system(size: sizes.unit, weight: .medium))
+                .foregroundStyle(shown == nil ? .tertiary : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText(value: shown ?? 0))
+                .animation(.smooth(duration: 0.4), value: value)
+                // The dash takes the number's place while neither is seen.
+                .transaction(value: showsDash) { transaction in
+                    transaction.animation = nil
+                }
+        }
+        .opacity(isFaded ? 0 : 1)
+        .onChange(of: value, initial: true) { old, new in
+            hasValue = new != nil
+            if let new {
+                last = new
+                showsDash = false
+                isFaded = false
+            } else if old != nil {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    isFaded = true
+                } completion: {
+                    // A new number may have arrived meanwhile.
+                    guard !hasValue else { return }
+                    showsDash = true
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        isFaded = false
+                    }
+                }
+            }
+        }
     }
 
-    private var number: Text {
-        // The dash is lighter than the digits: a quiet mark, not a number.
-        guard let value else {
-            return Text(verbatim: "–")
-                .font(Self.font(size: sizes.number, weight: Self.dashWeight))
-                .foregroundStyle(.tertiary)
-        }
+    private func number(_ value: Double?) -> Text {
+        guard let value else { return Text(verbatim: "—") }
         return Text(value, format: Metric.speedFormat(value))
-            .font(Self.font(size: sizes.number, weight: sizes.weight).monospacedDigit())
+            .font(numberFont)
             .foregroundStyle(.primary)
     }
-
-    private static let dashWeight: CGFloat = -0.6
 
     /// The system font at a weight between the named ones, which SwiftUI's
     /// own weights do not offer: the number's weight changes with its size
     /// without a step.
-    private static func font(size: CGFloat, weight: CGFloat) -> Font {
+    private var numberFont: Font {
         #if canImport(UIKit)
-        Font(UIFont.systemFont(ofSize: size, weight: UIFont.Weight(weight)))
+        let font = Font(UIFont.systemFont(ofSize: sizes.number, weight: UIFont.Weight(sizes.weight)))
         #else
-        Font(NSFont.systemFont(ofSize: size, weight: NSFont.Weight(weight)))
+        let font = Font(NSFont.systemFont(ofSize: sizes.number, weight: NSFont.Weight(sizes.weight)))
         #endif
+        return font.monospacedDigit()
     }
 }
 
@@ -310,12 +360,13 @@ private struct SpeedNumber: View {
 /// that is no longer there fades in its place, with the readout's movement.
 private struct ReadoutCaption: View {
     let caption: Measured?
+    let growth: CGFloat
 
     @State private var last: Measured?
 
     var body: some View {
         ((caption ?? last)?.text ?? Text(verbatim: " "))
-            .font(.footnote)
+            .font(.footnote.scaled(by: growth))
             .monospacedDigit()
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -381,7 +432,7 @@ private struct ReadoutLayout: Layout {
             let labelView = subviews[0], numberView = subviews[1], captionView = subviews[3]
             let labelSize = labelView.dimensions(in: ProposedViewSize(width: width, height: nil))
             // In a row the number has the width that the label leaves.
-            let rowWidth = max(0, width - labelSize.width - 12)
+            let rowWidth = max(0, width - labelSize.width - 12 * sizes.growth)
             let numberProposal = ProposedViewSize(width: rowWidth + (width - rowWidth) * drop, height: nil)
             let numberSize = numberView.dimensions(in: numberProposal)
             let captionSize = captionView.dimensions(in: ProposedViewSize(width: width, height: nil))
@@ -394,7 +445,7 @@ private struct ReadoutLayout: Layout {
             // Below: the label, then the number, the line and the caption.
             let belowNumberY = labelSize.height + ReadoutSizes.labelGap
             let lineY = belowNumberY + numberSize.height + sizes.lineGap
-            let captionY = lineY + sizes.line + ReadoutSizes.captionGap * sizes.captionShare
+            let captionY = lineY + sizes.line + sizes.captionGap * sizes.captionShare
             let belowHeight = captionY + captionSize.height * sizes.captionShare
 
             label = CGRect(origin: .zero, size: CGSize(width: labelSize.width, height: labelSize.height))
@@ -410,7 +461,7 @@ private struct ReadoutLayout: Layout {
                 height: numberSize.height
             )
             line = CGRect(x: 0, y: number.maxY + sizes.lineGap, width: width, height: sizes.line)
-            caption = CGRect(x: 0, y: line.maxY + ReadoutSizes.captionGap * sizes.captionShare, width: width, height: captionSize.height)
+            caption = CGRect(x: 0, y: line.maxY + sizes.captionGap * sizes.captionShare, width: width, height: captionSize.height)
             height = rowHeight + (belowHeight - rowHeight) * drop
         }
     }

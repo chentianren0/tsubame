@@ -20,30 +20,43 @@ extension InterfaceTests {
         @Test func startReachesAResult() {
             press(app.buttons["Start"])
             #expect(app.buttons["Stop"].waitForExistence(timeout: 5))
-            // The result brings Start back, and each readout holds its speed
-            // from the sample result.
+            // The result brings Start back, and with it the row that only a
+            // result has: the sample's ping and jitter.
             #expect(app.buttons["Start"].waitForExistence(timeout: 30))
+            #expect(idleNumbers.waitForExistence(timeout: 5))
+            #if !os(macOS)
             #expect(value(of: "Download").contains("625.7"))
             #expect(value(of: "Upload").contains("505.8"))
+            #endif
         }
 
         @Test func stopReturnsToReady() async throws {
             press(app.buttons["Start"])
             let stop = app.buttons["Stop"]
             #expect(stop.waitForExistence(timeout: 5))
-            // The first speed comes a second into the download.
-            let deadline = ContinuousClock.now + .seconds(10)
-            while value(of: "Download").isEmpty, ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(200))
-            }
+            // Into the download: its first speed comes 1.3 seconds after
+            // Start.
+            try await Task.sleep(for: .seconds(3))
+            #if !os(macOS)
             #expect(!value(of: "Download").isEmpty)
+            #endif
             press(stop)
             #expect(app.buttons["Start"].waitForExistence(timeout: 5))
+            #expect(!idleNumbers.exists)
+            #if !os(macOS)
             #expect(value(of: "Download").isEmpty)
+            #endif
+        }
+
+        /// The row of a result's idle numbers.
+        private var idleNumbers: XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Jitter", "Jitter")).firstMatch
         }
 
         /// What a readout says as its value: its speed, or nothing before
-        /// there is one.
+        /// there is one. The Mac gives a readout's value to VoiceOver as a
+        /// description, which a test cannot read, so the readouts are read
+        /// on iPhone and iPad only.
         private func value(of readout: String) -> String {
             let element = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", readout)).firstMatch
             return element.value as? String ?? ""
