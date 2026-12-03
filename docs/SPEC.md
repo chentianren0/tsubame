@@ -77,13 +77,14 @@ A test can move hundreds of megabytes, and more than a gigabyte on a very fast l
 
 The interface is designed as a whole, in the manner of Apple's own apps: simple on the surface but not empty, with one clear focus on each screen. The first interface, built from the system's stock forms and lists, was removed. The new one is built piece by piece (issue 59), and this section grows with it. What is decided:
 
-- **Three places:** Test, History and Settings.
+- **Three places:** Test, History and Settings. The app opens on Test, whichever place was shown last. A place keeps its state while the user is in another, and a test runs on in every place: it belongs to the app, not to the Test screen.
+- **The way between the places** is the system's. On iPhone and iPad it is the tab bar with the three places, where the system puts it: at the bottom on iPhone and in a narrow iPad window, at the top in a wide one, along the side on some screens of an iPhone Duo. On the Mac the main window holds Test and History, as the system shows two tabs in a window, and the View menu has Test (⌘1) and History (⌘2). Settings is not a tab there: it is its own window.
 - **Layers follow importance.** A result has three levels: the two speeds at a glance; the full result, with every main number and its chart, the server, the connection and the data used; and the evidence, the raw readings and the times behind a number.
 - **Animation** where something important appears, disappears or changes.
 - **Who sees the user's IP address** is said in the welcome, where a server is chosen, and in the privacy policy.
 - **iPhone is used upright.** iPad, iPhone Duo and Mac follow the size of the window.
 - **Text size.** The screens that are read follow the user's text size up to the third accessibility size. The Test screen's numbers keep their size, and its labels follow the standard sizes.
-- **Mac:** one main window, Settings in its own window, and a Test menu with Start and Stop.
+- **Mac:** one main window, Settings in its own window, and a Test menu with Start (⌘R) and Stop (⌘.). Both work whichever place the window shows, and Start brings the window back to Test.
 
 **The Test screen** (issue 61) is one instrument whose parts are always there: two readouts, Download above Upload, then a status line and one button. The app opens on it.
 
@@ -94,9 +95,8 @@ The interface is designed as a whole, in the manner of Apple's own apps: simple 
 - **After a test** each readout shows the direction's other main number below its line, its responsiveness or its loaded ping, and one row below the readouts shows the idle numbers. A stopped test leaves nothing. A failed test shows its title and its sentence below the readouts.
 - **The status line** names the server and the kind of connection, and says so while the server is reached. **The button** is Start, in the accent colour, or Stop, in plain glass: it changes in place.
 - **Colour arrives with the data.** A blue carries download and a violet carries upload, and a direction never depends on its colour alone: each readout has its arrow and its label. The app's accent colour is the download blue, a shade deeper in the dark appearance, so that white text on it keeps its contrast.
-- **The instrument fits the space it has** and never scrolls: where the space is short, its numbers and lines shrink in proportion. On iPhone the readouts are in the upper part of the screen and the button is low. In a wide window the same instrument sits in a column in the middle, and in a large window it grows, by one factor for all its sizes, up to about 1.3. Where a screen folds, the readouts keep to one side of the fold and the status line and the button to the other. An iPhone Duo that is open flat is one surface, and the column sits in its middle.
+- **The instrument fits the space it has** and never scrolls: where the space is short, its numbers and lines shrink in proportion. On iPhone the readouts are in the upper part of the screen and the button is low, above the tab bar. A window is never shorter than the Test screen needs with the tab bar at the largest standard text size: an iPad window is at least 560 points high below its top inset, taller than the system's smallest window, and every iPhone is taller already. In a wide window the same instrument sits in a column in the middle, and in a large window it grows, by one factor for all its sizes, up to about 1.3. Where a screen folds, the readouts keep to one side of the fold and the status line and the button to the other. An iPhone Duo that is open flat is one surface, and the column sits in its middle.
 - **Orientation.** The app supports only the upright orientation on iPhone. An iPhone Duo is upright while it is closed, and turns freely while it is open: the one setting does both, as tried in the simulator of iOS 27.3.
-- **A trial menu** is on the Test screen until the redesign is done, with one switch: the line while a test runs.
 
 ### 3.7 About and privacy
 
@@ -113,7 +113,7 @@ The interface is designed as a whole, in the manner of Apple's own apps: simple 
 - **Security settings:** App Sandbox with outgoing connections, and Xcode's Enhanced Security.
 - **Project:** `Tsubame.xcodeproj` at the repository root.
 - **Text:** every user-facing string is localisable from the start, in a String Catalog.
-- **Debug build:** it can load sample results, so layouts can be judged without running a test. It can also play a sample test: the readings of one of the sample results, in their own time, through the path of a real test, without the network and without saving. The launch argument `-sampleTest` with `apple`, `classic` or `failure` chooses the sample that Start plays, and `-startsTest YES` starts a test as the app opens. The interface tests run on it.
+- **Debug build:** it can load sample results, so layouts can be judged without running a test. It can also play a sample test: the readings of one of the sample results, in their own time, through the path of a real test, without the network and without saving. The launch argument `-sampleTest` with `apple`, `classic` or `failure` chooses the sample that Start plays, and is the only way to it. `-startsTest YES` starts a test as the app opens, once in a launch. The interface tests run on it.
 - **Tests:** Swift Testing.
 - **Third-party code:** the first release links no third-party library. The open implementation in section 6 is read as a worked example.
 

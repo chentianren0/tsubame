@@ -25,23 +25,30 @@ struct TsubameApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        // On the Mac: one main window, and the Test menu.
+        // On the Mac: one main window, its places in the View menu, and the
+        // Test menu.
         Window(Text("Tsubame", comment: "The app's name: on the Mac, the title of its main window."), id: "main") {
-            ContentView()
+            Places()
                 .environment(runner)
                 .frame(minWidth: 340, minHeight: 480)
         }
         .defaultSize(width: 440, height: 720)
         .windowResizability(.contentMinSize)
         .commands {
+            PlaceCommands()
             TestCommands()
         }
         .modelContainer(store)
         #else
         WindowGroup {
-            ContentView()
+            Places()
                 .environment(runner)
+                // A window is never shorter than the Test screen needs above
+                // the tab bar at the largest standard text size. The smallest
+                // window of an iPad is shorter, and every iPhone is taller.
+                .frame(minHeight: 560)
         }
+        .windowResizability(.contentMinSize)
         .modelContainer(store)
         // An app in the background is soon suspended, and a test that runs
         // on then measures the pause, so it stops, as with Stop.

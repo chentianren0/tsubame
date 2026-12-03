@@ -1,0 +1,89 @@
+import SwiftUI
+
+/// The root of a window: the app's places (spec 3.6), in the system's tabs.
+/// On iPhone and iPad the tab bar holds all three. On the Mac the window holds
+/// Test and History: Settings is not one of its tabs there.
+///
+/// The window opens on Test, whichever place was shown last. Each place keeps
+/// its state while another is shown. The test belongs to the app's
+/// `TestRunner`, not to a place, so it runs on wherever the user is.
+struct Places: View {
+    @State private var place = Place.test
+
+    var body: some View {
+        TabView(selection: $place) {
+            Tab(Place.test.title, systemImage: Place.test.symbol, value: .test) {
+                TestScreen()
+            }
+            Tab(Place.history.title, systemImage: Place.history.symbol, value: .history) {
+                HistoryScreen()
+            }
+            #if !os(macOS)
+            Tab(Place.settings.title, systemImage: Place.settings.symbol, value: .settings) {
+                SettingsScreen()
+            }
+            #endif
+        }
+        .testAlerts()
+        #if os(macOS)
+        .offersTestMenu()
+        .focusedSceneValue(\.place, $place)
+        #endif
+    }
+}
+
+/// One of the app's three places.
+enum Place: Hashable {
+    case test
+    case history
+    case settings
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .test: LocalizedStringResource("Test", comment: "The place of the Test screen: its tab, its item in the Mac's View menu, and the Mac's menu that holds Start and Stop.")
+        case .history: LocalizedStringResource("History", comment: "The place that lists the results of past tests: its tab, its title, and its item in the Mac's View menu.")
+        case .settings: LocalizedStringResource("Settings", comment: "The place of the app's settings and of About, on iPhone and iPad: its tab and its title.")
+        }
+    }
+
+    /// The symbol of the place's tab: for Test the two arrows of its
+    /// readouts.
+    var symbol: String {
+        switch self {
+        case .test: "arrow.up.arrow.down"
+        case .history: "clock"
+        case .settings: "gearshape"
+        }
+    }
+}
+
+#if os(macOS)
+/// The places of the Mac's window in its View menu, with the keys of Apple's
+/// apps that show one of a few places: Test (⌘1) and History (⌘2).
+struct PlaceCommands: Commands {
+    @FocusedBinding(\.place) private var place
+
+    var body: some Commands {
+        CommandGroup(before: .toolbar) {
+            item(.test, key: "1")
+            item(.history, key: "2")
+            Divider()
+        }
+    }
+
+    private func item(_ shown: Place, key: KeyEquivalent) -> some View {
+        Button {
+            place = shown
+        } label: {
+            Label(shown.title, systemImage: shown.symbol)
+        }
+        .keyboardShortcut(key)
+        .disabled(place == nil)
+    }
+}
+
+extension FocusedValues {
+    /// The place that the main window shows.
+    @Entry var place: Binding<Place>?
+}
+#endif

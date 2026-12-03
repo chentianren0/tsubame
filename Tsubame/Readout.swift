@@ -114,8 +114,7 @@ nonisolated struct ReadoutSizes {
     /// The space between the line and the caption below it.
     var captionGap: CGFloat { 6 * growth }
 
-    /// - Parameter largeLine: The height of the line at the large size.
-    init(emphasis: Double, scale: CGFloat, largeLine: CGFloat = Self.largeLine) {
+    init(emphasis: Double, scale: CGFloat) {
         // A movement that is taken over at speed may pass its end a little.
         let emphasis = min(max(emphasis, 0), 2)
         func value(_ row: CGFloat, _ middle: CGFloat, _ large: CGFloat) -> CGFloat {
@@ -128,17 +127,12 @@ nonisolated struct ReadoutSizes {
         number = value(20 * growth, 56 * scale, 96 * scale)
         unit = value(13, 17, 20) * growth
         weight = value(0.3, 0.3, 0.23)
-        line = value(0, 56 * scale, largeLine * scale)
+        line = value(0, 56 * scale, 124 * scale)
         lineGap = value(0, 6 * scale, 12 * scale)
         drop = min(max(emphasis, 0), 1)
         captionShare = max(0, 1 - abs(emphasis - 1))
     }
 
-    /// The height of the line of the direction that is being measured.
-    static let largeLine: CGFloat = 124
-    /// The height that the hairline keeps at the large size when the trial
-    /// switch hides the line while a test runs.
-    static let largeHairline: CGFloat = 12
     /// The space between the label and the number below it.
     static let labelGap: CGFloat = 0
     /// The height of a line of the number's font, as a share of its size.
@@ -147,8 +141,8 @@ nonisolated struct ReadoutSizes {
     /// The height of a readout at an emphasis, as its layout gives it, for
     /// fitting the instrument to its space. The heights of the label and of
     /// the caption are those at the text size, before any growth.
-    static func height(_ emphasis: Emphasis, scale: CGFloat, label: CGFloat, caption: CGFloat, largeLine: CGFloat) -> CGFloat {
-        let sizes = ReadoutSizes(emphasis: emphasis.rawValue, scale: scale, largeLine: largeLine)
+    static func height(_ emphasis: Emphasis, scale: CGFloat, label: CGFloat, caption: CGFloat) -> CGFloat {
+        let sizes = ReadoutSizes(emphasis: emphasis.rawValue, scale: scale)
         let label = label * sizes.growth
         let number = sizes.number * numberLineHeight
         if emphasis == .row {
@@ -171,7 +165,6 @@ struct Readout: View, Animatable {
     /// the way.
     private var position: Double
     let scale: CGFloat
-    let largeLine: CGFloat
     /// The speed, or nil for a dash.
     let speed: Double?
     /// What the line draws, or nil for the hairline alone.
@@ -191,7 +184,6 @@ struct Readout: View, Animatable {
         direction: TestDirection,
         emphasis: Emphasis,
         scale: CGFloat,
-        largeLine: CGFloat,
         speed: Double?,
         record: SpeedRecord?,
         clock: Date?,
@@ -202,7 +194,6 @@ struct Readout: View, Animatable {
         self.emphasis = emphasis
         position = emphasis.rawValue
         self.scale = scale
-        self.largeLine = largeLine
         self.speed = speed
         self.record = record
         self.clock = clock
@@ -219,7 +210,7 @@ struct Readout: View, Animatable {
         // With Reduce Motion a readout changes size by a fade between its
         // two sizes: its parts are replaced, not moved. The readout itself
         // stays, and VoiceOver's place with it.
-        let sizes = ReadoutSizes(emphasis: reduceMotion ? emphasis.rawValue : position, scale: scale, largeLine: largeLine)
+        let sizes = ReadoutSizes(emphasis: reduceMotion ? emphasis.rawValue : position, scale: scale)
         ZStack(alignment: .topLeading) {
             ReadoutLayout(sizes: sizes) {
                 ReadoutLabel(direction: direction, hasData: speed != nil || clock != nil, growth: sizes.growth)
