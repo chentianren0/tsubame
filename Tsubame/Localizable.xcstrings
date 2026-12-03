@@ -20,10 +20,36 @@
       "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
     },
     "%@ · %@" : {
-      "comment" : "Two things in one row on the Test screen, with a dot between them: the server and the kind of connection in the status line, such as Apple · Wi-Fi, or two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms."
+      "comment" : "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms."
     },
     "%@, %@" : {
       "comment" : "What VoiceOver reads as the value of a readout on the Test screen after a test: the speed, then the direction's other number with its name, such as 412.3 megabits per second, Responsiveness 1,250 round trips per minute."
+    },
+    "%@, %@ per round trip" : {
+      "comment" : "What VoiceOver reads as the value of a responsiveness on a result's page: the responsiveness, then the time of one round trip, such as 1,153 round trips per minute, 52.0 milliseconds per round trip."
+    },
+    "%lld readings from %@ to %@, between %@ and %@." : {
+      "comment" : "The summary that VoiceOver reads of a chart of readings: their count, the times of the first and the last since the test started, and the lowest and the highest value.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reading from %@ to %@, between %@ and %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld readings from %@ to %@, between %@ and %@."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "A server in Apple's format needs an address that starts with https://." : {
       "comment" : "Below the settings address in the sheet to add or edit a server, when the address of a server in Apple's format does not use HTTPS."
@@ -33,6 +59,9 @@
     },
     "A test can use hundreds of megabytes, and more than a gigabyte on a very fast line." : {
       "comment" : "The message of the question before a test on mobile data, and the first sentence below its switch in Settings."
+    },
+    "A time too short for the system to measure, such as a handshake under 1 ms, is left out." : {
+      "comment" : "Below the heading Times in the evidence of a responsiveness or the idle delay, when one of the times was too short for the system to measure and the number leaves it out. The system times a handshake in whole milliseconds."
     },
     "About Tsubame" : {
       "comment" : "On the Mac: the item in the app menu that opens the About window, and that window's name in the Window menu. Tsubame is the app's name."
@@ -55,8 +84,14 @@
     "Can't Verify the Server's Certificate" : {
       "comment" : "The title shown when a server's certificate could not be verified: in the alert of the sheet that tries a server the user added or edited, which offers Use Anyway, and on the Test screen when a test fails."
     },
+    "Certificate" : {
+      "comment" : "A row on a result's page: whether the server's certificate was checked."
+    },
     "Certificate Refused" : {
       "comment" : "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails."
+    },
+    "Chart" : {
+      "comment" : "What VoiceOver calls the chart of a number's readings in its evidence. Its value is a summary in words."
     },
     "Check that you are connected, then try again." : {
       "comment" : "On the Test screen, when a test against Apple's servers failed because they could not be reached: the device may have no connection."
@@ -67,14 +102,29 @@
     "Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again." : {
       "comment" : "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network."
     },
+    "Close" : {
+      "comment" : "The button that closes the evidence of a number, where it is a sheet over a result's page."
+    },
+    "Confidence" : {
+      "comment" : "A row in the evidence of a speed or a responsiveness: how sure the number is, High, Medium or Low."
+    },
     "Connecting…" : {
       "comment" : "The status line on the Test screen from Start until the download begins, while the app reaches the server."
+    },
+    "Connection" : {
+      "comment" : "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi."
     },
     "Couldn't Reach the Server" : {
       "comment" : "The title shown when a server could not be reached: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
     },
     "Couldn't Save Result" : {
       "comment" : "The title of the alert shown when the result of a test cannot be saved to History."
+    },
+    "Data Used" : {
+      "comment" : "A row on a result's page: all the data the test sent and received."
+    },
+    "Details" : {
+      "comment" : "The button on the Test screen, after a test, that opens the full result: every number, the server, the connection and the data used."
     },
     "Download" : {
       "comment" : "The download direction of a test: the label of its readout on the Test screen, what VoiceOver says when the download begins, and the heading of its numbers in a result."
@@ -85,6 +135,9 @@
     "Downloaded" : {
       "comment" : "A row on the page of the download speed: the data the test received."
     },
+    "Duration" : {
+      "comment" : "A row on a result's page: how long the test took."
+    },
     "Enter a web address that starts with http:// or https://." : {
       "comment" : "Below an address in the sheet to add or edit a server, when the address is not a web address with a host."
     },
@@ -94,17 +147,50 @@
     "GNU GPL 3.0 or later" : {
       "comment" : "In About: the app's licence, the GNU General Public License, version 3 or any later version, by its short name."
     },
+    "Hide Readings" : {
+      "comment" : "The row, below the chart of a time behind a number, that closes the list of its readings that it opened."
+    },
     "High" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
     },
     "History" : {
       "comment" : "The place that lists the results of past tests: its tab, its title, and its item in the Mac's View menu."
     },
+    "How fast this device received data from the server. More is better." : {
+      "comment" : "The sentence on the download speed, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How fast this device sent data to the server. More is better." : {
+      "comment" : "The sentence on the upload speed, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How long a small request took to reach the server and come back while the connection was busy downloading. Less is better." : {
+      "comment" : "The sentence on the loaded ping while downloading, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How long a small request took to reach the server and come back while the connection was busy uploading. Less is better." : {
+      "comment" : "The sentence on the loaded ping while uploading, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How long a small request took to reach the server and come back while the connection was quiet. Less is better." : {
+      "comment" : "The sentence on the ping, measured before the test loads the connection, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How long it took to reach the server and get an answer while the connection was quiet. Less is better." : {
+      "comment" : "The sentence on the idle delay, measured before the test loads the connection, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How much the ping changed from one request to the next. Less is better." : {
+      "comment" : "The sentence on the jitter, at the top of its evidence: for a reader who is not a network engineer."
+    },
+    "How quickly the connection answered while it was busy downloading, in round trips a minute. More is better." : {
+      "comment" : "The sentence on the responsiveness while downloading, at the top of its evidence: for a reader who is not a network engineer. A round trip is a request to the server and its answer."
+    },
+    "How quickly the connection answered while it was busy uploading, in round trips a minute. More is better." : {
+      "comment" : "The sentence on the responsiveness while uploading, at the top of its evidence: for a reader who is not a network engineer. A round trip is a request to the server and its answer."
+    },
     "Idle" : {
       "comment" : "The heading, on a result's page, of the numbers measured before the test loads the connection."
     },
     "Idle Delay" : {
       "comment" : "The name of a number of a result, measured before the connection is loaded: the average of the TCP handshake, the TLS handshake and the request on a new connection. On the Test screen it stands before the number, as in Idle Delay 14.0 ms."
+    },
+    "Inspector" : {
+      "comment" : "The toolbar button on a result's page, where the window is wide, that shows or hides the inspector beside the page: the evidence behind the chosen number."
     },
     "Jitter" : {
       "comment" : "The name of a number of a result, measured before the connection is loaded: how much the ping varies from one request to the next. On the Test screen it stands before the number, as in Jitter 0.8 ms."
@@ -136,6 +222,9 @@
     "No Value" : {
       "comment" : "In place of a number that a test measured but that has no value, on the Test screen and in a result."
     },
+    "Not Checked" : {
+      "comment" : "The value of the Certificate row on a result's page: the user chose not to check the server's certificate."
+    },
     "OpenSpeedTest" : {
       "comment" : "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },
@@ -148,6 +237,9 @@
     "Privacy Policy" : {
       "comment" : "Opens the privacy policy: a row in About on iPhone and iPad, a link on the welcome, and on the Mac a button in the About window and an item in the Help menu. The policy itself is shown in English."
     },
+    "Readings" : {
+      "comment" : "The heading, in the evidence of a number, of the list of its readings, each with its time and its value."
+    },
     "Request on a Loaded Connection" : {
       "comment" : "A time behind responsiveness: the time a small request takes on a connection that carries the test's load."
     },
@@ -157,17 +249,81 @@
     "Responsiveness" : {
       "comment" : "The name of a number of a result, for download or for upload: how quickly the connection reacts while it is loaded, in round trips per minute. On the Test screen it stands before the number below a readout, as in Responsiveness 1,250 RPM."
     },
+    "Responsiveness combines these times, measured while the test loaded the connection." : {
+      "comment" : "Below the heading Times in the evidence of a responsiveness."
+    },
+    "Round Trip" : {
+      "comment" : "A row in the evidence of a responsiveness: the same number as the time one round trip takes, in milliseconds."
+    },
     "RPM" : {
       "comment" : "The unit of responsiveness, round trips per minute, beside the axis of a chart."
     },
     "Run" : {
       "comment" : "The button in the question before a test on mobile data that runs the test."
     },
+    "Server" : {
+      "comment" : "A row on a result's page: the kind of server the test ran against, such as LibreSpeed."
+    },
     "Settings" : {
       "comment" : "The place of the app's settings and of About, on iPhone and iPad: its tab and its title."
     },
     "Settings Address" : {
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and in the sheet to add or edit a server."
+    },
+    "Show %lld More" : {
+      "comment" : "The row at the end of the first readings of a number that opens the rest of them in place. The number is how many more there are.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld More"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld More"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Show %lld Readings" : {
+      "comment" : "The row, below the chart of a time behind a number, that opens the list of all its readings in place. The number is their count.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld Reading"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show %lld Readings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Show Fewer" : {
+      "comment" : "The row at the end of all the readings of a number, opened in place, that closes them again to the first ones."
+    },
+    "Shows the full result." : {
+      "comment" : "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result."
+    },
+    "Shows the readings behind this number." : {
+      "comment" : "What VoiceOver says of a number on a result's page: choosing it shows its evidence beside the page."
     },
     "Sign in to the network if it asks you to, or use another network, then try again." : {
       "comment" : "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers."
@@ -202,20 +358,53 @@
     "The address of the server's settings file." : {
       "comment" : "Below the settings address in the sheet to add or edit a server in Apple's format."
     },
+    "The connection to the server did not use HTTP/2, so responsiveness was not measured." : {
+      "comment" : "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server."
+    },
+    "The idle delay is the average of these times, measured before the test loaded the connection." : {
+      "comment" : "Below the heading Times in the evidence of the idle delay."
+    },
     "The server answered, but not as a server of this type does. Check the address and the type." : {
       "comment" : "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails."
     },
     "The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address." : {
       "comment" : "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails."
     },
+    "The test measured this number but got no reading of it." : {
+      "comment" : "In the evidence of a number that a test measured but that has no value and no readings, such as a loaded ping whose requests all went unanswered."
+    },
+    "The time a new connection to the server took to open." : {
+      "comment" : "The sentence on the TCP handshake, a time behind responsiveness or idle delay, in the evidence: for a reader who is not a network engineer."
+    },
+    "The time a new connection took to become secure, divided by the round trips that took." : {
+      "comment" : "The sentence on the TLS handshake per round trip, a time behind responsiveness or idle delay, in the evidence: for a reader who is not a network engineer."
+    },
+    "The time a small request took on a connection opened for it." : {
+      "comment" : "The sentence on the request on a new connection, a time behind responsiveness or idle delay, in the evidence: for a reader who is not a network engineer."
+    },
+    "The time a small request took on a connection that was carrying the test's data." : {
+      "comment" : "The sentence on the request on a loaded connection, a time behind responsiveness, in the evidence: for a reader who is not a network engineer."
+    },
+    "These are the readings of the ping, from which the jitter is worked out." : {
+      "comment" : "Below the chart in the evidence of the jitter, which has no readings of its own: the chart shows the readings of the ping."
+    },
     "This Address Needs HTTPS" : {
       "comment" : "The title shown when the system refused plain HTTP for a server's address: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
+    },
+    "Time Since the Test Started" : {
+      "comment" : "The title of the time axis of a chart of readings: each reading's time is counted from the start of the test."
+    },
+    "Times" : {
+      "comment" : "The heading, in the evidence of a responsiveness or the idle delay, of the times the number combines."
     },
     "TLS Handshake per Round Trip" : {
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
     "Tsubame" : {
       "comment" : "The app's name: in About beside its icon, and on the Mac the title of its main window."
+    },
+    "Under %@" : {
+      "comment" : "A reading of a TCP or TLS handshake that was shorter than 1 ms, which the system times in whole milliseconds: in its list, and as VoiceOver reads it. The placeholder is 1 ms, or 1 millisecond in words."
     },
     "Unexpected Answer" : {
       "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."

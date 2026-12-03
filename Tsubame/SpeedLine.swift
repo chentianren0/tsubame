@@ -5,6 +5,9 @@ import TsubameEngine
 /// direction. Before there is data it is a flat hairline, along which a glint
 /// travels while the server is reached. The line is the record of the number
 /// above it: thin, with no axes, labels or grid.
+///
+/// A result's page draws the line of a ping, over the time of its readings,
+/// with the same line.
 struct SpeedLine: View {
     /// What the line draws, or nil for the hairline alone.
     let record: SpeedRecord?
@@ -16,6 +19,9 @@ struct SpeedLine: View {
     let color: Color
     /// The factor by which the instrument is larger than its first size.
     let growth: CGFloat
+    /// Whether the line rises from zero where its time begins, as a speed
+    /// does. The line of other readings begins at the first of them.
+    var risesFromZero = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The line that was drawn last. A line that is no longer there fades in
@@ -38,7 +44,8 @@ struct SpeedLine: View {
                     isShown: drawn != nil,
                     rest: shown.record.ended == nil ? 0 : 1,
                     color: color,
-                    growth: growth
+                    growth: growth,
+                    risesFromZero: risesFromZero
                 )
                 // A line settles into its rest. A line that begins where a
                 // resting one was does not move out of that rest: it begins
@@ -132,6 +139,7 @@ private struct SpeedTrace: View, Animatable {
     var rest: Double
     let color: Color
     let growth: CGFloat
+    let risesFromZero: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -154,7 +162,7 @@ private struct SpeedTrace: View, Animatable {
                 context.translateBy(x: Self.margin, y: Self.margin)
                 let size = CGSize(width: size.width - 2 * Self.margin, height: size.height - 2 * Self.margin)
                 guard size.width > 0, size.height > 0 else { return }
-                let shape = TraceShape(record: record, now: now, rest: rest, arrivesAtOnce: reduceMotion, size: size, growth: growth)
+                let shape = TraceShape(record: record, now: now, rest: rest, arrivesAtOnce: reduceMotion, size: size, growth: growth, risesFromZero: risesFromZero)
                 shape.draw(in: &context, color: color)
             }
             .padding(-Self.margin)
@@ -201,7 +209,9 @@ struct TraceShape {
     ///     them while the line settles.
     ///   - arrivesAtOnce: Whether a reading is drawn at its height at once,
     ///     as it is with Reduce Motion.
-    init(record: SpeedRecord, now: TimeInterval?, rest: Double, arrivesAtOnce: Bool, size: CGSize, growth: CGFloat) {
+    ///   - risesFromZero: Whether the line begins at zero where its time
+    ///     begins, or at its first reading.
+    init(record: SpeedRecord, now: TimeInterval?, rest: Double, arrivesAtOnce: Bool, size: CGSize, growth: CGFloat, risesFromZero: Bool = true) {
         self.size = size
         lineWidth = 2.5 * growth
         headRadius = 4 * growth
@@ -236,7 +246,7 @@ struct TraceShape {
 
         let before = values.dropLast().last ?? 0
         let newest = values.last.map { before + ($0 - before) * arrived }
-        var points = [CGPoint(x: 0, y: size.height)]
+        var points = risesFromZero ? [CGPoint(x: 0, y: size.height)] : []
         for (index, reading) in readings.enumerated() {
             let value = index == readings.count - 1 ? newest ?? reading.value : reading.value
             points.append(CGPoint(x: x(reading.time), y: y(value)))
@@ -265,7 +275,7 @@ struct TraceShape {
         // while the line is short of the trailing edge, towards its head.
         var area = line
         area.addLine(to: CGPoint(x: head.x, y: size.height))
-        area.addLine(to: CGPoint(x: 0, y: size.height))
+        area.addLine(to: CGPoint(x: points.first?.x ?? 0, y: size.height))
         area.closeSubpath()
         let fade = min(Self.fillFade, size.width - headRadius - head.x)
         context.drawLayer { layer in

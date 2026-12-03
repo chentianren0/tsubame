@@ -177,6 +177,8 @@ struct Readout: View, Animatable {
     let glints: Date?
     /// The direction's other main number, after a test.
     let caption: Measured?
+    /// Opens the result's page, once there is a result, or nil.
+    let opens: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -188,7 +190,8 @@ struct Readout: View, Animatable {
         record: SpeedRecord?,
         clock: Date?,
         glints: Date?,
-        caption: Measured?
+        caption: Measured?,
+        opens: (() -> Void)? = nil
     ) {
         self.direction = direction
         self.emphasis = emphasis
@@ -199,6 +202,7 @@ struct Readout: View, Animatable {
         self.clock = clock
         self.glints = glints
         self.caption = caption
+        self.opens = opens
     }
 
     var animatableData: Double {
@@ -223,10 +227,29 @@ struct Readout: View, Animatable {
             .id(reduceMotion ? emphasis : .middle)
             .transition(.opacity)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(direction.title))
-        .accessibilityValue(accessibilityValue)
-        .accessibilityAddTraits(clock == nil ? [] : .updatesFrequently)
+        // To VoiceOver the readout is one element: a button while it opens
+        // the result, which a press opens, as a tap does; otherwise its
+        // label and its value. Only what VoiceOver reads changes with it,
+        // not the readout, which keeps its movement.
+        .accessibilityRepresentation {
+            if let opens {
+                Button(action: opens) {
+                    Text(direction.title)
+                }
+                .accessibilityValue(accessibilityValue)
+                .accessibilityHint(Self.opensHint)
+            } else {
+                Text(direction.title)
+                    .accessibilityValue(accessibilityValue)
+                    .accessibilityAddTraits(clock == nil ? [] : .updatesFrequently)
+            }
+        }
+    }
+
+    /// What VoiceOver says of what opens a result's page: a readout after a
+    /// test, and the Details button.
+    static var opensHint: Text {
+        Text("Shows the full result.", comment: "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result.")
     }
 
     /// The speed and the other number, as VoiceOver reads them. A readout
@@ -239,20 +262,46 @@ struct Readout: View, Animatable {
     }
 }
 
-/// The label of a readout: the direction's arrow and name. The arrow takes
-/// the direction's colour with the data.
-private struct ReadoutLabel: View {
-    let direction: TestDirection
-    let hasData: Bool
-    let growth: CGFloat
+/// The label of a readout: the direction's arrow and name, or the name of a
+/// number that belongs to no direction. The arrow takes the direction's
+/// colour with the data. A readout that opens something shows it with a
+/// small chevron at the label's end.
+struct ReadoutLabel: View {
+    let title: LocalizedStringResource
+    /// The direction, whose arrow stands before the title, or nil for none.
+    var direction: TestDirection?
+    var hasData = true
+    var opens = false
+    var growth: CGFloat = 1
+
+    init(direction: TestDirection, hasData: Bool = true, opens: Bool = false, growth: CGFloat = 1) {
+        title = direction.title
+        self.direction = direction
+        self.hasData = hasData
+        self.opens = opens
+        self.growth = growth
+    }
+
+    init(_ title: LocalizedStringResource, opens: Bool = false) {
+        self.title = title
+        self.opens = opens
+    }
 
     var body: some View {
         HStack(spacing: 5 * growth) {
-            Image(systemName: direction.symbol)
-                .fontWeight(.semibold)
-                .imageScale(.small)
-                .foregroundStyle(hasData ? AnyShapeStyle(direction.color) : AnyShapeStyle(.tertiary))
-            Text(direction.title)
+            if let direction {
+                Image(systemName: direction.symbol)
+                    .fontWeight(.semibold)
+                    .imageScale(.small)
+                    .foregroundStyle(hasData ? AnyShapeStyle(direction.color) : AnyShapeStyle(.tertiary))
+            }
+            Text(title)
+            if opens {
+                Image(systemName: "chevron.forward")
+                    .fontWeight(.semibold)
+                    .imageScale(.small)
+                    .foregroundStyle(.tertiary)
+            }
         }
         .font(.subheadline.weight(.medium).scaled(by: growth))
         .foregroundStyle(.secondary)
@@ -291,8 +340,8 @@ private struct SpeedNumber: View {
                 .font(numberFont)
                 .frame(width: 0)
                 .hidden()
-            Text("\(number(shown)) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
-                .font(.system(size: sizes.unit, weight: .medium))
+            number(shown)
+                .font(.readoutUnit(size: sizes.unit))
                 .foregroundStyle(shown == nil ? .tertiary : .secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -326,22 +375,35 @@ private struct SpeedNumber: View {
     }
 
     private func number(_ value: Double?) -> Text {
-        guard let value else { return Text(verbatim: "—") }
-        return Text(value, format: Metric.speedFormat(value))
-            .font(numberFont)
-            .foregroundStyle(.primary)
+        guard let value else {
+            return Text("\(Text(verbatim: "—")) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
+        }
+        return Metric.downloadSpeed.text(value, numberFont: numberFont)
     }
 
-    /// The system font at a weight between the named ones, which SwiftUI's
-    /// own weights do not offer: the number's weight changes with its size
-    /// without a step.
     private var numberFont: Font {
+        .readoutNumber(size: sizes.number, weight: sizes.weight)
+    }
+}
+
+extension Font {
+    /// The font of a readout's number: the system font at a weight between
+    /// the named ones, which SwiftUI's own weights do not offer, so that the
+    /// number's weight changes with its size without a step. The digits have
+    /// one width.
+    static func readoutNumber(size: CGFloat, weight: CGFloat) -> Font {
         #if canImport(UIKit)
-        let font = Font(UIFont.systemFont(ofSize: sizes.number, weight: UIFont.Weight(sizes.weight)))
+        let font = Font(UIFont.systemFont(ofSize: size, weight: UIFont.Weight(weight)))
         #else
-        let font = Font(NSFont.systemFont(ofSize: sizes.number, weight: NSFont.Weight(sizes.weight)))
+        let font = Font(NSFont.systemFont(ofSize: size, weight: NSFont.Weight(weight)))
         #endif
         return font.monospacedDigit()
+    }
+
+    /// The font of the unit beside a readout's number, and of the words in
+    /// its line, such as the time of one round trip.
+    static func readoutUnit(size: CGFloat) -> Font {
+        .system(size: size, weight: .medium)
     }
 }
 

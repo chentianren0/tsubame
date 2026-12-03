@@ -34,6 +34,20 @@ enum SampleTest: String {
         return (arguments["sampleTest"] as? String).flatMap(SampleTest.init)
     }
 
+    /// The sample result whose page the app shows as it opens, without
+    /// running a test: the launch argument `-sampleResult` with the result's
+    /// place in the sample file, from 1. The Test screen shows it as the
+    /// result of the last test. It says so once in a launch, as
+    /// `startsAtLaunch` does.
+    static func resultAtLaunch() -> ResultsExport.Entry? {
+        defer { launchResultAsked = true }
+        let place = UserDefaults.standard.integer(forKey: "sampleResult")
+        guard !launchResultAsked, samples.indices.contains(place - 1) else { return nil }
+        return samples[place - 1]
+    }
+
+    private static var launchResultAsked = false
+
     var server: Server {
         entry.test.server
     }

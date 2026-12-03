@@ -1,0 +1,574 @@
+import SwiftUI
+import TsubameEngine
+
+/// The full result of a test (issue 68): every main number with the line of
+/// its readings, then the server, the connection, the duration and the data
+/// used. It speaks the instrument's language: a number leads, with its unit
+/// small beside it, a label names it, and the line of its readings lies under
+/// it.
+///
+/// Each number opens its evidence in the system's inspector, beside the page:
+/// a trailing column in a wide window, a sheet where the window is narrow.
+/// Choosing another number changes what the inspector shows, so the reader
+/// never goes back and forth.
+///
+/// The page shows one result and knows nothing of where it comes from: the
+/// Test screen after a test, and History.
+struct ResultPage: View {
+    let result: TestResult
+    /// The kind of connection the test ran on, or nil when it was none of
+    /// the three.
+    let connection: ConnectionKind?
+
+    /// The number whose evidence the inspector shows, or last showed.
+    @State private var chosen: Metric?
+    @State private var showsEvidence = false
+    /// Where the evidence's sheet begins in the window, where it is a sheet.
+    @State private var sheetTop: CGFloat = .infinity
+    /// Where each number is in the window.
+    @State private var frames = ReadoutFrames()
+
+    #if os(macOS)
+    private let isSheet = false
+    #else
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isSheet: Bool { sizeClass == .compact }
+    #endif
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Self.sectionGap) {
+                #if os(macOS)
+                // The Mac's window shows its tabs in the toolbar and no
+                // title, so the page shows its own.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(result.dateTitle)
+                        .font(.title3.weight(.semibold))
+                    subtitle
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, -12)
+                #endif
+                ForEach(MetricGroup.allCases, id: \.self) { group in
+                    let metrics = result.mainMetrics(of: group)
+                    if !metrics.isEmpty {
+                        GroupNumbers(group: group, metrics: metrics, result: result, chosen: shownChoice, frames: frames, choose: choose)
+                    }
+                }
+                TestFacts(result: result, connection: connection)
+            }
+            .padding(.horizontal, Column.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .frame(maxWidth: Column.width + 2 * Column.margin, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .modifier(SheetClearance(choice: isSheet ? shownChoice : nil, sheetTop: sheetTop, frames: frames))
+        .navigationTitle(Text(result.dateTitle))
+        .navigationSubtitle(subtitle)
+        #if !os(macOS)
+        // Inline, with its subtitle: a date and a time are too long for a
+        // large title.
+        .toolbarTitleDisplayMode(.inline)
+        #endif
+        .inspector(isPresented: shows(asSheet: false)) {
+            evidence
+                .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 440)
+        }
+        #if os(macOS)
+        // While the evidence stands beside the page, the Mac's window is wide
+        // enough for both. The system's inspector would take its column from
+        // the page instead, and leave the window as it is.
+        .preference(key: LeastWindowWidth.self, value: showsEvidence ? Self.leastWidth + Self.inspectorWidth : 0)
+        #endif
+        #if !os(macOS)
+        // Where the window is narrow the system's inspector is a sheet. The
+        // page presents that sheet itself: in iOS 27.3 an inspector's sheet
+        // that the reader swipes away never comes back.
+        .sheet(isPresented: shows(asSheet: true)) {
+            evidence
+                .presentationDetents([.medium, .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationContentInteraction(.scrolls)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .global).minY
+                } action: { top in
+                    sheetTop = top
+                }
+                // A sheet that has closed covers nothing. Each opening then
+                // makes room below the page once the sheet is laid out, and
+                // the chosen number is scrolled into that room, as on the
+                // first opening.
+                .onDisappear {
+                    sheetTop = .infinity
+                }
+        }
+        #endif
+        .toolbar {
+            if !isSheet {
+                ToolbarItem {
+                    Button {
+                        if chosen == nil {
+                            chosen = firstMetric
+                        }
+                        showsEvidence.toggle()
+                    } label: {
+                        Label {
+                            Text("Inspector", comment: "The toolbar button on a result's page, where the window is wide, that shows or hides the inspector beside the page: the evidence behind the chosen number.")
+                        } icon: {
+                            Image(systemName: "sidebar.trailing")
+                        }
+                    }
+                }
+            }
+        }
+        // The page is read: it follows the text size up to the third
+        // accessibility size (spec 3.6). The speeds keep their size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    /// The server and the kind of connection, below the title.
+    private var subtitle: Text {
+        .dotted(Text(result.server.shortName), connection.map { Text($0.name) })
+    }
+
+    private var evidence: some View {
+        Evidence(metric: chosen ?? firstMetric, result: result, close: isSheet ? { showsEvidence = false } : nil)
+    }
+
+    /// Whether the evidence shows in one of its two forms: a column beside
+    /// the page where the window is wide, a sheet where it is narrow.
+    private func shows(asSheet: Bool) -> Binding<Bool> {
+        Binding {
+            showsEvidence && isSheet == asSheet
+        } set: { isShown in
+            showsEvidence = isShown
+        }
+    }
+
+    /// The number whose readout shows that its evidence is open.
+    private var shownChoice: Metric? {
+        showsEvidence ? chosen : nil
+    }
+
+    /// The number the inspector shows when the reader opens it without
+    /// choosing one: the first on the page.
+    private var firstMetric: Metric {
+        MetricGroup.allCases.lazy.flatMap { result.mainMetrics(of: $0) }.first ?? .downloadSpeed
+    }
+
+    private func choose(_ metric: Metric) {
+        withAnimation(.smooth(duration: 0.3)) {
+            chosen = metric
+            showsEvidence = true
+        }
+    }
+
+    /// The space between the groups of numbers, and above the test's facts.
+    private static let sectionGap: CGFloat = 36
+    /// The width of the inspector beside the page, where it is a column.
+    private static let inspectorWidth: CGFloat = 340
+    /// The least width of the page beside the inspector on the Mac: that of
+    /// the main window at its narrowest.
+    private static let leastWidth: CGFloat = 340
+}
+
+#if os(macOS)
+/// The least width that a view in the Mac's main window needs, such as a
+/// result's page with its evidence beside it. The window keeps to it.
+struct LeastWindowWidth: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+extension View {
+    /// Keeps the window at least this wide, and as wide as its views need
+    /// (`LeastWindowWidth`): the window keeps to its content's least size, and
+    /// grows when that grows.
+    func windowWidth(atLeast width: CGFloat) -> some View {
+        modifier(WindowWidth(least: width))
+    }
+}
+
+private struct WindowWidth: ViewModifier {
+    let least: CGFloat
+    @State private var needed: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(LeastWindowWidth.self) { width in
+                needed = width
+            }
+            .frame(minWidth: max(least, needed))
+    }
+}
+#endif
+
+/// Where each number of a page is in the window. It changes with every frame
+/// of a scroll, so it is kept where a change draws nothing again.
+final class ReadoutFrames {
+    var byMetric: [Metric: CGRect] = [:]
+}
+
+/// Keeps the chosen number of a page in sight above the evidence's sheet,
+/// which covers the lower part of the page. The page leaves room below its
+/// end for what the sheet covers, so that every number can be scrolled above
+/// it, and it scrolls a chosen number that the sheet would hide, or that is
+/// under the page's bar, as little as it takes.
+private struct SheetClearance: ViewModifier {
+    /// The chosen number, while the evidence is a sheet; nil otherwise.
+    let choice: Metric?
+    /// Where the sheet begins in the window.
+    let sheetTop: CGFloat
+    let frames: ReadoutFrames
+
+    /// The page's visible part, between its bar and the tab bar, in the
+    /// window: its frame, beyond which the scroll view draws.
+    @State private var page = CGRect.zero
+    @State private var position = ScrollPosition()
+    /// How far the page is scrolled from its top. It changes with every frame
+    /// of a scroll and draws nothing.
+    @State private var offset = Offset()
+
+    final class Offset {
+        var value: CGFloat = 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, value in
+                offset.value = value
+            }
+            .safeAreaPadding(.bottom, covered)
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                page = frame
+            }
+            .onChange(of: Reveal(choice: choice, covered: covered)) { _, reveal in
+                guard let choice = reveal.choice, let frame = frames.byMetric[choice] else { return }
+                let distance = if frame.maxY + Self.air > sheetTop {
+                    min(frame.maxY + Self.air - sheetTop, frame.minY - Self.air - page.minY)
+                } else if frame.minY - Self.air < page.minY {
+                    frame.minY - Self.air - page.minY
+                } else {
+                    CGFloat.zero
+                }
+                guard distance != 0 else { return }
+                withAnimation(.smooth(duration: 0.35)) {
+                    position.scrollTo(y: offset.value + distance)
+                }
+            }
+    }
+
+    /// How much of the page's visible part the sheet covers.
+    private var covered: CGFloat {
+        choice == nil ? 0 : max(0, page.maxY - sheetTop)
+    }
+
+    /// What decides whether the chosen number must be scrolled: the choice,
+    /// and what the sheet covers once it is known.
+    private struct Reveal: Equatable {
+        let choice: Metric?
+        let covered: CGFloat
+    }
+
+    /// The space a chosen number keeps from the sheet and from the bar.
+    private static let air: CGFloat = 16
+}
+
+extension TestResult {
+    /// The main numbers of a group that the result holds, in the engine's
+    /// order: those a test measured, whether or not they have a value. A
+    /// number that the test does not hold is not shown.
+    func mainMetrics(of group: MetricGroup) -> [Metric] {
+        group.metrics.filter { metrics[$0] != nil }
+    }
+
+    /// The date and the time of the test, as the system writes them, such as
+    /// "Today at 21:04": the title of its page.
+    var dateTitle: String {
+        let format = DateFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = .short
+        format.doesRelativeDateFormatting = true
+        return format.string(from: date)
+    }
+
+    /// All the data the test moved: what it sent and what it received.
+    var dataUsed: Int64 {
+        bytesSent + bytesReceived
+    }
+}
+
+extension Text {
+    /// Two texts in one row with a dot between them, or the first alone.
+    static func dotted(_ first: Text, _ second: Text?) -> Text {
+        second.map { dotted(first, $0) } ?? first
+    }
+}
+
+// MARK: - The numbers
+
+/// The numbers of one group. A direction is led by its speed at the
+/// instrument's middle size, with its other numbers smaller below it. The
+/// idle numbers are smaller readouts under a heading, in the neutral colour.
+private struct GroupNumbers: View {
+    let group: MetricGroup
+    let metrics: [Metric]
+    let result: TestResult
+    let chosen: Metric?
+    let frames: ReadoutFrames
+    let choose: (Metric) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if group.direction == nil {
+                Text(group.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, -8)
+            }
+            ForEach(metrics, id: \.self) { metric in
+                PageReadout(
+                    metric: metric,
+                    measured: result.metrics[metric],
+                    leads: metric.isSpeed,
+                    line: line(of: metric),
+                    isChosen: chosen == metric
+                ) {
+                    choose(metric)
+                }
+                .id(metric)
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .global)
+                } action: { frame in
+                    frames.byMetric[metric] = frame
+                }
+            }
+        }
+    }
+
+    /// What the line of a number draws, or nil for none. A speed rises from
+    /// zero over the time of its direction; a ping's many timings span their
+    /// own time. A responsiveness has a handful of readings, one each second
+    /// from the second its direction's speed became stable: on the page they
+    /// would be a stub of a line, so they are in its evidence only.
+    private func line(of metric: Metric) -> SpeedRecord? {
+        if metric.isSpeed {
+            return SpeedRecord(result.metrics[metric], ended: result.duration)
+        }
+        guard !metric.isResponsiveness, let readings = result.metrics[metric]?.readings, !readings.isEmpty else { return nil }
+        return SpeedRecord(readings)
+    }
+}
+
+/// One number on the page, in the instrument's language: its label, its
+/// number with its unit, and under them the line of its readings. A speed
+/// leads its direction at the instrument's middle size; the other numbers are
+/// smaller. It is a button that opens the number's evidence, with a chevron
+/// at the end of its label.
+private struct PageReadout: View {
+    let metric: Metric
+    let measured: MetricResult?
+    /// Whether the number leads its direction: a speed.
+    let leads: Bool
+    let line: SpeedRecord?
+    /// Whether the inspector shows the number's evidence.
+    let isChosen: Bool
+    let choose: () -> Void
+
+    /// The sizes of a smaller readout's number and unit, which follow the
+    /// text size: the page is read. A speed keeps the instrument's size.
+    @ScaledMetric(relativeTo: .title) private var smallNumber: CGFloat = 28
+    @ScaledMetric(relativeTo: .subheadline) private var smallUnit: CGFloat = 15
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(alignment: .leading, spacing: 0) {
+                label
+                number
+                    .padding(.top, leads ? ReadoutSizes.labelGap : 1)
+                if let line {
+                    SpeedLine(record: line, clock: nil, glints: nil, color: metric.color, growth: leads ? 1 : 0.8, risesFromZero: metric.isSpeed)
+                        .frame(height: leads ? Self.speed.line : Self.smallLine)
+                        .padding(.top, leads ? Self.speed.lineGap : 4)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(ReadoutButtonStyle(isChosen: isChosen))
+        // One element with the label and the value: the parts of the
+        // readout as one button.
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, choose)
+        .accessibilityLabel(Text(leads ? metric.group.title : metric.name))
+        .accessibilityValue(spokenValue)
+        .accessibilityHint(Text("Shows the readings behind this number.", comment: "What VoiceOver says of a number on a result's page: choosing it shows its evidence beside the page."))
+    }
+
+    @ViewBuilder private var label: some View {
+        if leads, let direction = metric.group.direction {
+            ReadoutLabel(direction: direction, opens: true)
+        } else {
+            ReadoutLabel(metric.name, opens: true)
+        }
+    }
+
+    /// The number with its unit and, for a responsiveness, the time of one
+    /// round trip beside it.
+    private var number: some View {
+        let font = Font.readoutNumber(size: leads ? Self.speed.number : smallNumber, weight: Self.speed.weight)
+        let value: Text = measured?.value.map { metric.text($0, numberFont: font) } ?? .noValue
+        return Text.dotted(value, metric.roundTripText(measured?.value))
+            .font(.readoutUnit(size: leads ? Self.speed.unit : smallUnit))
+            .foregroundStyle(.secondary)
+            .lineLimit(leads ? 1 : 2)
+            .minimumScaleFactor(leads ? 0.5 : 1)
+            // A number without a value keeps the height of one with a value.
+            .frame(minHeight: (leads ? Self.speed.number : smallNumber) * ReadoutSizes.numberLineHeight, alignment: .bottomLeading)
+    }
+
+    private var spokenValue: Text {
+        let value = metric.spokenText(measured?.value)
+        guard let roundTrip = metric.roundTripText(measured?.value) else { return value }
+        return Text("\(value), \(roundTrip) per round trip", comment: "What VoiceOver reads as the value of a responsiveness on a result's page: the responsiveness, then the time of one round trip, such as 1,153 round trips per minute, 52.0 milliseconds per round trip.")
+    }
+
+    /// A speed's sizes: the instrument's middle size, at rest.
+    private static let speed = ReadoutSizes(emphasis: Emphasis.middle.rawValue, scale: 1)
+    private static let smallLine: CGFloat = 32
+}
+
+/// A readout as a button: it dims while it is pressed, and while the
+/// inspector shows its evidence it stands on a quiet ground.
+private struct ReadoutButtonStyle: ButtonStyle {
+    let isChosen: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .background {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(.fill.tertiary)
+                    .padding(.horizontal, -12)
+                    .padding(.vertical, -8)
+                    .opacity(isChosen ? 1 : 0)
+            }
+            .animation(.easeOut(duration: 0.2), value: isChosen)
+    }
+}
+
+// MARK: - The test
+
+/// What the test was: the server, the connection, the duration and the data
+/// used, as rows of a label and a value.
+private struct TestFacts: View {
+    let result: TestResult
+    let connection: ConnectionKind?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FactRow(Text("Server", comment: "A row on a result's page: the kind of server the test ran against, such as LibreSpeed.")) {
+                Text(result.server.kindName)
+            }
+            // By position: a server may give the same address twice.
+            ForEach(Array(result.server.addresses.enumerated()), id: \.offset) { _, address in
+                // The address goes under its label, so that a long one has
+                // the row's full width.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(address.label)
+                        .foregroundStyle(.secondary)
+                    Text(address.address.absoluteString)
+                        .textSelection(.enabled)
+                }
+                .font(.subheadline)
+            }
+            if result.server.skipsCertificateCheck {
+                FactRow(Text("Certificate", comment: "A row on a result's page: whether the server's certificate was checked.")) {
+                    Text("Not Checked", comment: "The value of the Certificate row on a result's page: the user chose not to check the server's certificate.")
+                }
+            }
+            if let connection {
+                FactRow(Text("Connection", comment: "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi.")) {
+                    Text(connection.name)
+                }
+            }
+            FactRow(Text("Duration", comment: "A row on a result's page: how long the test took.")) {
+                Text(Duration.seconds(result.duration), format: .units(allowed: [.minutes, .seconds], width: .abbreviated))
+            }
+            FactRow(Text("Data Used", comment: "A row on a result's page: all the data the test sent and received.")) {
+                Text(result.dataUsed, format: .byteCount(style: .file))
+            }
+            if result.isClassicInPlaceOfResponsiveness {
+                // The test knows only that the connection did not use
+                // HTTP/2: Apple's servers offer it, and something on the way,
+                // such as a proxy, may have ended the connection on HTTP/1.1.
+                Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A row of a label and a value. At the accessibility sizes the value goes
+/// under its label.
+struct FactRow<Value: View>: View {
+    let label: Text
+    @ViewBuilder let value: Value
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(_ label: Text, @ViewBuilder value: () -> Value) {
+        self.label = label
+        self.value = value()
+    }
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+        layout {
+            label
+                .foregroundStyle(.secondary)
+            if !textSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
+            value
+                .multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#if DEBUG
+#Preview("Apple's test") {
+    let sample = try! ResultsExport.samples().results[0]
+    NavigationStack {
+        ResultPage(result: sample.test, connection: sample.connection)
+    }
+}
+
+#Preview("A classic test") {
+    let sample = try! ResultsExport.samples().results[5]
+    NavigationStack {
+        ResultPage(result: sample.test, connection: sample.connection)
+    }
+}
+#endif
