@@ -360,10 +360,14 @@ private struct Instrument: View {
         if height >= atRest(1) {
             return min(fit.growth, height / atRest(1))
         }
-        let fits = [atRest, running].map { need in
+        func fitting(_ need: (CGFloat) -> CGFloat) -> CGFloat {
             (height - need(0)) / (need(1) - need(0))
         }
-        return min(1, max(Self.smallestScale, fits.min() ?? 1))
+        // A running test's numbers keep a legible size. At rest the readouts
+        // may shrink further, so that a long failure, with the button below
+        // it, is read whole in a small window at a large text size: they show
+        // no number then.
+        return min(1, max(Self.smallestScale, fitting(running)), max(Self.smallestRestingScale, fitting(atRest)))
     }
 
     private func height(_ emphasis: Emphasis, _ scale: CGFloat) -> CGFloat {
@@ -396,6 +400,7 @@ private struct Instrument: View {
     /// title of a failure and its sentence.
     private static let noteLines: CGFloat = 4
     private static let smallestScale: CGFloat = 0.4
+    private static let smallestRestingScale: CGFloat = 0.2
 }
 
 extension TestPhase {
