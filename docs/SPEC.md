@@ -75,14 +75,12 @@ A test can move hundreds of megabytes, and more than a gigabyte on a very fast l
 - **Three places:** Test, History and Settings. The app opens on Test, whichever place was shown last. A place keeps its state while the user is in another, and a test runs on in every place: it belongs to the app, not to the Test screen.
 - **Layers follow importance.** A result has three levels: the two speeds at a glance; the full result, with every main number and its chart, the server, the connection and the data used; and the evidence, the raw readings and the times behind a number.
 - **Who sees the user's IP address** is said in the welcome, where a server is chosen, and in the privacy policy.
-- **iPhone is used upright.** iPad, iPhone Duo and Mac follow the size of the window.
+- **iPhone is used upright.**
 - **Every number the test holds is shown.** One that it measured without a value reads "No Value"; one that it does not hold is not shown.
-
-**Servers** (issue 69). The server is chosen from the Test screen's status line, which opens the Servers sheet. Servers are added, edited and removed there, and after a failed test a button below its sentence opens the same sheet. On iPhone and iPad, Settings leads to the same list.
 
 ### 3.7 About and privacy
 
-- **Privacy policy.** It is a document in this repository, `docs/privacy/PRIVACY.md`, in English only, and the app bundles it and shows it untranslated: VoiceOver reads it in an English voice whatever the app's language. Its page shows the document's title as the page's title, then every heading and paragraph, as text that can be selected, in a column that keeps its lines short enough to read in a wide window.
+- **Privacy policy.** It is a document in this repository, `docs/privacy/PRIVACY.md`, in English only; the app bundles it, shows it untranslated, and opens it from the welcome and from About.
 
 ## 4. Technology
 
