@@ -13,7 +13,8 @@ import TsubameEngine
 /// the chosen server's notice says who sees the user's IP address (spec 2).
 ///
 /// Any view opens it, in a sheet of its own: the Test screen from its status
-/// line and after a failed test, and Settings from its Servers row.
+/// line and after a failed test, and Settings on iPhone and iPad from its
+/// Servers row.
 struct ServersSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// A server that was added appears in the list as its page closes.
@@ -97,7 +98,7 @@ struct ServersSheet: View {
 }
 
 extension ServersSheet {
-    static let title = LocalizedStringResource("Servers", comment: "The title of the sheet in which the user chooses the server to test against, and adds, edits and removes servers, and the label of the row in Settings that opens it. The Test screen's status line opens it too.")
+    static let title = LocalizedStringResource("Servers", comment: "The title of the sheet in which the user chooses the server to test against, and adds, edits and removes servers, and the label of the row in Settings on iPhone and iPad that opens it. The Test screen's status line opens it too.")
 
     /// Where the sheet opens: on its list, or on the page that adds a server,
     /// above the list. After a failed test with no other server to choose,
