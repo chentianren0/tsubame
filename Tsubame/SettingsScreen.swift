@@ -31,45 +31,23 @@ struct SettingsScreen: View {
 }
 
 #if !os(macOS)
-/// The Servers row, on iPhone and iPad: the chosen server, which opens the
-/// Servers sheet, where the server is chosen and the user's servers are
-/// added, edited and removed (spec 3.2). It looks like the form's other rows
-/// with a value and a chevron, though it opens a sheet rather than a page.
+/// The Servers row, on iPhone and iPad: the chosen server, which leads to the
+/// list of servers, where the server is chosen and the user's servers are
+/// added, edited and removed (spec 3.2). The system's own link row, like the
+/// Privacy Policy's.
 private struct ServersSetting: View {
     @ChosenServer private var server
-    @State private var opensServers = false
 
     var body: some View {
         Section {
-            Button {
-                opensServers = true
+            NavigationLink {
+                ServerList()
             } label: {
-                // The distances of the system's own chevron in a form row,
-                // as in the Privacy Policy row below: 14 points after the
-                // value (with the 4 that the value keeps after it) and 2
-                // points in from the row's end.
-                HStack(spacing: 10) {
-                    LabeledContent {
-                        Text(server.shortName)
-                            .foregroundStyle(Color.secondary)
-                    } label: {
-                        Text(ServersSheet.title)
-                            .foregroundStyle(Color.primary)
-                    }
-                    Image(systemName: "chevron.forward")
-                        .imageScale(.small)
-                        .fontWeight(.semibold)
-                        // The grey of the system's own chevron: inside a
-                        // button, .tertiary would take the button's tint.
-                        .foregroundStyle(Color(uiColor: .tertiaryLabel))
-                        .padding(.trailing, 2)
-                        .accessibilityHidden(true)
+                LabeledContent {
+                    Text(server.shortName)
+                } label: {
+                    Text(ServerList.title)
                 }
-                // The whole row opens the sheet, not its text alone.
-                .contentShape(.rect)
-            }
-            .sheet(isPresented: $opensServers) {
-                ServersSheet()
             }
         }
     }

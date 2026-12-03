@@ -2,8 +2,10 @@ import SwiftData
 import SwiftUI
 import TsubameEngine
 
-/// The Servers sheet (spec 3.2 and 3.6, issue 69): where the server to test
-/// against is chosen, and where the user adds, edits and removes servers.
+/// The list of servers (spec 3.2 and 3.6, issue 69): where the server to test
+/// against is chosen, and where the user adds, edits and removes servers. The
+/// Servers sheet holds it, and on iPhone and iPad so does Settings, as a page
+/// of its own.
 ///
 /// It lists the servers as the system lists Wi-Fi networks: Apple's servers
 /// first, then the user's in the order they were added, each with its kind
@@ -12,80 +14,64 @@ import TsubameEngine
 /// the user added has an info button, which opens its page. Below the list,
 /// the chosen server's notice says who sees the user's IP address (spec 2).
 ///
-/// Any view opens it, in a sheet of its own: the Test screen from its status
-/// line and after a failed test, and Settings on iPhone and iPad from its
-/// Servers row.
-struct ServersSheet: View {
-    @Environment(\.dismiss) private var dismiss
+/// It has no navigation stack of its own: it pushes the page that adds or
+/// edits a server in the stack that holds it.
+struct ServerList: View {
     /// A server that was added appears in the list as its page closes.
     @Query(sort: \StoredServer.added, animation: .smooth) private var servers: [StoredServer]
     @AppStorage(StoredServer.chosenKey) private var chosenID = ""
-    @State private var path: [Page]
+    /// The page pushed above the list, while one is.
+    @State private var page: Page?
 
-    init(opening: Opening = .list) {
-        _path = State(initialValue: opening == .newServer ? [.newServer] : [])
+    /// The list, or with `addingServer`, the list with the page that adds a
+    /// server already above it.
+    init(addingServer: Bool = false) {
+        _page = State(initialValue: addingServer ? .newServer : nil)
     }
 
     var body: some View {
         // The rule of `ChosenServer`: a chosen server that was removed leaves
         // Apple's servers chosen.
         let chosen = servers.first { $0.id.uuidString == chosenID }
-        NavigationStack(path: $path) {
-            Form {
-                Section {
-                    ServerRow(server: .apple, isChosen: chosen == nil) {
-                        choose(nil)
-                    }
-                    ForEach(servers) { stored in
-                        ServerRow(server: stored.server, isChosen: stored == chosen) {
-                            choose(stored)
-                        } open: {
-                            path.append(.server(stored))
-                        }
-                    }
-                    Button {
-                        path.append(.newServer)
-                    } label: {
-                        HStack(spacing: ServerRow.spacing) {
-                            Checkmark(isShown: false)
-                            Text(ServerEditor.addServer)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                    }
-                    #if os(macOS)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
-                    #endif
-                } footer: {
-                    Text((chosen?.server ?? .apple).privacyNotice)
+        Form {
+            Section {
+                ServerRow(server: .apple, isChosen: chosen == nil) {
+                    choose(nil)
                 }
-            }
-            .formStyle(.grouped)
-            .navigationTitle(Text(Self.title))
-            .toolbarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) {
-                        dismiss()
+                ForEach(servers) { stored in
+                    ServerRow(server: stored.server, isChosen: stored == chosen) {
+                        choose(stored)
+                    } open: {
+                        page = .server(stored)
                     }
                 }
-            }
-            .navigationDestination(for: Page.self) { page in
-                switch page {
-                case .newServer: ServerEditor()
-                case .server(let stored): ServerEditor(editing: stored)
+                Button {
+                    page = .newServer
+                } label: {
+                    HStack(spacing: ServerRow.spacing) {
+                        Checkmark(isShown: false)
+                        Text(ServerEditor.addServer)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
                 }
+                #if os(macOS)
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+                #endif
+            } footer: {
+                Text((chosen?.server ?? .apple).privacyNotice)
             }
         }
-        // The sheet is read: it follows the text size up to the third
-        // accessibility size (spec 3.6).
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        #if os(macOS)
-        // A sheet on the Mac takes the size of its content, and a form has
-        // none of its own. Beside a small window it stands out at the sides.
-        .frame(minWidth: 380, idealWidth: 420, minHeight: 360, idealHeight: 480)
-        #endif
+        .formStyle(.grouped)
+        .navigationTitle(Text(Self.title))
+        .toolbarTitleDisplayMode(.inline)
+        .navigationDestination(item: $page) { page in
+            switch page {
+            case .newServer: ServerEditor()
+            case .server(let stored): ServerEditor(editing: stored)
+            }
+        }
     }
 
     /// Chooses a server, or Apple's servers for nil. The checkmark and the
@@ -97,20 +83,10 @@ struct ServersSheet: View {
     }
 }
 
-extension ServersSheet {
-    static let title = LocalizedStringResource("Servers", comment: "The title of the sheet in which the user chooses the server to test against, and adds, edits and removes servers, and the label of the row in Settings on iPhone and iPad that opens it. The Test screen's status line opens it too.")
+extension ServerList {
+    static let title = LocalizedStringResource("Servers", comment: "The title of the list of servers, in which the user chooses the server to test against, and adds, edits and removes servers: in the sheet that the Test screen's status line opens, and as a page of Settings on iPhone and iPad. Also the label of the row in Settings that leads to it.")
 
-    /// Where the sheet opens: on its list, or on the page that adds a server,
-    /// above the list. After a failed test with no other server to choose,
-    /// the Test screen opens it to add one.
-    enum Opening: Identifiable {
-        case list
-        case newServer
-
-        var id: Self { self }
-    }
-
-    /// A page that the sheet pushes above its list.
+    /// A page that the list pushes above it.
     enum Page: Hashable {
         /// The page that adds a server.
         case newServer
@@ -119,7 +95,49 @@ extension ServersSheet {
     }
 }
 
-/// A server in the Servers sheet: a checkmark when it is the chosen one, its
+/// The Servers sheet: the list of servers in a sheet, with Done. Any view
+/// opens it, in a sheet of its own.
+struct ServersSheet: View {
+    let opening: Opening
+    @Environment(\.dismiss) private var dismiss
+
+    init(opening: Opening = .list) {
+        self.opening = opening
+    }
+
+    var body: some View {
+        NavigationStack {
+            ServerList(addingServer: opening == .newServer)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(role: .confirm) {
+                            dismiss()
+                        }
+                    }
+                }
+        }
+        // The sheet is read: it follows the text size up to the third
+        // accessibility size (spec 3.6).
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        #if os(macOS)
+        // A sheet on the Mac takes the size of its content, and a form has
+        // none of its own. Beside a small window it stands out at the sides.
+        .frame(minWidth: 380, idealWidth: 420, minHeight: 360, idealHeight: 480)
+        #endif
+    }
+
+    /// Where the sheet opens: on the list, or on the page that adds a server,
+    /// above the list. After a failed test with no other server to choose,
+    /// the Test screen opens it to add one.
+    enum Opening: Identifiable {
+        case list
+        case newServer
+
+        var id: Self { self }
+    }
+}
+
+/// A server in the list of servers: a checkmark when it is the chosen one, its
 /// short name, and below it its kind, with the mark of a server whose
 /// certificate is not checked. A tap chooses it. A server the user added has
 /// an info button, which opens its page.
@@ -176,7 +194,7 @@ private struct ServerRow: View {
     /// that it is not.
     private var details: Text {
         guard server.skipsCertificateCheck else { return Text(server.kindName) }
-        return Text("\(Text(server.kindName)) · Certificate not checked", comment: "The second line of a server in the Servers sheet, when the user chose to use the server without checking its certificate: the server's kind, such as LibreSpeed, then this mark.")
+        return Text("\(Text(server.kindName)) · Certificate not checked", comment: "The second line of a server in the list of servers, when the user chose to use the server without checking its certificate: the server's kind, such as LibreSpeed, then this mark.")
     }
 }
 

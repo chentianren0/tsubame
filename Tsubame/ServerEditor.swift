@@ -16,13 +16,22 @@ import TsubameEngine
 ///
 /// An edit that leaves the addresses as they were keeps the server as it is,
 /// with any mark, and tries nothing. A server that was just added is chosen.
-/// Removing the chosen server leaves Apple's servers chosen.
+/// A removed server that was chosen leaves Apple's servers chosen, by the rule
+/// of `ChosenServer`.
+///
+/// In a sheet, the page cannot be swiped or tapped away while it holds a
+/// change or a server is being tried: what was typed would be lost. Back,
+/// Cancel and Done stay the ways out.
 struct ServerEditor: View {
     /// The server being edited, or nil when the user adds one.
     private let stored: StoredServer?
-    /// The short name of the server being edited, as it was when its page
-    /// opened. The question before it is removed names it.
+    /// The short name of the server being edited, read once as its page
+    /// opens. The question before removal names it, and the question's title
+    /// is built again while the server is being removed, when the removed
+    /// server can no longer be read.
     private let name: String
+    /// What the page held when it opened, to tell whether it holds a change.
+    private let opened: ServerDraft
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -44,7 +53,8 @@ struct ServerEditor: View {
     init(editing stored: StoredServer? = nil) {
         self.stored = stored
         name = stored?.server.shortName ?? ""
-        _draft = State(initialValue: stored.map { ServerDraft($0.server) } ?? ServerDraft())
+        opened = stored.map { ServerDraft($0.server) } ?? ServerDraft()
+        _draft = State(initialValue: opened)
     }
 
     var body: some View {
@@ -83,7 +93,7 @@ struct ServerEditor: View {
                         Text(Self.removeServer)
                     }
                     .confirmationDialog(
-                        Text("Remove “\(name)”?", comment: "The question before a server is removed, from its page in the Servers sheet. The name is the server's short name, such as nas.local:8989."),
+                        Text("Remove “\(name)”?", comment: "The question before a server is removed, from its page. The name is the server's short name, such as nas.local:8989."),
                         isPresented: $asksToRemove,
                         titleVisibility: .visible
                     ) {
@@ -171,6 +181,7 @@ struct ServerEditor: View {
         .onChange(of: draft) {
             problem = nil
         }
+        .interactiveDismissDisabled(isTrying || draft != opened)
         // Leaving the page in any way stops the request.
         .onDisappear {
             trial?.cancel()
@@ -254,8 +265,9 @@ struct ServerEditor: View {
         if let stored {
             stored.server = server
         } else {
-            added = StoredServer(server)
-            modelContext.insert(added!)
+            let new = StoredServer(server)
+            modelContext.insert(new)
+            added = new
         }
         do {
             try modelContext.save()
@@ -271,12 +283,10 @@ struct ServerEditor: View {
         dismiss()
     }
 
-    /// Removes the server and closes the page. When it was the chosen one,
-    /// Apple's servers are chosen. A result keeps its own copy of its server,
-    /// so History does not change (spec 3.5).
+    /// Removes the server and closes the page. A result keeps its own copy of
+    /// its server, so History does not change (spec 3.5).
     private func remove() {
         guard let stored else { return }
-        let wasChosen = chosenID == stored.id.uuidString
         modelContext.delete(stored)
         do {
             try modelContext.save()
@@ -285,15 +295,12 @@ struct ServerEditor: View {
             removeFailed = true
             return
         }
-        if wasChosen {
-            chosenID = ""
-        }
         dismiss()
     }
 }
 
 extension ServerEditor {
-    static let addServer = LocalizedStringResource("Add Server", comment: "In the Servers sheet: the last row of the list, which opens the page that adds a server, and that page's title.")
-    static let editServer = LocalizedStringResource("Edit Server", comment: "In the Servers sheet: the title of the page that edits or removes a server the user added, and what VoiceOver says of the info button that opens it.")
-    static let removeServer = LocalizedStringResource("Remove Server", comment: "At the bottom of the page of a server the user added, in the Servers sheet: the button that removes the server, and the same button in the question that follows.")
+    static let addServer = LocalizedStringResource("Add Server", comment: "The last row of the list of servers, which opens the page that adds a server, and that page's title.")
+    static let editServer = LocalizedStringResource("Edit Server", comment: "The title of the page that edits or removes a server the user added, and what VoiceOver says of the info button that opens it.")
+    static let removeServer = LocalizedStringResource("Remove Server", comment: "At the bottom of the page of a server the user added: the button that removes the server, and the same button in the question that follows.")
 }

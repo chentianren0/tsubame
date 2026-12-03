@@ -30,8 +30,8 @@ struct TestScreen: View {
                     serversSheet = opening
                 }
             } controls: { fit in
-                TestControls(server: server, growth: fit.growth) {
-                    serversSheet = .list
+                TestControls(server: server, growth: fit.growth) { opening in
+                    serversSheet = opening
                 }
             }
             // One spring carries every change of state. It does not bounce, and
@@ -230,11 +230,11 @@ private struct Instrument: View {
     let zoom: Namespace.ID
     /// Opens the result's page, once there is a result.
     let opens: (() -> Void)?
+    /// Opens the Servers sheet, from the button after a failed test.
+    let openServers: (ServersSheet.Opening) -> Void
 
     /// The source of the zoom into the result's page.
     static let zoomID = "instrument"
-    /// Opens the Servers sheet, from the button after a failed test.
-    let openServers: (ServersSheet.Opening) -> Void
 
     /// The heights of a label and of a caption at the text size, for fitting
     /// the instrument to its space.
@@ -360,14 +360,10 @@ private struct Instrument: View {
         if height >= atRest(1) {
             return min(fit.growth, height / atRest(1))
         }
-        func fitting(_ need: (CGFloat) -> CGFloat) -> CGFloat {
+        let fits = [atRest, running].map { need in
             (height - need(0)) / (need(1) - need(0))
         }
-        // A running test's numbers keep a legible size. At rest the readouts
-        // may shrink further, so that a long failure, with the button below
-        // it, is read whole in a small window at a large text size: they show
-        // no number then.
-        return min(1, max(Self.smallestScale, fitting(running)), max(Self.smallestRestingScale, fitting(atRest)))
+        return min(1, max(Self.smallestScale, fits.min() ?? 1))
     }
 
     private func height(_ emphasis: Emphasis, _ scale: CGFloat) -> CGFloat {
@@ -400,7 +396,6 @@ private struct Instrument: View {
     /// title of a failure and its sentence.
     private static let noteLines: CGFloat = 4
     private static let smallestScale: CGFloat = 0.4
-    private static let smallestRestingScale: CGFloat = 0.2
 }
 
 extension TestPhase {
@@ -541,15 +536,15 @@ private struct TestControls: View {
     let server: Server
     /// The factor by which the instrument is larger than its first size.
     let growth: CGFloat
-    /// Opens the Servers sheet.
-    let chooseServer: () -> Void
+    /// Opens the Servers sheet, from the status line.
+    let openServers: (ServersSheet.Opening) -> Void
 
     var body: some View {
         let isRunning = runner.isRunning
         VStack(spacing: 14 * growth) {
             Button {
                 if !runner.isRunning {
-                    chooseServer()
+                    openServers(.list)
                 }
             } label: {
                 HStack(spacing: 3 * growth) {

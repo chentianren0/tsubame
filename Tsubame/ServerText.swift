@@ -25,13 +25,13 @@ nonisolated enum ServerKind: CaseIterable {
     var name: LocalizedStringResource {
         switch self {
         case .appleFormat:
-            LocalizedStringResource("Own server in Apple's format", comment: "A kind of server: a server the user runs that speaks Apple's format. Shown on the page of a result's server, in the Servers sheet below a server's name, and as a choice of type on the page that adds a server.")
+            LocalizedStringResource("Own server in Apple's format", comment: "A kind of server: a server the user runs that speaks Apple's format. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         case .libreSpeed:
-            LocalizedStringResource("LibreSpeed", comment: "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the Servers sheet below a server's name, and as a choice of type on the page that adds a server.")
+            LocalizedStringResource("LibreSpeed", comment: "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         case .openSpeedTest:
-            LocalizedStringResource("OpenSpeedTest", comment: "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the Servers sheet below a server's name, and as a choice of type on the page that adds a server.")
+            LocalizedStringResource("OpenSpeedTest", comment: "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         case .anyAddress:
-            LocalizedStringResource("Any address", comment: "A kind of server: a server given by a download address and an upload address. Shown on the page of a result's server, in the Servers sheet below a server's name, and as a choice of type on the page that adds a server.")
+            LocalizedStringResource("Any address", comment: "A kind of server: a server given by a download address and an upload address. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         }
     }
 
@@ -40,12 +40,12 @@ nonisolated enum ServerKind: CaseIterable {
     var addressLabels: [LocalizedStringResource] {
         switch self {
         case .appleFormat:
-            [LocalizedStringResource("Settings Address", comment: "The address of the settings file of a server in Apple's format: a label on the page of a result's server and on the page that adds or edits a server, in the Servers sheet.")]
+            [LocalizedStringResource("Settings Address", comment: "The address of the settings file of a server in Apple's format: a label on the page of a result's server and on the page that adds or edits a server.")]
         case .libreSpeed, .openSpeedTest:
-            [LocalizedStringResource("Address", comment: "The address of a LibreSpeed or OpenSpeedTest server: a label on the page of a result's server and on the page that adds or edits a server, in the Servers sheet.")]
+            [LocalizedStringResource("Address", comment: "The address of a LibreSpeed or OpenSpeedTest server: a label on the page of a result's server and on the page that adds or edits a server.")]
         case .anyAddress:
-            [LocalizedStringResource("Download Address", comment: "The address the test downloads from: a label on the page of a result's server and on the page that adds or edits a server, in the Servers sheet."),
-             LocalizedStringResource("Upload Address", comment: "The address the test uploads to: a label on the page of a result's server and on the page that adds or edits a server, in the Servers sheet.")]
+            [LocalizedStringResource("Download Address", comment: "The address the test downloads from: a label on the page of a result's server and on the page that adds or edits a server."),
+             LocalizedStringResource("Upload Address", comment: "The address the test uploads to: a label on the page of a result's server and on the page that adds or edits a server.")]
         }
     }
 }
@@ -57,7 +57,7 @@ extension Server {
     var shortName: String {
         switch kind {
         case .apple:
-            return String(localized: "Apple", comment: "Apple's servers, as a server's short name: in the status line on the Test screen, as in Apple · Wi-Fi, in the Servers sheet, and as the server of a result.")
+            return String(localized: "Apple", comment: "Apple's servers, as a server's short name: in the status line on the Test screen, as in Apple · Wi-Fi, in the list of servers, and as the server of a result.")
         case .appleFormat(let address), .libreSpeed(let address), .openSpeedTest(let address), .anyAddress(let address, _):
             guard let host = address.host(percentEncoded: false) else { return address.absoluteString }
             guard let port = address.port else { return host }
@@ -67,7 +67,7 @@ extension Server {
 
     /// The kind of server, as the spec's list of servers names it (spec 3.2).
     var kindName: LocalizedStringResource {
-        ServerKind(kind)?.name ?? LocalizedStringResource("Apple's servers", comment: "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server, and in the Servers sheet below the name Apple.")
+        ServerKind(kind)?.name ?? LocalizedStringResource("Apple's servers", comment: "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server, and in the list of servers below the name Apple.")
     }
 
     /// The addresses the user gave for the server, each with its label.
@@ -87,9 +87,9 @@ extension Server {
     var privacyNotice: LocalizedStringResource {
         switch kind {
         case .apple:
-            LocalizedStringResource("Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device.", comment: "The privacy notice for Apple's servers, below the list in the Servers sheet. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it.")
+            LocalizedStringResource("Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device.", comment: "The privacy notice for Apple's servers, below the list of servers. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it.")
         case .appleFormat, .libreSpeed, .openSpeedTest, .anyAddress:
-            LocalizedStringResource("Whoever set up this server sees your IP address when you test. Your results stay on this device.", comment: "The privacy notice for a server the user added, below the list in the Servers sheet. It must agree with the privacy policy, which says that a server the user adds is run by whoever set it up.")
+            LocalizedStringResource("Whoever set up this server sees your IP address when you test. Your results stay on this device.", comment: "The privacy notice for a server the user added, below the list of servers. It must agree with the privacy policy, which says that a server the user adds is run by whoever set it up.")
         }
     }
 }
