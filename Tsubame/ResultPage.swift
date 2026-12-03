@@ -98,6 +98,13 @@ struct ResultPage: View {
                 } action: { top in
                     sheetTop = top
                 }
+                // A sheet that has closed covers nothing. Each opening then
+                // makes room below the page once the sheet is laid out, and
+                // the chosen number is scrolled into that room, as on the
+                // first opening.
+                .onDisappear {
+                    sheetTop = .infinity
+                }
         }
         #endif
         .toolbar {
