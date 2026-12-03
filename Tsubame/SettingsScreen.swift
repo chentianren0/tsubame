@@ -33,8 +33,8 @@ struct SettingsScreen: View {
 #if !os(macOS)
 /// The Servers row, on iPhone and iPad: the chosen server, which opens the
 /// Servers sheet, where the server is chosen and the user's servers are
-/// added, edited and removed (spec 3.2). The small chevron is the one of the
-/// Test screen's status line, which opens the same sheet.
+/// added, edited and removed (spec 3.2). It looks like the form's other rows
+/// with a value and a chevron, though it opens a sheet rather than a page.
 private struct ServersSetting: View {
     @ChosenServer private var server
     @State private var opensServers = false
@@ -44,7 +44,11 @@ private struct ServersSetting: View {
             Button {
                 opensServers = true
             } label: {
-                HStack {
+                // The distances of the system's own chevron in a form row,
+                // as in the Privacy Policy row below: 14 points after the
+                // value (with the 4 that the value keeps after it) and 2
+                // points in from the row's end.
+                HStack(spacing: 10) {
                     LabeledContent {
                         Text(server.shortName)
                             .foregroundStyle(Color.secondary)
@@ -55,7 +59,10 @@ private struct ServersSetting: View {
                     Image(systemName: "chevron.forward")
                         .imageScale(.small)
                         .fontWeight(.semibold)
-                        .foregroundStyle(.tertiary)
+                        // The grey of the system's own chevron: inside a
+                        // button, .tertiary would take the button's tint.
+                        .foregroundStyle(Color(uiColor: .tertiaryLabel))
+                        .padding(.trailing, 2)
                         .accessibilityHidden(true)
                 }
                 // The whole row opens the sheet, not its text alone.
@@ -88,3 +95,4 @@ private struct MobileDataSetting: View {
 #Preview {
     SettingsScreen()
 }
+
