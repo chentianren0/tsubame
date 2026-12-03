@@ -177,6 +177,8 @@ struct Readout: View, Animatable {
     let glints: Date?
     /// The direction's other main number, after a test.
     let caption: Measured?
+    /// Opens the result's page, once there is a result, or nil.
+    let opens: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -188,7 +190,8 @@ struct Readout: View, Animatable {
         record: SpeedRecord?,
         clock: Date?,
         glints: Date?,
-        caption: Measured?
+        caption: Measured?,
+        opens: (() -> Void)? = nil
     ) {
         self.direction = direction
         self.emphasis = emphasis
@@ -199,6 +202,7 @@ struct Readout: View, Animatable {
         self.clock = clock
         self.glints = glints
         self.caption = caption
+        self.opens = opens
     }
 
     var animatableData: Double {
@@ -223,10 +227,29 @@ struct Readout: View, Animatable {
             .id(reduceMotion ? emphasis : .middle)
             .transition(.opacity)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(direction.title))
-        .accessibilityValue(accessibilityValue)
-        .accessibilityAddTraits(clock == nil ? [] : .updatesFrequently)
+        // To VoiceOver the readout is one element: a button while it opens
+        // the result, which a press opens, as a tap does; otherwise its
+        // label and its value. Only what VoiceOver reads changes with it,
+        // not the readout, which keeps its movement.
+        .accessibilityRepresentation {
+            if let opens {
+                Button(action: opens) {
+                    Text(direction.title)
+                }
+                .accessibilityValue(accessibilityValue)
+                .accessibilityHint(Self.opensHint)
+            } else {
+                Text(direction.title)
+                    .accessibilityValue(accessibilityValue)
+                    .accessibilityAddTraits(clock == nil ? [] : .updatesFrequently)
+            }
+        }
+    }
+
+    /// What VoiceOver says of what opens a result's page: a readout after a
+    /// test, and the Details button.
+    static var opensHint: Text {
+        Text("Shows the full result.", comment: "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result.")
     }
 
     /// The speed and the other number, as VoiceOver reads them. A readout

@@ -139,6 +139,28 @@ private struct TestAlerts: ViewModifier {
     }
 }
 
+extension View {
+    /// Marks the instrument as the source of the zoom into the result's page,
+    /// where the system has a zoom. The source draws only what lies within it,
+    /// and the number of a readout in a row rises above the readout's top, so
+    /// the source reaches that far above the instrument.
+    fileprivate func zoomSource(id: String, in namespace: Namespace.ID) -> some View {
+        #if os(macOS)
+        self
+        #else
+        padding(.top, Self.zoomRoom)
+            .matchedTransitionSource(id: id, in: namespace)
+            .padding(.top, -Self.zoomRoom)
+        #endif
+    }
+}
+
+private extension View {
+    /// How far above the instrument the source of the zoom reaches: more than
+    /// a row's number rises, at any text size and growth.
+    static var zoomRoom: CGFloat { 24 }
+}
+
 /// Where the Test screen is (issue 61).
 enum TestPhase: Equatable {
     /// Nothing to show: no test has run, or the last one was stopped.
@@ -228,7 +250,7 @@ private struct Instrument: View {
                     }
                     .padding(.top, Self.gap * scale)
             }
-            .matchedTransitionSource(id: Self.zoomID, in: zoom)
+            .zoomSource(id: Self.zoomID, in: zoom)
             .padding(.top, placed.top)
         }
         .padding(.horizontal, Column.margin)
@@ -242,11 +264,6 @@ private struct Instrument: View {
             .onTapGesture {
                 opens?()
             }
-            .accessibilityAddTraits(opens == nil ? [] : .isButton)
-            .accessibilityAction(.default) {
-                opens?()
-            }
-            .accessibilityHint(opens == nil ? Text(verbatim: "") : TestNote.detailsHint)
     }
 
     private func readout(_ direction: TestDirection, scale: CGFloat) -> Readout {
@@ -277,7 +294,8 @@ private struct Instrument: View {
             record: record,
             clock: clock,
             glints: phase == .reaching && direction == .download ? clockOfTest : nil,
-            caption: caption
+            caption: caption,
+            opens: opens
         )
     }
 
@@ -432,12 +450,7 @@ private struct TestNote: View {
         }
         .buttonStyle(.borderless)
         .foregroundStyle(.tint)
-        .accessibilityHint(Self.detailsHint)
-    }
-
-    /// What VoiceOver says of what opens a result's page.
-    static var detailsHint: Text {
-        Text("Shows the full result.", comment: "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result.")
+        .accessibilityHint(Readout.opensHint)
     }
 }
 
