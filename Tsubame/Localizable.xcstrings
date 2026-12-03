@@ -60,6 +60,9 @@
     "A test can use hundreds of megabytes, and more than a gigabyte on a very fast line." : {
       "comment" : "The message of the question before a test on mobile data, and the first sentence below its switch in Settings."
     },
+    "A time too short for the system to measure, such as a handshake under 1 ms, is left out." : {
+      "comment" : "Below the heading Times in the evidence of a responsiveness or the idle delay, when one of the times was too short for the system to measure and the number leaves it out. The system times a handshake in whole milliseconds."
+    },
     "About Tsubame" : {
       "comment" : "On the Mac: the item in the app menu that opens the About window, and that window's name in the Window menu. Tsubame is the app's name."
     },
@@ -349,14 +352,14 @@
     "The address of the server's settings file." : {
       "comment" : "Below the settings address in the sheet to add or edit a server in Apple's format."
     },
+    "The connection to the server did not use HTTP/2, so responsiveness was not measured." : {
+      "comment" : "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server."
+    },
     "The idle delay is the average of these times, measured before the test loaded the connection." : {
       "comment" : "Below the heading Times in the evidence of the idle delay."
     },
     "The server answered, but not as a server of this type does. Check the address and the type." : {
       "comment" : "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails."
-    },
-    "The server did not offer HTTP/2, so responsiveness was not measured." : {
-      "comment" : "Below the facts of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test."
     },
     "The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address." : {
       "comment" : "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails."
@@ -393,6 +396,9 @@
     },
     "Tsubame" : {
       "comment" : "The app's name: in About beside its icon, and on the Mac the title of its main window."
+    },
+    "Under %@" : {
+      "comment" : "A reading of a TCP or TLS handshake that was shorter than 1 ms, which the system times in whole milliseconds: in its list, and as VoiceOver reads it. The placeholder is 1 ms, or 1 millisecond in words."
     },
     "Unexpected Answer" : {
       "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."

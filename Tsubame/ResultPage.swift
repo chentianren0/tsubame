@@ -494,7 +494,10 @@ private struct TestFacts: View {
                 Text(result.dataUsed, format: .byteCount(style: .file))
             }
             if result.isClassicInPlaceOfResponsiveness {
-                Text("The server did not offer HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format, which need HTTP/2 for the Responsiveness test.")
+                // The test knows only that the connection did not use
+                // HTTP/2: Apple's servers offer it, and something on the way,
+                // such as a proxy, may have ended the connection on HTTP/1.1.
+                Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)

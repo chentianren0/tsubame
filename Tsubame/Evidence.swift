@@ -46,6 +46,12 @@ struct Evidence: View {
                         .padding(.top, Self.gap + 8)
                     Note(timesNote)
                         .padding(.top, 4)
+                    // A time the system could not time is left out of the
+                    // number, which then is not the times' own combination.
+                    if times.contains(where: { time in result.metrics[time]?.value.map(time.isUntimed) ?? false }) {
+                        Note(Text("A time too short for the system to measure, such as a handshake under 1 ms, is left out.", comment: "Below the heading Times in the evidence of a responsiveness or the idle delay, when one of the times was too short for the system to measure and the number leaves it out. The system times a handshake in whole milliseconds."))
+                            .padding(.top, 4)
+                    }
                     ForEach(times, id: \.self) { time in
                         TimeBehind(metric: time, measured: result.metrics[time])
                             .padding(.top, Self.gap - 8)
@@ -309,7 +315,7 @@ private struct ReadingRow: View {
     }
 
     private var value: some View {
-        metric.text(reading.value)
+        metric.readingText(reading.value)
     }
 }
 
@@ -414,7 +420,7 @@ private struct ReadingsChart: View {
         }
         let from = Text(Measurement(value: firstTime, unit: UnitDuration.seconds), format: .measurement(width: .wide, numberFormatStyle: .number.precision(.fractionLength(1))))
         let to = Text(Measurement(value: lastTime, unit: UnitDuration.seconds), format: .measurement(width: .wide, numberFormatStyle: .number.precision(.fractionLength(1))))
-        return Text("\(readings.count) readings from \(from) to \(to), between \(metric.spokenText(low)) and \(metric.spokenText(high)).", comment: "The summary that VoiceOver reads of a chart of readings: their count, the times of the first and the last since the test started, and the lowest and the highest value.")
+        return Text("\(readings.count) readings from \(from) to \(to), between \(metric.spokenReadingText(low)) and \(metric.spokenReadingText(high)).", comment: "The summary that VoiceOver reads of a chart of readings: their count, the times of the first and the last since the test started, and the lowest and the highest value.")
     }
 }
 

@@ -198,6 +198,44 @@ extension Metric {
         text(value, spoken: false, numberFont: numberFont).accessibilityLabel(text(value, spoken: true, numberFont: nil))
     }
 
+    /// A reading of the metric in its list. The system times a handshake in
+    /// whole milliseconds, so a handshake's reading has no decimal it does not
+    /// have, and one of 0 was shorter than 1 ms. A TLS handshake per round
+    /// trip is half a whole millisecond where TLS took two round trips.
+    func readingText(_ value: Double) -> Text {
+        guard isHandshake else { return text(value) }
+        return readingText(value, spoken: false).accessibilityLabel(readingText(value, spoken: true))
+    }
+
+    /// A reading of the metric as VoiceOver reads it, with the unit in words.
+    func spokenReadingText(_ value: Double) -> Text {
+        isHandshake ? readingText(value, spoken: true) : spokenText(value)
+    }
+
+    private func readingText(_ value: Double, spoken: Bool) -> Text {
+        let width: Measurement<UnitDuration>.FormatStyle.UnitWidth = spoken ? .wide : .abbreviated
+        guard value > 0 else {
+            let one = Text(Measurement(value: 1, unit: UnitDuration.milliseconds), format: .measurement(width: width))
+            return Text("Under \(one)", comment: "A reading of a TCP or TLS handshake that was shorter than 1 ms, which the system times in whole milliseconds: in its list, and as VoiceOver reads it. The placeholder is 1 ms, or 1 millisecond in words.")
+        }
+        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
+        return Text(Measurement(value: value, unit: UnitDuration.milliseconds), format: .measurement(width: width, usage: .asProvided, numberFormatStyle: number))
+    }
+
+    /// Whether the metric is a TCP or a TLS handshake.
+    var isHandshake: Bool {
+        switch self {
+        case .downloadTCPHandshake, .downloadTLSHandshake, .uploadTCPHandshake, .uploadTLSHandshake,
+             .idleTCPHandshake, .idleTLSHandshake:
+            true
+        case .downloadSpeed, .uploadSpeed, .ping, .jitter, .downloadBusyPing, .uploadBusyPing,
+             .downloadResponsiveness, .downloadNewConnectionRequest, .downloadLoadConnectionRequest,
+             .uploadResponsiveness, .uploadNewConnectionRequest, .uploadLoadConnectionRequest,
+             .idleDelay, .idleRequest:
+            false
+        }
+    }
+
     /// A value of the metric as VoiceOver reads it, with the unit in words,
     /// such as "412.3 megabits per second": for a view that gives VoiceOver
     /// its own value.
@@ -322,8 +360,8 @@ extension TestResult {
     }
 
     /// Whether the classic test ran against a server in Apple's format, as it
-    /// does when the server does not offer HTTP/2 (issue 24), so that
-    /// responsiveness was not measured. A classic result holds a ping.
+    /// does when the connection to the server does not use HTTP/2 (issue 24),
+    /// so that responsiveness was not measured. A classic result holds a ping.
     var isClassicInPlaceOfResponsiveness: Bool {
         guard metrics[.ping] != nil else { return false }
         switch server.kind {

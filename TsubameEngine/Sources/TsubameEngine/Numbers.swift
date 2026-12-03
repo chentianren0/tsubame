@@ -131,9 +131,19 @@ enum Numbers {
     /// measured: a delay of 0 ms would read as a perfect line and double the responsiveness it goes into.
     static func newConnectionDelay(tcp: Double?, tls: Double?, request: Double?) -> Double? {
         guard let tcp, let tls, let request else { return nil }
-        let measured = [tcp, tls].filter { $0 >= 1 } + [request].filter { $0 != 0 }
+        let measured = [tcp, tls].filter(isTimed(handshake:)) + [request].filter(isTimed(request:))
         guard !measured.isEmpty else { return nil }
         return measured.reduce(0, +) / Double(measured.count)
+    }
+
+    /// Whether a handshake's trimmed mean is a time the system measured: 1 ms or more (see `newConnectionDelay`).
+    static func isTimed(handshake: Double) -> Bool {
+        handshake >= 1
+    }
+
+    /// Whether a request's trimmed mean is a time the system measured: any but zero (see `newConnectionDelay`).
+    static func isTimed(request: Double) -> Bool {
+        request != 0
     }
 
     /// The responsiveness, in round trips per minute: the round trips a minute at the mean of the delay on new
@@ -179,6 +189,25 @@ enum Numbers {
         let mean = values.reduce(0, +) / Double(values.count)
         let variance = values.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(values.count)
         return variance.squareRoot() < Settings.stabilityTolerance * newest
+    }
+}
+
+extension Metric {
+    /// Whether a value of a time behind a new connection's delay is too short for the system to have timed, so that the
+    /// delay leaves it out (`Numbers.newConnectionDelay`): a handshake under 1 ms, or a request of zero. A result can
+    /// say so beside the delay.
+    public func isUntimed(_ value: Double) -> Bool {
+        switch self {
+        case .downloadTCPHandshake, .downloadTLSHandshake, .uploadTCPHandshake, .uploadTLSHandshake,
+             .idleTCPHandshake, .idleTLSHandshake:
+            !Numbers.isTimed(handshake: value)
+        case .downloadNewConnectionRequest, .uploadNewConnectionRequest, .idleRequest:
+            !Numbers.isTimed(request: value)
+        case .downloadSpeed, .uploadSpeed, .ping, .jitter, .downloadBusyPing, .uploadBusyPing,
+             .downloadResponsiveness, .downloadLoadConnectionRequest, .uploadResponsiveness,
+             .uploadLoadConnectionRequest, .idleDelay:
+            false
+        }
     }
 }
 
