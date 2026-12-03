@@ -25,13 +25,13 @@ nonisolated enum ServerKind: CaseIterable {
     var name: LocalizedStringResource {
         switch self {
         case .appleFormat:
-            LocalizedStringResource("Own server in Apple's format", comment: "A kind of server: a server the user runs that speaks Apple's format. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server.")
+            LocalizedStringResource("Own server in Apple's format", comment: "A kind of server: a server the user runs that speaks Apple's format. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         case .libreSpeed:
-            LocalizedStringResource("LibreSpeed", comment: "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server.")
+            LocalizedStringResource("LibreSpeed", comment: "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         case .openSpeedTest:
-            LocalizedStringResource("OpenSpeedTest", comment: "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server.")
+            LocalizedStringResource("OpenSpeedTest", comment: "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         case .anyAddress:
-            LocalizedStringResource("Any address", comment: "A kind of server: a server given by a download address and an upload address. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server.")
+            LocalizedStringResource("Any address", comment: "A kind of server: a server given by a download address and an upload address. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server.")
         }
     }
 
@@ -40,12 +40,12 @@ nonisolated enum ServerKind: CaseIterable {
     var addressLabels: [LocalizedStringResource] {
         switch self {
         case .appleFormat:
-            [LocalizedStringResource("Settings Address", comment: "The address of the settings file of a server in Apple's format: a label on the page of a result's server and in the sheet to add or edit a server.")]
+            [LocalizedStringResource("Settings Address", comment: "The address of the settings file of a server in Apple's format: a label on the page of a result's server and on the page that adds or edits a server.")]
         case .libreSpeed, .openSpeedTest:
-            [LocalizedStringResource("Address", comment: "The address of a LibreSpeed or OpenSpeedTest server: a label on the page of a result's server and in the sheet to add or edit a server.")]
+            [LocalizedStringResource("Address", comment: "The address of a LibreSpeed or OpenSpeedTest server: a label on the page of a result's server and on the page that adds or edits a server.")]
         case .anyAddress:
-            [LocalizedStringResource("Download Address", comment: "The address the test downloads from: a label on the page of a result's server and in the sheet to add or edit a server."),
-             LocalizedStringResource("Upload Address", comment: "The address the test uploads to: a label on the page of a result's server and in the sheet to add or edit a server.")]
+            [LocalizedStringResource("Download Address", comment: "The address the test downloads from: a label on the page of a result's server and on the page that adds or edits a server."),
+             LocalizedStringResource("Upload Address", comment: "The address the test uploads to: a label on the page of a result's server and on the page that adds or edits a server.")]
         }
     }
 }
@@ -57,7 +57,7 @@ extension Server {
     var shortName: String {
         switch kind {
         case .apple:
-            return String(localized: "Apple", comment: "Apple's servers, as a server's short name: in the status line on the Test screen, as in Apple · Wi-Fi, and as the server of a result.")
+            return String(localized: "Apple", comment: "Apple's servers, as a server's short name: in the status line on the Test screen, as in Apple · Wi-Fi, in the list of servers, and as the server of a result.")
         case .appleFormat(let address), .libreSpeed(let address), .openSpeedTest(let address), .anyAddress(let address, _):
             guard let host = address.host(percentEncoded: false) else { return address.absoluteString }
             guard let port = address.port else { return host }
@@ -67,7 +67,7 @@ extension Server {
 
     /// The kind of server, as the spec's list of servers names it (spec 3.2).
     var kindName: LocalizedStringResource {
-        ServerKind(kind)?.name ?? LocalizedStringResource("Apple's servers", comment: "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server and in the server picker on the Test screen.")
+        ServerKind(kind)?.name ?? LocalizedStringResource("Apple's servers", comment: "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server, and in the list of servers below the name Apple.")
     }
 
     /// The addresses the user gave for the server, each with its label.
@@ -87,9 +87,9 @@ extension Server {
     var privacyNotice: LocalizedStringResource {
         switch kind {
         case .apple:
-            LocalizedStringResource("Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device.", comment: "The privacy notice for Apple's servers, below the server picker on the Test screen. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it.")
+            LocalizedStringResource("Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device.", comment: "The privacy notice for Apple's servers, below the list of servers. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it.")
         case .appleFormat, .libreSpeed, .openSpeedTest, .anyAddress:
-            LocalizedStringResource("Whoever set up this server sees your IP address when you test. Your results stay on this device.", comment: "The privacy notice for a server the user added, below the server picker on the Test screen. It must agree with the privacy policy, which says that a server the user adds is run by whoever set it up.")
+            LocalizedStringResource("Whoever set up this server sees your IP address when you test. Your results stay on this device.", comment: "The privacy notice for a server the user added, below the list of servers. It must agree with the privacy policy, which says that a server the user adds is run by whoever set it up.")
         }
     }
 }
@@ -105,15 +105,15 @@ extension TestFailure {
     func title(for server: Server) -> LocalizedStringResource {
         switch self {
         case .unreachable:
-            LocalizedStringResource("Couldn't Reach the Server", comment: "The title shown when a server could not be reached: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+            LocalizedStringResource("Couldn't Reach the Server", comment: "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
         case .plainHTTPRefused:
-            LocalizedStringResource("This Address Needs HTTPS", comment: "The title shown when the system refused plain HTTP for a server's address: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+            LocalizedStringResource("This Address Needs HTTPS", comment: "The title shown when the system refused plain HTTP for a server's address: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
         case .certificateNotVerified where server.skipsCertificateCheck:
-            LocalizedStringResource("Certificate Refused", comment: "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails.")
+            LocalizedStringResource("Certificate Refused", comment: "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
         case .certificateNotVerified:
-            LocalizedStringResource("Can't Verify the Server's Certificate", comment: "The title shown when a server's certificate could not be verified: in the alert of the sheet that tries a server the user added or edited, which offers Use Anyway, and on the Test screen when a test fails.")
+            LocalizedStringResource("Can't Verify the Server's Certificate", comment: "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, and on the Test screen when a test fails.")
         case .wrongAnswer:
-            LocalizedStringResource("Unexpected Answer", comment: "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+            LocalizedStringResource("Unexpected Answer", comment: "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
         }
     }
 
@@ -129,17 +129,17 @@ extension TestFailure {
         case .unreachable where isBuiltIn:
             return LocalizedStringResource("Check that you are connected, then try again.", comment: "On the Test screen, when a test against Apple's servers failed because they could not be reached: the device may have no connection.")
         case .unreachable:
-            return LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "Shown when a server the user added could not be reached, in the alert of the sheet that tries it and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection.")
+            return LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "Shown when a server the user added could not be reached, in the alert of the page that adds or edits it, when it tries the server and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection.")
         case .plainHTTPRefused:
-            return LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "Shown when the system refused plain HTTP for a server's address, in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails.")
+            return LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "Shown when the system refused plain HTTP for a server's address, in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
         case .certificateNotVerified where server.skipsCertificateCheck:
-            return LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the sheet that tries a server, and on the Test screen when a test fails.")
+            return LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
         case .certificateNotVerified where isBuiltIn, .wrongAnswer where isBuiltIn:
             return LocalizedStringResource("Sign in to the network if it asks you to, or use another network, then try again.", comment: "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers.")
         case .certificateNotVerified:
             return LocalizedStringResource("Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again.", comment: "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network.")
         case .wrongAnswer:
-            return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries it, and on the Test screen when a test fails.")
+            return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits it, when it tries the server, and on the Test screen when a test fails.")
         }
     }
 }

@@ -112,8 +112,8 @@ final class TestRunner {
         state = .ready
     }
 
-    /// Forgets a failure, once the user chooses another server: what it said
-    /// was about the server before.
+    /// Forgets a failure, once the user chooses another server or edits the
+    /// chosen one: what it said was about the server before.
     func clearFailure() {
         if case .failed = state {
             state = .ready

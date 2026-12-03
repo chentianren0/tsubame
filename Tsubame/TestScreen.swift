@@ -9,7 +9,8 @@ import TsubameEngine
 /// things already on the screen.
 ///
 /// The test itself belongs to the app's `TestRunner`. The screen asks it to
-/// start and to stop, and shows its state.
+/// start and to stop, and shows its state. The server is chosen where it is
+/// named, in the status line, which opens the Servers sheet.
 struct TestScreen: View {
     @Environment(TestRunner.self) private var runner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,14 +19,20 @@ struct TestScreen: View {
     @State private var page: ShownResult?
     /// Where the page grows out of the instrument, and returns into it.
     @Namespace private var zoom
+    /// The Servers sheet, while it is open, and where it opened.
+    @State private var serversSheet: ServersSheet.Opening?
 
     var body: some View {
         let phase = runner.state.phase
         NavigationStack {
             TestLayout { fit in
-                Instrument(state: runner.state, fit: fit, zoom: zoom, opens: opensPage)
+                Instrument(state: runner.state, fit: fit, zoom: zoom, opens: opensPage) { opening in
+                    serversSheet = opening
+                }
             } controls: { fit in
-                TestControls(server: server, growth: fit.growth)
+                TestControls(server: server, growth: fit.growth) { opening in
+                    serversSheet = opening
+                }
             }
             // One spring carries every change of state. It does not bounce, and
             // a change that comes during it takes it over.
@@ -45,6 +52,11 @@ struct TestScreen: View {
                     .navigationTransition(.zoom(sourceID: Instrument.zoomID, in: zoom))
                     #endif
             }
+        }
+        // Outside the limit of the text size: the sheet is read, at the
+        // user's text size.
+        .sheet(item: $serversSheet) { opening in
+            ServersSheet(opening: opening)
         }
         .sensoryFeedback(trigger: phase) { old, new in
             new.feedback(after: old)
@@ -218,6 +230,8 @@ private struct Instrument: View {
     let zoom: Namespace.ID
     /// Opens the result's page, once there is a result.
     let opens: (() -> Void)?
+    /// Opens the Servers sheet, from the button after a failed test.
+    let openServers: (ServersSheet.Opening) -> Void
 
     /// The source of the zoom into the result's page.
     static let zoomID = "instrument"
@@ -242,7 +256,7 @@ private struct Instrument: View {
                     opening(readout(.upload, scale: scale))
                 }
 
-                TestNote(state: state, growth: max(1, scale), opens: opens)
+                TestNote(state: state, growth: max(1, scale), opens: opens, openServers: openServers)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.height
                     } action: { height in
@@ -398,12 +412,14 @@ extension TestPhase {
 }
 
 /// What follows a test, below the readouts: the idle numbers of a result, or
-/// the title and the sentence of a failure.
+/// the title and the sentence of a failure, with the way to another server
+/// below them.
 private struct TestNote: View {
     let state: TestRunner.State
     let growth: CGFloat
     /// Opens the result's page, once there is a result.
     let opens: (() -> Void)?
+    let openServers: (ServersSheet.Opening) -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -416,13 +432,16 @@ private struct TestNote: View {
                 }
                 .transition(.arriving)
             case .failed(let failure, let server):
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(failure.title(for: server))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
-                    Text(failure.message(for: server))
+                VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(failure.title(for: server))
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.primary)
+                        Text(failure.message(for: server))
+                    }
+                    .accessibilityElement(children: .combine)
+                    AnotherServer(failed: server, open: openServers)
                 }
-                .accessibilityElement(children: .combine)
                 .transition(.arriving)
             case .ready, .running:
                 EmptyView()
@@ -454,6 +473,36 @@ private struct TestNote: View {
     }
 }
 
+/// The way on after a failed test (spec 2): Choose Another Server when there
+/// is another one, or Add a Server when there is none, which opens the
+/// Servers sheet on the page that adds a server.
+private struct AnotherServer: View {
+    /// The server whose test failed.
+    let failed: Server
+    let open: (ServersSheet.Opening) -> Void
+    @Query private var servers: [StoredServer]
+
+    var body: some View {
+        // Apple's servers are always there to choose, unless they failed.
+        let hasAnother = !servers.isEmpty || ServerKind(failed.kind) != nil
+        Button {
+            open(hasAnother ? .list : .newServer)
+        } label: {
+            if hasAnother {
+                Text("Choose Another Server", comment: "The button below the message of a failed test on the Test screen, when there is another server to choose: it opens the Servers sheet.")
+            } else {
+                Text("Add a Server", comment: "The button below the message of a failed test against Apple's servers on the Test screen, when the user has added no server: it opens the Servers sheet on the page that adds a server.")
+            }
+        }
+        // In the manner of the Details button of a result's row.
+        .fontWeight(.medium)
+        .buttonStyle(.borderless)
+        .foregroundStyle(.tint)
+        // Reachable by a finger, without a taller note.
+        .contentShape(.rect.inset(by: -8))
+    }
+}
+
 /// The numbers a result measured before it loaded the connection: the idle
 /// delay of Apple's test, or the ping and the jitter of a classic test.
 private struct IdleNumbers: View {
@@ -475,6 +524,9 @@ private struct IdleNumbers: View {
 /// The status line and, below it, the one button. Both stay in their place in
 /// every state. The button is Start, prominent in the accent colour, or Stop,
 /// plain glass: it changes in place.
+///
+/// At rest the status line is a button, with a small chevron after its text,
+/// which opens the Servers sheet. During a test it is plain text.
 private struct TestControls: View {
     @Environment(TestRunner.self) private var runner
     /// Whether the window is the active one. On the Mac the buttons of an
@@ -484,16 +536,41 @@ private struct TestControls: View {
     let server: Server
     /// The factor by which the instrument is larger than its first size.
     let growth: CGFloat
+    /// Opens the Servers sheet, from the status line.
+    let openServers: (ServersSheet.Opening) -> Void
 
     var body: some View {
         let isRunning = runner.isRunning
         VStack(spacing: 14 * growth) {
-            status
+            Button {
+                if !runner.isRunning {
+                    openServers(.list)
+                }
+            } label: {
+                HStack(spacing: 3 * growth) {
+                    status
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .contentTransition(.numericText())
+                    if !isRunning {
+                        Image(systemName: "chevron.forward")
+                            .imageScale(.small)
+                            .fontWeight(.semibold)
+                            .transition(.opacity)
+                    }
+                }
                 .font(.footnote.scaled(by: growth))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .contentTransition(.numericText())
+            }
+            .buttonStyle(StatusLineStyle())
+            .accessibilityIdentifier("statusLine")
+            // During a test the line is plain text, to the touch and to
+            // VoiceOver.
+            .allowsHitTesting(!isRunning)
+            .accessibilityRemoveTraits(isRunning ? .isButton : [])
+            .accessibilityHint(isRunning ? Text(verbatim: "") : Text("Chooses the server to test against.", comment: "What VoiceOver says of the status line on the Test screen at rest, a button that opens the Servers sheet."))
+            // A choice made in the sheet changes the line as a test does.
+            .animation(.smooth, value: server)
 
             Button {
                 if isRunning {
@@ -520,16 +597,17 @@ private struct TestControls: View {
     private static let stop = LocalizedStringResource("Stop", comment: "Stops the running speed test: the button on the Test screen, and on the Mac an item in the Test menu.")
 
     /// The server and the kind of connection of the test that is shown, or of
-    /// the next one. While the server is reached, the line says so.
+    /// the next one: after a test, the test's, until the user chooses another
+    /// server. While the server is reached, the line says so.
     private var status: Text {
         switch runner.state {
         case .running(let test) where test.group == .idle:
             Text("Connecting…", comment: "The status line on the Test screen from Start until the download begins, while the app reaches the server.")
         case .running(let test):
             Self.status(test.server, test.connection)
-        case .finished(let result, let connection):
+        case .finished(let result, let connection) where result.server == server:
             Self.status(result.server, connection)
-        case .ready, .failed:
+        case .ready, .finished, .failed:
             Self.status(server, runner.connection)
         }
     }
@@ -537,6 +615,16 @@ private struct TestControls: View {
     private static func status(_ server: Server, _ connection: ConnectionKind?) -> Text {
         guard let connection else { return Text(server.shortName) }
         return .dotted(Text(server.shortName), Text(connection.name))
+    }
+}
+
+/// The style of the status line at rest: the line as it is, dimmed while it
+/// is pressed, and reachable by a finger without being taller.
+private struct StatusLineStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.5 : 1)
+            .contentShape(.rect.inset(by: -10))
     }
 }
 

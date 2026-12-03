@@ -88,9 +88,9 @@ nonisolated struct ServerDraft: Equatable {
         var message: LocalizedStringResource {
             switch self {
             case .notAWebAddress:
-                LocalizedStringResource("Enter a web address that starts with http:// or https://.", comment: "Below an address in the sheet to add or edit a server, when the address is not a web address with a host.")
+                LocalizedStringResource("Enter a web address that starts with http:// or https://.", comment: "Below an address on the page that adds or edits a server, when the address is not a web address with a host.")
             case .needsHTTPS:
-                LocalizedStringResource("A server in Apple's format needs an address that starts with https://.", comment: "Below the settings address in the sheet to add or edit a server, when the address of a server in Apple's format does not use HTTPS.")
+                LocalizedStringResource("A server in Apple's format needs an address that starts with https://.", comment: "Below the settings address on the page that adds or edits a server, when the address of a server in Apple's format does not use HTTPS.")
             }
         }
     }
@@ -109,9 +109,9 @@ extension ServerKind {
     var addressHint: LocalizedStringResource? {
         switch self {
         case .appleFormat:
-            LocalizedStringResource("The address of the server's settings file.", comment: "Below the settings address in the sheet to add or edit a server in Apple's format.")
+            LocalizedStringResource("The address of the server's settings file.", comment: "Below the settings address on the page that adds or edits a server in Apple's format.")
         case .libreSpeed, .openSpeedTest:
-            LocalizedStringResource("The address of the server's page, as you open it in a browser.", comment: "Below the address in the sheet to add or edit a LibreSpeed or OpenSpeedTest server.")
+            LocalizedStringResource("The address of the server's page, as you open it in a browser.", comment: "Below the address on the page that adds or edits a LibreSpeed or OpenSpeedTest server.")
         case .anyAddress:
             nil
         }

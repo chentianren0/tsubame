@@ -125,6 +125,8 @@ The interface is designed as a whole, in the manner of Apple's own apps: simple 
 - **The icon.** On iPhone and iPad the system gives no image of an icon made with Icon Composer, so the page shows an image in the asset catalog, made from the owner's exports of the icon: 64 points at 2x and 3x, with a light and a dark appearance. The light icon's ground is white and stands on a white row, so it has a thin inner edge, as the system gives light icons in its lists. On the Mac the About window takes the icon from the system.
 - **Text size.** Settings and the policy follow the text size up to the third accessibility size. Where a row's label and value do not fit side by side, the system's form puts the value below the label. The space between the policy's paragraphs grows with its text.
 
+**Servers** (issue 69). The server is chosen from the Test screen's status line, which opens the Servers sheet. Servers are added, edited and removed there, and after a failed test a button below its sentence opens the same sheet. On iPhone and iPad, Settings leads to the same list.
+
 ### 3.7 About and privacy
 
 - **In the app.** About shows the app's icon, its name, the version with its build number, the address of the source repository, the licence (GNU GPL 3.0 or later) and the way to the privacy policy. On iPhone and iPad it is the last block of the Settings page. On the Mac it is the app's own About window, which About Tsubame in the app menu opens in place of the system's panel, as in Apple's apps: like that panel it has no title in its bar, cannot be minimized and takes the size of its content, and its last line is a button that opens the privacy policy.

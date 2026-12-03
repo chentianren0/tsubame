@@ -8,6 +8,8 @@ import SwiftUI
 /// its state while another is shown. The test belongs to the app's
 /// `TestRunner`, not to a place, so it runs on wherever the user is.
 struct Places: View {
+    @Environment(TestRunner.self) private var runner
+    @ChosenServer private var server
     @State private var place = Place.test
 
     var body: some View {
@@ -25,6 +27,12 @@ struct Places: View {
             #endif
         }
         .testAlerts()
+        // What a failed test said was about the server chosen then. Another
+        // choice, or an edit of the chosen server, in whichever place the
+        // Servers sheet was opened, forgets it.
+        .onChange(of: server) {
+            runner.clearFailure()
+        }
         #if os(macOS)
         .offersTestMenu()
         .focusedSceneValue(\.place, $place)
