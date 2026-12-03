@@ -32,13 +32,21 @@ struct ResultPageTests {
         #expect(anyAddress.mainMetrics(of: .upload) == [.uploadSpeed, .uploadBusyPing])
     }
 
-    /// Responsiveness counts round trips in a minute (the draft's RPM), so
-    /// one round trip takes a minute divided by it. Worked out by hand for
-    /// the sample of Apple's test: 60,000 ms / 1,153.28 = 52.03 ms, and
-    /// 60,000 ms / 280.35 = 214.02 ms.
-    @Test func roundTripIsAMinuteDividedByTheResponsiveness() {
-        #expect(abs(Metric.downloadResponsiveness.roundTrip(1153.2814279164204)! - 52.03) < 0.01)
-        #expect(abs(Metric.uploadResponsiveness.roundTrip(280.34821910468577)! - 214.02) < 0.01)
+    /// The time of one round trip shown beside a responsiveness is a minute
+    /// divided by the responsiveness, which counts round trips in a minute
+    /// (the draft's RPM). Combined as Apple's tool does, it is then the mean
+    /// of the delay on a new connection and the request on a loaded one, so
+    /// it agrees with the times shown under it. Worked out by hand from the
+    /// four times of the sample of Apple's test: download, the new connection
+    /// (38.016 + 39.700 + 45.924) / 3 = 41.213 ms, then (41.213 + 70.529) / 2
+    /// = 55.87 ms; upload, (168.076 + 170.618 + 186.568) / 3 = 175.087 ms,
+    /// then (175.087 + 275.216) / 2 = 225.15 ms.
+    @Test func roundTripAgreesWithTheTimesBehindIt() throws {
+        let apple = try #require(samples.first { $0.server == .apple && $0.metrics[.idleDelay] != nil })
+        let download = try #require(Metric.downloadResponsiveness.roundTrip(apple.metrics[.downloadResponsiveness]?.value))
+        let upload = try #require(Metric.uploadResponsiveness.roundTrip(apple.metrics[.uploadResponsiveness]?.value))
+        #expect(abs(download - 55.87) < 0.01)
+        #expect(abs(upload - 225.15) < 0.01)
         #expect(Metric.downloadBusyPing.roundTrip(61.1) == nil)
     }
 
