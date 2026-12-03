@@ -82,6 +82,9 @@
     "High" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
     },
+    "History" : {
+      "comment" : "The place that lists the results of past tests: its tab, its title, and its item in the Mac's View menu."
+    },
     "Idle" : {
       "comment" : "The heading, on a result's page, of the numbers measured before the test loads the connection."
     },
@@ -139,6 +142,9 @@
     "Run" : {
       "comment" : "The button in the question before a test on mobile data that runs the test."
     },
+    "Settings" : {
+      "comment" : "The place of the app's settings and of About, on iPhone and iPad: its tab and its title."
+    },
     "Settings Address" : {
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and in the sheet to add or edit a server."
     },
@@ -158,7 +164,7 @@
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TCP."
     },
     "Test" : {
-      "comment" : "On the Mac, the menu that holds Start and Stop."
+      "comment" : "The place of the Test screen: its tab, its item in the Mac's View menu, and the Mac's menu that holds Start and Stop."
     },
     "Test finished" : {
       "comment" : "What VoiceOver says when a speed test ends with a result."

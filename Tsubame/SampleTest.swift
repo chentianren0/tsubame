@@ -6,7 +6,7 @@ import TsubameEngine
 /// their own time, through the path of a real test, without the network. Its
 /// result is not saved. It is in the debug build only, where it serves the
 /// design work and the interface tests.
-enum SampleTest: String, CaseIterable {
+enum SampleTest: String {
     /// Apple's test, on Wi-Fi.
     case apple
     /// A classic test against a LibreSpeed server, on Wi-Fi.
@@ -14,18 +14,24 @@ enum SampleTest: String, CaseIterable {
     /// Apple's test, which fails a few seconds into its download.
     case failure
 
-    /// The user default that names the sample that Start plays in place of a
-    /// real test: a case's name, or empty for a real test. The Trial menu
-    /// sets it, and so does the launch argument `-sampleTest`.
-    static let key = "sampleTest"
+    /// Whether to start a test as the app opens, for screenshots of a running
+    /// test: the launch argument `-startsTest YES`. It says so once in a
+    /// launch: the Test screen appears again each time the user comes back to
+    /// Test, and that starts no other test.
+    static func startsAtLaunch() -> Bool {
+        defer { launchStartAsked = true }
+        return !launchStartAsked && UserDefaults.standard.bool(forKey: "startsTest")
+    }
 
-    /// The user default that makes the app start a test as it opens, for
-    /// screenshots of a running test: the launch argument `-startsTest YES`.
-    static let startsKey = "startsTest"
+    private static var launchStartAsked = false
 
-    /// The sample that Start plays, or nil for a real test.
+    /// The sample that Start plays in place of a real test, or nil for a real
+    /// test: the launch argument `-sampleTest` with a case's name. Only the
+    /// launch argument chooses it: a value stored in the user defaults, where
+    /// an earlier debug build kept its choice, is not read.
     static var chosen: SampleTest? {
-        UserDefaults.standard.string(forKey: key).flatMap(SampleTest.init)
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        return (arguments["sampleTest"] as? String).flatMap(SampleTest.init)
     }
 
     var server: Server {

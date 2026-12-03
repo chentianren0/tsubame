@@ -13,16 +13,12 @@ import TsubameEngine
 struct TestScreen: View {
     @Environment(TestRunner.self) private var runner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query(sort: \StoredServer.added) private var servers: [StoredServer]
-    /// The `id` of the chosen server, or empty for Apple's servers.
-    @AppStorage(StoredServer.chosenKey) private var chosenServerID = ""
-    @AppStorage(Trial.showsLineKey) private var showsLine = true
+    @ChosenServer private var server
 
     var body: some View {
-        @Bindable var runner = runner
         let phase = runner.state.phase
         TestLayout { fit in
-            Instrument(state: runner.state, showsLine: showsLine, fit: fit)
+            Instrument(state: runner.state, fit: fit)
         } controls: { fit in
             TestControls(server: server, growth: fit.growth)
         }
@@ -38,42 +34,13 @@ struct TestScreen: View {
         .onChange(of: phase) {
             announce(phase)
         }
-        .alert(
-            LocalizedStringResource("Test on Mobile Data?", comment: "The title of the question before a test on mobile data, which includes an iPhone's Personal Hotspot. Its buttons are Cancel and Run."),
-            item: $runner.question
-        ) { server in
-            Button(role: .cancel) {}
-            Button {
-                runner.run(server)
-            } label: {
-                Text("Run", comment: "The button in the question before a test on mobile data that runs the test.")
-            }
-        } message: { _ in
-            Text(MobileData.dataUse)
-        }
-        // The title alone: the system's error text is not written for the
-        // user. The result is still shown.
-        .alert(
-            Text("Couldn't Save Result", comment: "The title of the alert shown when the result of a test cannot be saved to History."),
-            isPresented: $runner.saveFailed
-        ) {}
-        #if os(macOS)
-        .focusedSceneValue(\.testMenu, TestMenu(runner: runner, server: server, isRunning: runner.isRunning))
-        #endif
         #if DEBUG
         .task {
-            if UserDefaults.standard.bool(forKey: SampleTest.startsKey) {
+            if SampleTest.startsAtLaunch() {
                 runner.start(server)
             }
         }
         #endif
-    }
-
-    /// The server to test against: the chosen one among those the user
-    /// added, or Apple's servers. A chosen server that was removed leaves
-    /// Apple's servers chosen.
-    private var server: Server {
-        servers.first { $0.id.uuidString == chosenServerID }?.server ?? .apple
     }
 
     /// Tells VoiceOver when a direction begins and when the test ends.
@@ -88,6 +55,44 @@ struct TestScreen: View {
         if let words {
             AccessibilityNotification.Announcement(String(localized: words)).post()
         }
+    }
+}
+
+extension View {
+    /// The alerts of the app's test: the question before a test on mobile
+    /// data, and the alert of a result that could not be saved. They belong to
+    /// the window, not to the Test screen, because a test runs on and ends
+    /// while the user is in another place.
+    func testAlerts() -> some View {
+        modifier(TestAlerts())
+    }
+}
+
+private struct TestAlerts: ViewModifier {
+    @Environment(TestRunner.self) private var runner
+
+    func body(content: Content) -> some View {
+        @Bindable var runner = runner
+        content
+            .alert(
+                LocalizedStringResource("Test on Mobile Data?", comment: "The title of the question before a test on mobile data, which includes an iPhone's Personal Hotspot. Its buttons are Cancel and Run."),
+                item: $runner.question
+            ) { server in
+                Button(role: .cancel) {}
+                Button {
+                    runner.run(server)
+                } label: {
+                    Text("Run", comment: "The button in the question before a test on mobile data that runs the test.")
+                }
+            } message: { _ in
+                Text(MobileData.dataUse)
+            }
+            // The title alone: the system's error text is not written for
+            // the user. The result is still shown.
+            .alert(
+                Text("Couldn't Save Result", comment: "The title of the alert shown when the result of a test cannot be saved to History."),
+                isPresented: $runner.saveFailed
+            ) {}
     }
 }
 
@@ -137,15 +142,6 @@ extension TestRunner.State {
     }
 }
 
-/// The trial switches of the redesign (issue 59), which the owner compares on
-/// a device. They go when the redesign is done.
-enum Trial {
-    /// The user default for the line while a test runs. With it off, the
-    /// readouts show their numbers alone during a test, and the lines appear
-    /// with the result.
-    static let showsLineKey = "trialShowsLine"
-}
-
 // MARK: - The instrument
 
 /// The two readouts and, below them, what follows a test: the idle numbers
@@ -153,7 +149,6 @@ enum Trial {
 /// space is short, the sizes of its numbers and lines shrink in proportion.
 private struct Instrument: View {
     let state: TestRunner.State
-    let showsLine: Bool
     let fit: Fit
 
     /// The heights of a label and of a caption at the text size, for fitting
@@ -204,10 +199,6 @@ private struct Instrument: View {
             if phase == (direction == .download ? .download : .upload) {
                 clock = test.started
             }
-            // The trial: the numbers alone while a test runs.
-            if !showsLine {
-                record = nil
-            }
         case .finished(let result, _):
             record = SpeedRecord(result.metrics[direction.speed], ended: result.duration)
             speed = result.metrics[direction.speed]?.value
@@ -217,7 +208,6 @@ private struct Instrument: View {
             direction: direction,
             emphasis: phase.emphasis(of: direction),
             scale: scale,
-            largeLine: largeLine,
             speed: speed,
             record: record,
             clock: clock,
@@ -229,12 +219,6 @@ private struct Instrument: View {
     /// The moment the running test started.
     private var clockOfTest: Date? {
         if case .running(let test) = state { test.started } else { nil }
-    }
-
-    /// The height of the line of the direction that is being measured. With
-    /// the trial switch off, the hairline alone stays below the number.
-    private var largeLine: CGFloat {
-        showsLine ? ReadoutSizes.largeLine : ReadoutSizes.largeHairline
     }
 
     /// The scale of the instrument and the space above its readouts, in a
@@ -286,7 +270,7 @@ private struct Instrument: View {
     }
 
     private func height(_ emphasis: Emphasis, _ scale: CGFloat) -> CGFloat {
-        ReadoutSizes.height(emphasis, scale: scale, label: labelHeight, caption: captionHeight, largeLine: largeLine)
+        ReadoutSizes.height(emphasis, scale: scale, label: labelHeight, caption: captionHeight)
     }
 
     /// The height of the instrument at rest: both readouts at the middle
@@ -419,9 +403,6 @@ private struct TestControls: View {
             .buttonStyle(InstrumentButtonStyle(isProminent: !isRunning && appearsActive))
         }
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .bottomTrailing) {
-            TrialMenu()
-        }
         .padding(.horizontal, Column.margin)
         .padding(.bottom, 16)
     }
@@ -558,48 +539,6 @@ private enum Column {
     /// The width from which a window is wide: the instrument then sits in the
     /// middle, with its controls close below it.
     static let wideWidth: CGFloat = 600
-}
-
-// MARK: - The trial menu
-
-/// The trial menu (issue 61), in every build until the redesign is done, with
-/// one switch: the line while a test runs. In the debug build it also chooses
-/// the sample test that Start plays. Its text is not translated.
-private struct TrialMenu: View {
-    @AppStorage(Trial.showsLineKey) private var showsLine = true
-    #if DEBUG
-    @AppStorage(SampleTest.key) private var sample = ""
-    #endif
-
-    var body: some View {
-        Menu {
-            Toggle(isOn: $showsLine) {
-                Text(verbatim: "Line While Testing")
-            }
-            #if DEBUG
-            Picker(selection: $sample) {
-                Text(verbatim: "Real Test").tag("")
-                ForEach(SampleTest.allCases, id: \.self) { sample in
-                    Text(verbatim: "Sample: \(sample.rawValue.capitalized)").tag(sample.rawValue)
-                }
-            } label: {
-                Text(verbatim: "Test")
-            }
-            #endif
-        } label: {
-            Label {
-                Text(verbatim: "Trial")
-            } icon: {
-                Image(systemName: "flask")
-            }
-            .labelStyle(.iconOnly)
-            .frame(width: 44, height: 44)
-            .contentShape(.rect)
-        }
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .foregroundStyle(.tertiary)
-    }
 }
 
 #Preview {
