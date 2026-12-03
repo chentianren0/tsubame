@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// Settings (spec 3.6 and 3.7), in the system's grouped form. On iPhone and
-/// iPad it is a place: the question before a test on mobile data, then About
-/// as the last block of the page. On the Mac it is the Settings window
-/// (⌘,), which holds the question alone: About is a window of its own there.
+/// iPad it is a place: the servers, the question before a test on mobile
+/// data, then About as the last block of the page. On the Mac it is the
+/// Settings window (⌘,), which holds the servers and the question: About is
+/// a window of its own there.
 struct SettingsScreen: View {
     var body: some View {
         #if os(macOS)
         Form {
+            ServersSetting()
             MobileDataSetting()
         }
         .formStyle(.grouped)
@@ -18,12 +20,53 @@ struct SettingsScreen: View {
         #else
         NavigationStack {
             Form {
+                ServersSetting()
                 MobileDataSetting()
                 AboutSection()
             }
             .navigationTitle(Text(Place.settings.title))
         }
         #endif
+    }
+}
+
+/// The Servers row: the chosen server, which opens the Servers sheet, where
+/// the server is chosen and the user's servers are added, edited and removed
+/// (spec 3.2). The small chevron is the one of the Test screen's status line,
+/// which opens the same sheet.
+private struct ServersSetting: View {
+    @ChosenServer private var server
+    @State private var opensServers = false
+
+    var body: some View {
+        Section {
+            Button {
+                opensServers = true
+            } label: {
+                HStack {
+                    LabeledContent {
+                        Text(server.shortName)
+                            .foregroundStyle(Color.secondary)
+                    } label: {
+                        Text(ServersSheet.title)
+                            .foregroundStyle(Color.primary)
+                    }
+                    Image(systemName: "chevron.forward")
+                        .imageScale(.small)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                // The whole row opens the sheet, not its text alone.
+                .contentShape(.rect)
+            }
+            #if os(macOS)
+            .buttonStyle(.plain)
+            #endif
+            .sheet(isPresented: $opensServers) {
+                ServersSheet()
+            }
+        }
     }
 }
 

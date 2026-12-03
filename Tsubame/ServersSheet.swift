@@ -61,7 +61,7 @@ struct ServersSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text("Servers", comment: "The title of the sheet in which the user chooses the server to test against, and adds, edits and removes servers. The Test screen's status line opens it, and so does the Servers row in Settings."))
+            .navigationTitle(Text(Self.title))
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -97,6 +97,8 @@ struct ServersSheet: View {
 }
 
 extension ServersSheet {
+    static let title = LocalizedStringResource("Servers", comment: "The title of the sheet in which the user chooses the server to test against, and adds, edits and removes servers, and the label of the row in Settings that opens it. The Test screen's status line opens it too.")
+
     /// Where the sheet opens: on its list, or on the page that adds a server,
     /// above the list. After a failed test with no other server to choose,
     /// the Test screen opens it to add one.

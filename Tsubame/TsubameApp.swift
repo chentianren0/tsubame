@@ -50,6 +50,8 @@ struct TsubameApp: App {
         Settings {
             SettingsScreen()
         }
+        // Its Servers row shows the chosen server and opens the Servers sheet.
+        .modelContainer(store)
 
         // The About window and the policy's open from the app menu and the
         // Help menu, not from the Window menu, where SwiftUI would list them.
