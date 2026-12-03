@@ -95,6 +95,8 @@ nonisolated struct ReadoutSizes {
     /// The size of the number, and the size of its unit.
     let number: CGFloat
     let unit: CGFloat
+    /// The size of the number in a row, where it stands beside the label.
+    let rowNumber: CGFloat
     /// The weight of the number: lighter as the number grows.
     let weight: CGFloat
     /// The height of the line, and the space between the number and it.
@@ -124,7 +126,8 @@ nonisolated struct ReadoutSizes {
         // where the instrument is scaled down, and so does every unit. In a
         // large window they grow with the rest.
         growth = max(1, scale)
-        number = value(20 * growth, 56 * scale, 96 * scale)
+        rowNumber = 20 * growth
+        number = value(rowNumber, 56 * scale, 96 * scale)
         unit = value(13, 17, 20) * growth
         weight = value(0.3, 0.3, 0.23)
         line = value(0, 56 * scale, 124 * scale)
@@ -146,7 +149,9 @@ nonisolated struct ReadoutSizes {
         let label = label * sizes.growth
         let number = sizes.number * numberLineHeight
         if emphasis == .row {
-            return label
+            // The label and the number on one baseline: the taller of the
+            // two gives the row its height.
+            return max(label, number)
         }
         return label + labelGap + number + sizes.lineGap + sizes.line + (sizes.captionGap + caption * sizes.growth) * sizes.captionShare
     }
@@ -452,7 +457,9 @@ extension Transition where Self == Arriving {
 /// Places a readout's four parts: the label, the number, the line and the
 /// caption. In a row the number trails on the label's baseline. From the
 /// middle size on it leads on its own line, with the line and the caption
-/// below it.
+/// below it. Every part lies within the readout, so that a container that
+/// draws only what lies within it, as the source of the zoom into a result's
+/// page does, shows the readout whole.
 private struct ReadoutLayout: Layout {
     let sizes: ReadoutSizes
 
@@ -482,6 +489,11 @@ private struct ReadoutLayout: Layout {
 
         init(_ sizes: ReadoutSizes, _ subviews: Subviews, width: CGFloat) {
             let drop = sizes.drop
+            // The number's path between the row and its own line is an arc,
+            // so that it never crosses the label: from its own line it first
+            // goes across, then up to the row.
+            let across = 1 - drop * drop
+            let down = 1 - pow(1 - drop, 2.5)
             let labelView = subviews[0], numberView = subviews[1], captionView = subviews[3]
             let labelSize = labelView.dimensions(in: ProposedViewSize(width: width, height: nil))
             // In a row the number has the width that the label leaves.
@@ -490,23 +502,25 @@ private struct ReadoutLayout: Layout {
             let numberSize = numberView.dimensions(in: numberProposal)
             let captionSize = captionView.dimensions(in: ProposedViewSize(width: width, height: nil))
 
-            // In a row: both on one baseline. The label keeps its place in
-            // every state, so the number, which is taller, rises a little
-            // above the readout's top.
-            let rowNumberY = labelSize[.firstTextBaseline] - numberSize[.firstTextBaseline]
-            let rowHeight = max(labelSize.height, rowNumberY + numberSize.height)
+            // In a row: both on one baseline. The number is taller, and its
+            // top is the readout's: the label sits lower by as much as the
+            // number rises above it. The label moves up with the number as
+            // the number goes down to its own line. The rise is that of the
+            // row's number, which the number's baseline gives at any size,
+            // since the baseline grows with the size.
+            let labelBaseline = labelSize[.firstTextBaseline]
+            let numberBaseline = numberSize[.firstTextBaseline]
+            let rise = max(0, numberBaseline * sizes.rowNumber / sizes.number - labelBaseline)
+            let labelY = rise * (1 - down)
+            let rowNumberY = labelY + labelBaseline - numberBaseline
+            let rowHeight = max(labelY + labelSize.height, rowNumberY + numberSize.height)
             // Below: the label, then the number, the line and the caption.
-            let belowNumberY = labelSize.height + ReadoutSizes.labelGap
+            let belowNumberY = labelY + labelSize.height + ReadoutSizes.labelGap
             let lineY = belowNumberY + numberSize.height + sizes.lineGap
             let captionY = lineY + sizes.line + sizes.captionGap * sizes.captionShare
             let belowHeight = captionY + captionSize.height * sizes.captionShare
 
-            label = CGRect(origin: .zero, size: CGSize(width: labelSize.width, height: labelSize.height))
-            // The number's path between the two is an arc, so that it never
-            // crosses the label: from its own line it first goes across,
-            // then up to the row.
-            let across = 1 - drop * drop
-            let down = 1 - pow(1 - drop, 2.5)
+            label = CGRect(x: 0, y: labelY, width: labelSize.width, height: labelSize.height)
             number = CGRect(
                 x: (width - numberSize.width) * across,
                 y: rowNumberY + (belowNumberY - rowNumberY) * down,
