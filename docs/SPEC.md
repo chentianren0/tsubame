@@ -66,6 +66,7 @@ A test can move hundreds of megabytes, and more than a gigabyte on a very fast l
 
 - **Full data.** The app shows everything it measured, for transparency.
 - **What a result records.** Date and time; the server and the test; the kind of connection (Wi-Fi, mobile or wired); every measured number and the readings over time behind it; the data used; the duration.
+- **A stopped or a failed test keeps no result.**
 - **A result keeps its own copy of the server's details,** so that editing or deleting a server does not change old results.
 - **History.** The user can review results, delete one or all, and export them as JSON. The export carries a version number.
 
