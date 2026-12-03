@@ -24,6 +24,14 @@ Code keeps the shape its job needs, and is not bent to make it testable. What on
 
 An interface test is for a mistake that cannot be caught without the screen: a task the user can no longer complete.
 
+## Screenshots
+
+A screen is judged from a screenshot at the device's own size, read whole. On the simulator that is the simulator tool's own screenshot, or the file from `xcrun simctl io <device> screenshot` read with the Read tool. On the Mac it is the window captured with `screencapture -l`. The tools show such an image at up to 2,000 px on its long side, and that is enough: in a test with sixty planted defects it caught 87% of them, and full-size pieces caught 88%. The same goes for any other image a session judges, such as an icon.
+
+A smaller view does not count as having seen the screen. That means a copy reduced with Pillow, a contact sheet or a strip of frames, a screenshot taken with `scale` below 1, a computer-use screenshot of the Mac app, and the 1× screenshot and the thumbnail that Xcode's device-interaction tool writes. In the same test a one-third copy caught 71%: it lost misaligned labels, missing hairlines and uneven spacing, and none of its viewers saw a real seam that most of the others saw. A defect that the small view hides raises no doubt, so nobody looks closer. This holds for the first look, for checking a fix, and for the coordinating session when it judges a pull request. A smaller view is for finding a button or a moment.
+
+Two screens are compared by reading each whole, one after the other, and a brief asks for the screenshots themselves, not for a sheet of them. A detail of a pixel or two is cropped from the original and enlarged; Pillow is installed for `python3` on the Mac the sessions run on. A screen read whole costs about 2,400 to 3,600 tokens, and that is no reason to look at less.
+
 ## Reviews
 
 Work is reviewed by two or three new Opus sessions before it is merged, each with its own question. A finding says who is hurt and how often. The author weighs the findings: it fixes what matters, and leaves false positives and cases that will not happen. The same reviewers then look at the fixes. The coordinating session merges when the tests that cover the change have passed and the findings are closed. Small work may not need a review.
