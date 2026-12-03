@@ -28,7 +28,9 @@ An interface test is for a mistake that cannot be caught without the screen: a t
 
 A screen is judged from a screenshot at the device's own size, read whole: the simulator tool's own screenshot or the file from `xcrun simctl io <device> screenshot`, and on the Mac the window captured with `screencapture -l`. The same goes for any image a session judges, such as an icon.
 
-A smaller view hides defects without raising any doubt, so it does not count as having seen the screen: a reduced copy, a contact sheet, a screenshot taken with `scale` below 1, a computer-use screenshot of the Mac app, or the 1× screenshot and thumbnail from Xcode's device-interaction tool. It is for finding a button or a moment. Two screens are compared by reading each whole, and a detail of a pixel or two is cropped from the original and enlarged.
+A smaller view hides defects without raising any doubt, so it does not count as having seen the screen: a reduced copy, a contact sheet, a screenshot taken with `scale` below 1, a computer-use screenshot of the Mac app, or the 1× screenshot and thumbnail from Xcode's device-interaction tool. It is for finding a button or a moment.
+
+Two screens are compared by reading each whole, one after the other, and a brief asks for the screenshots themselves, not for a sheet of them. A screen read whole costs about 2,400 to 3,600 tokens, and that is no reason to look at less.
 
 ## Reviews
 
