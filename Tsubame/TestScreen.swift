@@ -151,28 +151,6 @@ private struct TestAlerts: ViewModifier {
     }
 }
 
-extension View {
-    /// Marks the instrument as the source of the zoom into the result's page,
-    /// where the system has a zoom. The source draws only what lies within it,
-    /// and the number of a readout in a row rises above the readout's top, so
-    /// the source reaches that far above the instrument.
-    fileprivate func zoomSource(id: String, in namespace: Namespace.ID) -> some View {
-        #if os(macOS)
-        self
-        #else
-        padding(.top, Self.zoomRoom)
-            .matchedTransitionSource(id: id, in: namespace)
-            .padding(.top, -Self.zoomRoom)
-        #endif
-    }
-}
-
-private extension View {
-    /// How far above the instrument the source of the zoom reaches: more than
-    /// a row's number rises, at any text size and growth.
-    static var zoomRoom: CGFloat { 24 }
-}
-
 /// Where the Test screen is (issue 61).
 enum TestPhase: Equatable {
     /// Nothing to show: no test has run, or the last one was stopped.
@@ -233,7 +211,8 @@ private struct Instrument: View {
     /// Opens the Servers sheet, from the button after a failed test.
     let openServers: (ServersSheet.Opening) -> Void
 
-    /// The source of the zoom into the result's page.
+    /// The source of the zoom into the result's page, where the system has a
+    /// zoom: not on the Mac.
     static let zoomID = "instrument"
 
     /// The heights of a label and of a caption at the text size, for fitting
@@ -264,7 +243,9 @@ private struct Instrument: View {
                     }
                     .padding(.top, Self.gap * scale)
             }
-            .zoomSource(id: Self.zoomID, in: zoom)
+            #if !os(macOS)
+            .matchedTransitionSource(id: Self.zoomID, in: zoom)
+            #endif
             .padding(.top, placed.top)
         }
         .padding(.horizontal, Column.margin)

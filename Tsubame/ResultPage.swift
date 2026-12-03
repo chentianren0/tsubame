@@ -25,8 +25,6 @@ struct ResultPage: View {
     @State private var showsEvidence = false
     /// Where the evidence's sheet begins in the window, where it is a sheet.
     @State private var sheetTop: CGFloat = .infinity
-    /// Where each number is in the window.
-    @State private var frames = ReadoutFrames()
 
     #if os(macOS)
     private let isSheet = false
@@ -55,7 +53,7 @@ struct ResultPage: View {
                 ForEach(MetricGroup.allCases, id: \.self) { group in
                     let metrics = result.mainMetrics(of: group)
                     if !metrics.isEmpty {
-                        GroupNumbers(group: group, metrics: metrics, result: result, chosen: shownChoice, frames: frames, choose: choose)
+                        GroupNumbers(group: group, metrics: metrics, result: result, chosen: shownChoice, choose: choose)
                     }
                 }
                 TestFacts(result: result, connection: connection)
@@ -66,7 +64,7 @@ struct ResultPage: View {
             .frame(maxWidth: Column.width + 2 * Column.margin, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .modifier(SheetClearance(choice: isSheet ? shownChoice : nil, sheetTop: sheetTop, frames: frames))
+        .modifier(SheetClearance(choice: isSheet ? shownChoice : nil, sheetTop: sheetTop))
         .navigationTitle(Text(result.dateTitle))
         .navigationSubtitle(subtitle)
         #if !os(macOS)
@@ -210,79 +208,61 @@ private struct WindowWidth: ViewModifier {
 }
 #endif
 
-/// Where each number of a page is in the window. It changes with every frame
-/// of a scroll, so it is kept where a change draws nothing again.
-final class ReadoutFrames {
-    var byMetric: [Metric: CGRect] = [:]
-}
-
 /// Keeps the chosen number of a page in sight above the evidence's sheet,
-/// which covers the lower part of the page. The page leaves room below its
-/// end for what the sheet covers, so that every number can be scrolled above
-/// it, and it scrolls a chosen number that the sheet would hide, or that is
-/// under the page's bar, as little as it takes.
+/// which covers the lower part of the page. What the sheet covers is the
+/// page's safe area, so that every number can be scrolled above the sheet,
+/// and the system scrolls a chosen number that the sheet would hide, or that
+/// is under the page's bar, as little as it takes to show it whole.
 private struct SheetClearance: ViewModifier {
     /// The chosen number, while the evidence is a sheet; nil otherwise.
     let choice: Metric?
     /// Where the sheet begins in the window.
     let sheetTop: CGFloat
-    let frames: ReadoutFrames
 
-    /// The page's visible part, between its bar and the tab bar, in the
-    /// window: its frame, beyond which the scroll view draws.
-    @State private var page = CGRect.zero
-    @State private var position = ScrollPosition()
-    /// How far the page is scrolled from its top. It changes with every frame
-    /// of a scroll and draws nothing.
-    @State private var offset = Offset()
-
-    final class Offset {
-        var value: CGFloat = 0
-    }
+    /// Where the page's visible part ends in the window, above the tab bar.
+    @State private var pageBottom: CGFloat = 0
 
     func body(content: Content) -> some View {
-        content
-            .scrollPosition($position)
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
-            } action: { _, value in
-                offset.value = value
-            }
-            .safeAreaPadding(.bottom, covered)
-            .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .global)
-            } action: { frame in
-                page = frame
-            }
-            .onChange(of: Reveal(choice: choice, covered: covered)) { _, reveal in
-                guard let choice = reveal.choice, let frame = frames.byMetric[choice] else { return }
-                let distance = if frame.maxY + Self.air > sheetTop {
-                    min(frame.maxY + Self.air - sheetTop, frame.minY - Self.air - page.minY)
-                } else if frame.minY - Self.air < page.minY {
-                    frame.minY - Self.air - page.minY
-                } else {
-                    CGFloat.zero
+        ScrollViewReader { reader in
+            content
+                .safeAreaPadding(.bottom, covered)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .global).maxY
+                } action: { bottom in
+                    pageBottom = bottom
                 }
-                guard distance != 0 else { return }
-                withAnimation(.smooth(duration: 0.35)) {
-                    position.scrollTo(y: offset.value + distance)
+                // The number is scrolled once the scroll view has the room
+                // that the sheet covers, and when another is chosen. Asked
+                // before the scroll view has that room, the system finds
+                // the number in sight and does not scroll.
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentInsets.bottom
+                } action: { _, _ in
+                    reveal(with: reader)
                 }
-            }
+                .onChange(of: choice) {
+                    reveal(with: reader)
+                }
+        }
     }
 
-    /// How much of the page's visible part the sheet covers.
+    /// Scrolls the chosen number into sight, if the sheet or the bar hides
+    /// any of it.
+    private func reveal(with reader: ScrollViewProxy) {
+        guard let choice else { return }
+        withAnimation(.smooth(duration: 0.35)) {
+            reader.scrollTo(choice)
+        }
+    }
+
+    /// How much of the page's visible part the sheet covers, with the space
+    /// that a chosen number keeps from the sheet.
     private var covered: CGFloat {
-        choice == nil ? 0 : max(0, page.maxY - sheetTop)
+        guard choice != nil, sheetTop < pageBottom else { return 0 }
+        return pageBottom - sheetTop + Self.air
     }
 
-    /// What decides whether the chosen number must be scrolled: the choice,
-    /// and what the sheet covers once it is known.
-    private struct Reveal: Equatable {
-        let choice: Metric?
-        let covered: CGFloat
-    }
-
-    /// The space a chosen number keeps from the sheet and from the bar.
+    /// The space a chosen number keeps from the sheet.
     private static let air: CGFloat = 16
 }
 
@@ -327,7 +307,6 @@ private struct GroupNumbers: View {
     let metrics: [Metric]
     let result: TestResult
     let chosen: Metric?
-    let frames: ReadoutFrames
     let choose: (Metric) -> Void
 
     var body: some View {
@@ -349,12 +328,8 @@ private struct GroupNumbers: View {
                 ) {
                     choose(metric)
                 }
+                // Where the page scrolls a chosen number into sight.
                 .id(metric)
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .global)
-                } action: { frame in
-                    frames.byMetric[metric] = frame
-                }
             }
         }
     }
