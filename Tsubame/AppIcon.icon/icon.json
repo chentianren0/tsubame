@@ -1,12 +1,7 @@
 {
   "fill-specializations" : [
     {
-      "value" : {
-        "linear-gradient" : [
-          "display-p3:0.97647,0.72157,0.36863,1.00000",
-          "srgb:0.93333,0.47843,0.23529,1.00000"
-        ]
-      }
+      "value" : "automatic"
     },
     {
       "appearance" : "dark",
@@ -42,7 +37,19 @@
             }
           ],
           "image-name" : "3-navy.svg",
-          "name" : "3-navy"
+          "name" : "3-navy",
+          "position-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : {
+                "scale" : 1.2,
+                "translation-in-points" : [
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
         },
         {
           "fill" : {
@@ -50,12 +57,27 @@
           },
           "glass-specializations" : [
             {
+              "value" : false
+            },
+            {
               "appearance" : "tinted",
               "value" : false
             }
           ],
           "image-name" : "2-rust.svg",
-          "name" : "2-rust"
+          "name" : "2-rust",
+          "position-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : {
+                "scale" : 1.2,
+                "translation-in-points" : [
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
         },
         {
           "fill-specializations" : [
@@ -78,7 +100,19 @@
             }
           ],
           "image-name" : "1-cream.svg",
-          "name" : "1-cream"
+          "name" : "1-cream",
+          "position-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : {
+                "scale" : 1.2,
+                "translation-in-points" : [
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
         }
       ],
       "name" : "4-swallow",
@@ -109,12 +143,33 @@
           ],
           "glass-specializations" : [
             {
+              "value" : false
+            },
+            {
               "appearance" : "tinted",
               "value" : false
             }
           ],
+          "hidden-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : false
+            }
+          ],
           "image-name" : "wires.svg",
-          "name" : "wires"
+          "name" : "wires",
+          "position-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : {
+                "scale" : 1.25,
+                "translation-in-points" : [
+                  -79,
+                  -1
+                ]
+              }
+            }
+          ]
         }
       ],
       "name" : "3-wires",
@@ -150,7 +205,19 @@
             }
           ],
           "image-name" : "tail-and-wing.svg",
-          "name" : "tail-and-wing"
+          "name" : "tail-and-wing",
+          "position-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : {
+                "scale" : 1.2,
+                "translation-in-points" : [
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
         }
       ],
       "name" : "2-tail-and-wing",
@@ -164,6 +231,7 @@
       }
     },
     {
+      "blur-material" : null,
       "layers" : [
         {
           "fill-specializations" : [
@@ -186,10 +254,39 @@
             }
           ],
           "image-name" : "sun.svg",
-          "name" : "sun"
+          "name" : "sun",
+          "position-specializations" : [
+            {
+              "idiom" : "square",
+              "value" : {
+                "scale" : 1.25,
+                "translation-in-points" : [
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
         }
       ],
       "name" : "1-sun",
+      "refractivity-specializations" : [
+        {
+          "value" : {
+            "depth" : 0,
+            "enabled" : false,
+            "strength" : 0.5
+          }
+        },
+        {
+          "appearance" : "tinted",
+          "value" : {
+            "depth" : 0.5,
+            "enabled" : false,
+            "strength" : 0
+          }
+        }
+      ],
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
