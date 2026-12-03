@@ -26,8 +26,9 @@ struct TsubameApp: App {
     var body: some Scene {
         #if os(macOS)
         // On the Mac: one main window, its places in the View menu, and the
-        // Test menu.
-        Window(Text("Tsubame", comment: "The app's name: on the Mac, the title of its main window."), id: "main") {
+        // Test menu; Settings, About and the privacy policy in windows of
+        // their own.
+        Window(Text(About.name), id: "main") {
             Places()
                 .environment(runner)
                 .frame(minWidth: 340, minHeight: 480)
@@ -35,10 +36,34 @@ struct TsubameApp: App {
         .defaultSize(width: 440, height: 720)
         .windowResizability(.contentMinSize)
         .commands {
+            AboutCommands()
             PlaceCommands()
             TestCommands()
         }
         .modelContainer(store)
+
+        Settings {
+            SettingsScreen()
+        }
+
+        // The About window and the policy's open from the app menu and the
+        // Help menu, not from the Window menu, where SwiftUI would list them.
+        Window(Text(AboutWindow.title), id: AboutWindow.id) {
+            AboutWindow()
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+
+        Window(Text(PrivacyPolicyPage.name), id: PrivacyPolicyPage.windowID) {
+            PrivacyPolicyPage()
+                .frame(minWidth: 360, minHeight: 300)
+        }
+        // A width that keeps the policy's lines short enough to read.
+        .defaultSize(width: 520, height: 640)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
         #else
         WindowGroup {
             Places()

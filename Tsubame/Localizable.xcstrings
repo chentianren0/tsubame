@@ -4,6 +4,9 @@
     "%@ %@" : {
       "comment" : "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. The first placeholder is the name, the second the number with its unit."
     },
+    "%@ A connection through an iPhone's Personal Hotspot counts as mobile data." : {
+      "comment" : "Below the switch in Settings for the question before a test on mobile data. The placeholder is the sentence on how much data a test can use; a Mac or an iPad joined to an iPhone's hotspot is on mobile data too."
+    },
     "%@ Mbps" : {
       "comment" : "A speed in megabits per second, such as 412.3 Mbps."
     },
@@ -31,6 +34,9 @@
     "A test can use hundreds of megabytes, and more than a gigabyte on a very fast line." : {
       "comment" : "The message of the question before a test on mobile data, and the first sentence below its switch in Settings."
     },
+    "About Tsubame" : {
+      "comment" : "On the Mac: the item in the app menu that opens the About window, and that window's name in the Window menu. Tsubame is the app's name."
+    },
     "Address" : {
       "comment" : "The address of a LibreSpeed or OpenSpeedTest server: a label on the page of a result's server and in the sheet to add or edit a server."
     },
@@ -42,6 +48,9 @@
     },
     "Apple's servers" : {
       "comment" : "A kind of server: the servers Apple runs for its test. Shown on the page of a result's server and in the server picker on the Test screen."
+    },
+    "Ask Before Testing on Mobile Data" : {
+      "comment" : "The switch in Settings for the question before each test on mobile data, which includes an iPhone's Personal Hotspot."
     },
     "Can't Verify the Server's Certificate" : {
       "comment" : "The title shown when a server's certificate could not be verified: in the alert of the sheet that tries a server the user added or edited, which offers Use Anyway, and on the Test screen when a test fails."
@@ -79,6 +88,12 @@
     "Enter a web address that starts with http:// or https://." : {
       "comment" : "Below an address in the sheet to add or edit a server, when the address is not a web address with a host."
     },
+    "GNU General Public License, version 3 or later" : {
+      "comment" : "What VoiceOver reads for the app's licence in About, in place of its short name, GNU GPL 3.0 or later."
+    },
+    "GNU GPL 3.0 or later" : {
+      "comment" : "In About: the app's licence, the GNU General Public License, version 3 or any later version, by its short name."
+    },
     "High" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
     },
@@ -96,6 +111,9 @@
     },
     "LibreSpeed" : {
       "comment" : "A kind of server: a LibreSpeed server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
+    },
+    "Licence" : {
+      "comment" : "In About on iPhone and iPad: the label of the app's licence."
     },
     "Loaded Ping" : {
       "comment" : "The name of a number of a result, for download or for upload: the ping while the test loads the connection. On the Test screen it stands before the number below a readout, as in Loaded Ping 23.4 ms."
@@ -127,6 +145,9 @@
     "Ping" : {
       "comment" : "The name of a number of a result, measured before the connection is loaded: the time a small request takes. On the Test screen it stands before the number, as in Ping 12.1 ms."
     },
+    "Privacy Policy" : {
+      "comment" : "Opens the privacy policy: a row in About on iPhone and iPad, a link on the welcome, and on the Mac a button in the About window and an item in the Help menu. The policy itself is shown in English."
+    },
     "Request on a Loaded Connection" : {
       "comment" : "A time behind responsiveness: the time a small request takes on a connection that carries the test's load."
     },
@@ -150,6 +171,9 @@
     },
     "Sign in to the network if it asks you to, or use another network, then try again." : {
       "comment" : "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers."
+    },
+    "Source Code" : {
+      "comment" : "In About on iPhone and iPad: the label of the address of the app's source code."
     },
     "Speed" : {
       "comment" : "A number on a result's page, under Download or Upload: the speed, in megabits per second."
@@ -191,7 +215,7 @@
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
     "Tsubame" : {
-      "comment" : "The app's name: on the Mac, the title of its main window."
+      "comment" : "The app's name: in About beside its icon, and on the Mac the title of its main window."
     },
     "Unexpected Answer" : {
       "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the sheet that tries a server the user added or edited, and on the Test screen when a test fails."
@@ -204,6 +228,9 @@
     },
     "Uploaded" : {
       "comment" : "A row on the page of the upload speed: the data the test sent."
+    },
+    "Version %@ (%@)" : {
+      "comment" : "In About: the app's version, then its build number in parentheses, such as Version 1.1.0 (1)."
     },
     "Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device." : {
       "comment" : "The privacy notice for Apple's servers, below the server picker on the Test screen. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it."

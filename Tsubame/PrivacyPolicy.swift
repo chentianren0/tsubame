@@ -30,6 +30,9 @@ nonisolated struct PrivacyPolicy {
         // makes a link, as it does with "https://" or "www.", stays text that
         // the user can copy.
         document.link = nil
+        // The document is English in every language of the app, so VoiceOver
+        // reads it with an English voice.
+        document.languageIdentifier = "en"
         var title = ""
         var blocks: [Block] = []
         for (intent, range) in document.runs[\.presentationIntent] {

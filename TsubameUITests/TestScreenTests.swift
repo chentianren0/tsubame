@@ -65,10 +65,10 @@ extension InterfaceTests {
         }
 
         /// The tab of a place: in the tab bar on iPhone and iPad, and in the
-        /// window's toolbar on the Mac.
+        /// window's toolbar on the Mac, where the system gives it as a tab.
         private func place(_ title: String) -> XCUIElement {
             #if os(macOS)
-            app.radioButtons[title]
+            app.tabs[title]
             #else
             app.tabBars.buttons[title]
             #endif
