@@ -31,7 +31,7 @@ struct Evidence: View {
                         .padding(.top, 4)
                 }
 
-                if let source = readingsSource {
+                if let source = readingsSource, source.readings.count >= ReadingsChart.leastReadings {
                     ReadingsChart(metric: source.metric, readings: source.readings, height: .main)
                         .padding(.top, Self.gap)
                     if metric == .jitter {
@@ -190,7 +190,7 @@ private struct TimeBehind: View {
                     .monospacedDigit()
             }
             Note(Text(metric.sentence))
-            if let readings = measured?.readings, !readings.isEmpty {
+            if let readings = measured?.readings, readings.count >= ReadingsChart.leastReadings {
                 ReadingsChart(metric: metric, readings: readings, height: .time)
                     .padding(.top, 8)
             }
@@ -326,11 +326,15 @@ extension FormatStyle where Self == Measurement<UnitDuration>.FormatStyle {
 /// The chart of a number's readings, which leads its evidence: an axis of the
 /// time since the test started, an axis in the number's unit, and a mark for
 /// each reading. A series, one reading each step, is joined by a line, as on
-/// the readout; single timings are points that join nothing.
+/// the readout; single timings are points that join nothing. A single reading
+/// is nothing to chart: its list shows it.
 private struct ReadingsChart: View {
     let metric: Metric
     let readings: [Reading]
     let height: Height
+
+    /// The fewest readings that make a chart.
+    static let leastReadings = 2
 
     enum Height {
         /// The chart of the number itself.
@@ -392,7 +396,7 @@ private struct ReadingsChart: View {
 
     /// The time the chart spans: that of its readings, which may start well
     /// after the test, with a little room at each end, so that no mark sits
-    /// on an edge, and a single reading in the middle.
+    /// on an edge.
     private var timeDomain: ClosedRange<Double> {
         let times = readings.map(\.time)
         let first = times.min() ?? 0, last = times.max() ?? 0
@@ -410,9 +414,6 @@ private struct ReadingsChart: View {
         }
         let from = Text(Measurement(value: firstTime, unit: UnitDuration.seconds), format: .measurement(width: .wide, numberFormatStyle: .number.precision(.fractionLength(1))))
         let to = Text(Measurement(value: lastTime, unit: UnitDuration.seconds), format: .measurement(width: .wide, numberFormatStyle: .number.precision(.fractionLength(1))))
-        if readings.count == 1 {
-            return Text("One reading, at \(from): \(metric.spokenText(high)).", comment: "The summary that VoiceOver reads of a chart with a single reading: its time since the test started, then its value.")
-        }
         return Text("\(readings.count) readings from \(from) to \(to), between \(metric.spokenText(low)) and \(metric.spokenText(high)).", comment: "The summary that VoiceOver reads of a chart of readings: their count, the times of the first and the last since the test started, and the lowest and the highest value.")
     }
 }

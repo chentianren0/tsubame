@@ -172,6 +172,11 @@ extension Metric {
         group.direction?.color ?? .secondary
     }
 
+    /// Whether the metric is a responsiveness, in round trips per minute.
+    var isResponsiveness: Bool {
+        self == .downloadResponsiveness || self == .uploadResponsiveness
+    }
+
     /// Whether the metric is a speed, which leads its direction.
     var isSpeed: Bool {
         self == .downloadSpeed || self == .uploadSpeed
@@ -254,7 +259,7 @@ extension Metric {
     /// A responsiveness as the time of one round trip, in milliseconds: a
     /// minute divided by the round trips in it. Nil for another number.
     func roundTrip(_ value: Double?) -> Double? {
-        guard self == .downloadResponsiveness || self == .uploadResponsiveness, let value, value > 0 else { return nil }
+        guard isResponsiveness, let value, value > 0 else { return nil }
         return 60_000 / value
     }
 

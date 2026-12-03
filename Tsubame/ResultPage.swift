@@ -301,9 +301,8 @@ extension Text {
 // MARK: - The numbers
 
 /// The numbers of one group. A direction is led by its speed at the
-/// instrument's middle size, with its other numbers smaller below it, drawn on
-/// the same time. The idle numbers are smaller readouts under a heading, in
-/// the neutral colour.
+/// instrument's middle size, with its other numbers smaller below it. The
+/// idle numbers are smaller readouts under a heading, in the neutral colour.
 private struct GroupNumbers: View {
     let group: MetricGroup
     let metrics: [Metric]
@@ -341,19 +340,17 @@ private struct GroupNumbers: View {
         }
     }
 
-    /// What the line of a number draws, or nil for a number without
-    /// readings. A direction's other numbers are drawn on the time of its
-    /// speed, so that the lines of a direction share one time; a number of
-    /// its own spans its readings.
+    /// What the line of a number draws, or nil for none. A speed rises from
+    /// zero over the time of its direction; a ping's many timings span their
+    /// own time. A responsiveness has a handful of readings, one each second
+    /// from the second its direction's speed became stable: on the page they
+    /// would be a stub of a line, so they are in its evidence only.
     private func line(of metric: Metric) -> SpeedRecord? {
-        guard let readings = result.metrics[metric]?.readings, let first = readings.first else { return nil }
         if metric.isSpeed {
             return SpeedRecord(result.metrics[metric], ended: result.duration)
         }
-        if let direction = group.direction, let speed = SpeedRecord(result.metrics[direction.speed], ended: result.duration) {
-            return SpeedRecord(readings, began: min(speed.began, first.time))
-        }
-        return SpeedRecord(readings, began: first.time)
+        guard !metric.isResponsiveness, let readings = result.metrics[metric]?.readings, !readings.isEmpty else { return nil }
+        return SpeedRecord(readings)
     }
 }
 

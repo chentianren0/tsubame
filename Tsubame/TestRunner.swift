@@ -286,10 +286,10 @@ struct SpeedRecord: Equatable {
         self.ended = ended
     }
 
-    /// The record of readings on a time that began earlier, such as a
-    /// direction's other number on the time of its speed, ended.
-    init(_ readings: [Reading], began: TimeInterval) {
-        self.began = began
+    /// The record of readings that span their own time, ended: the line of a
+    /// ping on a result's page.
+    init(_ readings: [Reading]) {
+        began = readings.first?.time ?? 0
         self.readings = readings
         ended = readings.last?.time ?? began
     }

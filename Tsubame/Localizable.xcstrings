@@ -219,9 +219,6 @@
     "Not Checked" : {
       "comment" : "The value of the Certificate row on a result's page: the user chose not to check the server's certificate."
     },
-    "One reading, at %@: %@." : {
-      "comment" : "The summary that VoiceOver reads of a chart with a single reading: its time since the test started, then its value."
-    },
     "OpenSpeedTest" : {
       "comment" : "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers, and as a choice of type when the user adds a server."
     },

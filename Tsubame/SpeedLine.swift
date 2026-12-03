@@ -6,8 +6,8 @@ import TsubameEngine
 /// travels while the server is reached. The line is the record of the number
 /// above it: thin, with no axes, labels or grid.
 ///
-/// A result's page draws the direction's other number on the same time, and
-/// the ping on the time of its readings, with the same line.
+/// A result's page draws the line of a ping, over the time of its readings,
+/// with the same line.
 struct SpeedLine: View {
     /// What the line draws, or nil for the hairline alone.
     let record: SpeedRecord?
