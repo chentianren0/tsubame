@@ -121,6 +121,13 @@ final class TestRunner {
     }
 
     #if DEBUG
+    /// Shows a sample result (spec 4) as the result of the last test, without
+    /// running one. It is not saved.
+    func show(_ sample: ResultsExport.Entry) {
+        guard !isRunning else { return }
+        state = .finished(sample.test, sample.connection)
+    }
+
     /// Plays a sample test (spec 4) through the path of a real one, without
     /// the network. Its result is not saved.
     private func play(_ sample: SampleTest) {
@@ -254,6 +261,7 @@ struct RunningTest: Equatable {
 }
 
 /// The speed of one direction over its time: what the direction's line draws.
+/// A result's page draws other readings with the same line.
 struct SpeedRecord: Equatable {
     /// When the direction began, in seconds from the start of the test.
     private(set) var began: TimeInterval
@@ -276,6 +284,14 @@ struct SpeedRecord: Equatable {
         began = first.time
         speed.readings.forEach { add($0) }
         self.ended = ended
+    }
+
+    /// The record of readings on a time that began earlier, such as a
+    /// direction's other number on the time of its speed, ended.
+    init(_ readings: [Reading], began: TimeInterval) {
+        self.began = began
+        self.readings = readings
+        ended = readings.last?.time ?? began
     }
 
     /// Takes in the direction's next reading. The first one comes a step

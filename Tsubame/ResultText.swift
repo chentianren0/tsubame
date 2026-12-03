@@ -25,6 +25,18 @@ enum MetricGroup: CaseIterable {
     }
 }
 
+extension MetricGroup {
+    /// The direction of the group, or nil for the idle numbers, which belong
+    /// to none.
+    var direction: TestDirection? {
+        switch self {
+        case .download: .download
+        case .upload: .upload
+        case .idle: nil
+        }
+    }
+}
+
 extension Metric {
     /// The group the metric belongs to.
     var group: MetricGroup {
@@ -104,6 +116,62 @@ extension Metric {
         }
     }
 
+    /// One plain sentence on the number, for a reader who is not a network
+    /// engineer: what it measured and whether more or less is better. A time
+    /// behind another number says what it measured.
+    var sentence: LocalizedStringResource {
+        switch self {
+        case .downloadSpeed:
+            LocalizedStringResource("How fast this device received data from the server. More is better.", comment: "The sentence on the download speed, at the top of its evidence: for a reader who is not a network engineer.")
+        case .uploadSpeed:
+            LocalizedStringResource("How fast this device sent data to the server. More is better.", comment: "The sentence on the upload speed, at the top of its evidence: for a reader who is not a network engineer.")
+        case .downloadResponsiveness:
+            LocalizedStringResource("How quickly the connection answered while it was busy downloading, in round trips a minute. More is better.", comment: "The sentence on the responsiveness while downloading, at the top of its evidence: for a reader who is not a network engineer. A round trip is a request to the server and its answer.")
+        case .uploadResponsiveness:
+            LocalizedStringResource("How quickly the connection answered while it was busy uploading, in round trips a minute. More is better.", comment: "The sentence on the responsiveness while uploading, at the top of its evidence: for a reader who is not a network engineer. A round trip is a request to the server and its answer.")
+        case .downloadBusyPing:
+            LocalizedStringResource("How long a small request took to reach the server and come back while the connection was busy downloading. Less is better.", comment: "The sentence on the loaded ping while downloading, at the top of its evidence: for a reader who is not a network engineer.")
+        case .uploadBusyPing:
+            LocalizedStringResource("How long a small request took to reach the server and come back while the connection was busy uploading. Less is better.", comment: "The sentence on the loaded ping while uploading, at the top of its evidence: for a reader who is not a network engineer.")
+        case .ping:
+            LocalizedStringResource("How long a small request took to reach the server and come back while the connection was quiet. Less is better.", comment: "The sentence on the ping, measured before the test loads the connection, at the top of its evidence: for a reader who is not a network engineer.")
+        case .jitter:
+            LocalizedStringResource("How much the ping changed from one request to the next. Less is better.", comment: "The sentence on the jitter, at the top of its evidence: for a reader who is not a network engineer.")
+        case .idleDelay:
+            LocalizedStringResource("How long it took to reach the server and get an answer while the connection was quiet. Less is better.", comment: "The sentence on the idle delay, measured before the test loads the connection, at the top of its evidence: for a reader who is not a network engineer.")
+        case .downloadTCPHandshake, .uploadTCPHandshake, .idleTCPHandshake:
+            LocalizedStringResource("The time a new connection to the server took to open.", comment: "The sentence on the TCP handshake, a time behind responsiveness or idle delay, in the evidence: for a reader who is not a network engineer.")
+        case .downloadTLSHandshake, .uploadTLSHandshake, .idleTLSHandshake:
+            LocalizedStringResource("The time a new connection took to become secure, divided by the round trips that took.", comment: "The sentence on the TLS handshake per round trip, a time behind responsiveness or idle delay, in the evidence: for a reader who is not a network engineer.")
+        case .downloadNewConnectionRequest, .uploadNewConnectionRequest, .idleRequest:
+            LocalizedStringResource("The time a small request took on a connection opened for it.", comment: "The sentence on the request on a new connection, a time behind responsiveness or idle delay, in the evidence: for a reader who is not a network engineer.")
+        case .downloadLoadConnectionRequest, .uploadLoadConnectionRequest:
+            LocalizedStringResource("The time a small request took on a connection that was carrying the test's data.", comment: "The sentence on the request on a loaded connection, a time behind responsiveness, in the evidence: for a reader who is not a network engineer.")
+        }
+    }
+
+    /// Whether the metric's readings are a series, one for each step of the
+    /// test, which a chart joins: a speed's average each second, and a
+    /// responsiveness's result each second. The readings of the others are
+    /// single timing requests, which a chart marks and does not join.
+    var readingsAreSeries: Bool {
+        switch self {
+        case .downloadSpeed, .uploadSpeed, .downloadResponsiveness, .uploadResponsiveness:
+            true
+        case .ping, .jitter, .downloadBusyPing, .uploadBusyPing,
+             .downloadTCPHandshake, .downloadTLSHandshake, .downloadNewConnectionRequest, .downloadLoadConnectionRequest,
+             .uploadTCPHandshake, .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest,
+             .idleDelay, .idleTCPHandshake, .idleTLSHandshake, .idleRequest:
+            false
+        }
+    }
+
+    /// The colour of the metric's data: its direction's, or none for a
+    /// number measured before the test loads the connection.
+    var color: Color {
+        group.direction?.color ?? .secondary
+    }
+
     /// Whether the metric is a speed, which leads its direction.
     var isSpeed: Bool {
         self == .downloadSpeed || self == .uploadSpeed
@@ -114,7 +182,15 @@ extension Metric {
     /// unit in words.
     func text(_ value: Double?) -> Text {
         guard let value else { return .noValue }
-        return text(value, spoken: false).accessibilityLabel(text(value, spoken: true))
+        return text(value, spoken: false, numberFont: nil).accessibilityLabel(text(value, spoken: true, numberFont: nil))
+    }
+
+    /// A value of the metric in its unit, as a readout sets it: the number in
+    /// a font of its own and in the primary style, the unit in the font and
+    /// the style of the text around it. One text, so that a translation can
+    /// reorder the two.
+    func text(_ value: Double, numberFont: Font) -> Text {
+        text(value, spoken: false, numberFont: numberFont).accessibilityLabel(text(value, spoken: true, numberFont: nil))
     }
 
     /// A value of the metric as VoiceOver reads it, with the unit in words,
@@ -122,28 +198,41 @@ extension Metric {
     /// its own value.
     func spokenText(_ value: Double?) -> Text {
         guard let value else { return .noValue }
-        return text(value, spoken: true)
+        return text(value, spoken: true, numberFont: nil)
     }
 
-    private func text(_ value: Double, spoken: Bool) -> Text {
+    private func text(_ value: Double, spoken: Bool, numberFont: Font?) -> Text {
+        /// The number alone, in its own font where it has one.
+        func number(_ format: FloatingPointFormatStyle<Double>) -> Text {
+            guard let numberFont else { return Text(value, format: format) }
+            return Text(value, format: format).font(numberFont).foregroundStyle(.primary)
+        }
         switch self {
         case .downloadSpeed, .uploadSpeed:
-            let number = Self.speedFormat(value)
+            let number = number(Self.speedFormat(value))
             return spoken
-                ? Text("\(value, format: number) megabits per second", comment: "A speed as VoiceOver reads it, such as 412.3 megabits per second.")
-                : Text("\(value, format: number) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
+                ? Text("\(number) megabits per second", comment: "A speed as VoiceOver reads it, such as 412.3 megabits per second.")
+                : Text("\(number) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
         case .downloadResponsiveness, .uploadResponsiveness:
-            let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
+            let number = number(.number.precision(.fractionLength(0)))
             return spoken
-                ? Text("\(value, format: number) round trips per minute", comment: "Responsiveness as VoiceOver reads it, such as 1,250 round trips per minute.")
-                : Text("\(value, format: number) RPM", comment: "Responsiveness in round trips per minute, such as 1,250 RPM.")
+                ? Text("\(number) round trips per minute", comment: "Responsiveness as VoiceOver reads it, such as 1,250 round trips per minute.")
+                : Text("\(number) RPM", comment: "Responsiveness in round trips per minute, such as 1,250 RPM.")
         case .ping, .jitter, .downloadBusyPing, .uploadBusyPing,
              .downloadTCPHandshake, .downloadTLSHandshake, .downloadNewConnectionRequest, .downloadLoadConnectionRequest,
              .uploadTCPHandshake, .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest,
              .idleDelay, .idleTCPHandshake, .idleTLSHandshake, .idleRequest:
             let measurement = Measurement(value: value, unit: UnitDuration.milliseconds)
-            let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
-            return Text(measurement, format: .measurement(width: spoken ? .wide : .abbreviated, usage: .asProvided, numberFormatStyle: number))
+            let style = Measurement<UnitDuration>.FormatStyle(width: spoken ? .wide : .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1)))
+            guard let numberFont else { return Text(measurement, format: style) }
+            // The system writes the unit of a time, in each language. The
+            // parts of its text say which is the number.
+            var parts = measurement.formatted(style.attributed)
+            for run in parts.runs where run.measurement == .value {
+                parts[run.range].font = numberFont
+                parts[run.range].foregroundColor = .primary
+            }
+            return Text(parts)
         }
     }
 
@@ -162,14 +251,20 @@ extension Metric {
         }
     }
 
-    /// A responsiveness as the time of one round trip, in milliseconds.
-    func roundTripText(_ value: Double?) -> Text? {
+    /// A responsiveness as the time of one round trip, in milliseconds: a
+    /// minute divided by the round trips in it. Nil for another number.
+    func roundTrip(_ value: Double?) -> Double? {
         guard self == .downloadResponsiveness || self == .uploadResponsiveness, let value, value > 0 else { return nil }
-        return Metric.idleRequest.text(60_000 / value)
+        return 60_000 / value
+    }
+
+    /// A responsiveness as the time of one round trip, such as "52.0 ms".
+    func roundTripText(_ value: Double?) -> Text? {
+        roundTrip(value).map { Metric.idleRequest.text($0) }
     }
 }
 
-private extension Text {
+extension Text {
     /// In place of a number that a test measured but that has no value.
     static var noValue: Text {
         Text("No Value", comment: "In place of a number that a test measured but that has no value, on the Test screen and in a result.")

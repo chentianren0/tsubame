@@ -14,33 +14,69 @@ struct TestScreen: View {
     @Environment(TestRunner.self) private var runner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ChosenServer private var server
+    /// The result whose page is open, or nil while the instrument shows.
+    @State private var page: ShownResult?
+    /// Where the page grows out of the instrument, and returns into it.
+    @Namespace private var zoom
 
     var body: some View {
         let phase = runner.state.phase
-        TestLayout { fit in
-            Instrument(state: runner.state, fit: fit)
-        } controls: { fit in
-            TestControls(server: server, growth: fit.growth)
+        NavigationStack {
+            TestLayout { fit in
+                Instrument(state: runner.state, fit: fit, zoom: zoom, opens: opensPage)
+            } controls: { fit in
+                TestControls(server: server, growth: fit.growth)
+            }
+            // One spring carries every change of state. It does not bounce, and
+            // a change that comes during it takes it over.
+            .animation(reduceMotion ? .easeInOut(duration: 0.3) : phase.movement, value: phase)
+            // The labels follow the text size through the standard sizes; the
+            // numbers keep their size (issue 59).
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            #if !os(macOS)
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            #endif
+            // The page of the result that the instrument shows: it grows out
+            // of the instrument where the system has a zoom, and closes back
+            // into it.
+            .navigationDestination(item: $page) { shown in
+                ResultPage(result: shown.result, connection: shown.connection)
+                    #if !os(macOS)
+                    .navigationTransition(.zoom(sourceID: Instrument.zoomID, in: zoom))
+                    #endif
+            }
         }
-        // One spring carries every change of state. It does not bounce, and
-        // a change that comes during it takes it over.
-        .animation(reduceMotion ? .easeInOut(duration: 0.3) : phase.movement, value: phase)
-        // The labels follow the text size through the standard sizes; the
-        // numbers keep their size (issue 59).
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .sensoryFeedback(trigger: phase) { old, new in
             new.feedback(after: old)
         }
         .onChange(of: phase) {
             announce(phase)
+            // A new test returns to the instrument: the page showed the
+            // result that the instrument no longer shows. On the Mac, Start
+            // in the Test menu does so while the page is open.
+            if phase != .finished {
+                page = nil
+            }
         }
         #if DEBUG
         .task {
             if SampleTest.startsAtLaunch() {
                 runner.start(server)
+            } else if let sample = SampleTest.resultAtLaunch() {
+                runner.show(sample)
+                page = ShownResult(result: sample.test, connection: sample.connection)
             }
         }
         #endif
+    }
+
+    /// Opens the page of the result that the instrument shows, or nil while
+    /// it shows none. A stopped or a failed test has no result.
+    private var opensPage: (() -> Void)? {
+        guard case .finished(let result, let connection) = runner.state else { return nil }
+        return {
+            page = ShownResult(result: result, connection: connection)
+        }
     }
 
     /// Tells VoiceOver when a direction begins and when the test ends.
@@ -56,6 +92,13 @@ struct TestScreen: View {
             AccessibilityNotification.Announcement(String(localized: words)).post()
         }
     }
+}
+
+/// The result whose page the Test screen opens. The page shows the result
+/// that the instrument shows, also when it could not be saved.
+private struct ShownResult: Hashable {
+    let result: TestResult
+    let connection: ConnectionKind?
 }
 
 extension View {
@@ -150,6 +193,12 @@ extension TestRunner.State {
 private struct Instrument: View {
     let state: TestRunner.State
     let fit: Fit
+    let zoom: Namespace.ID
+    /// Opens the result's page, once there is a result.
+    let opens: (() -> Void)?
+
+    /// The source of the zoom into the result's page.
+    static let zoomID = "instrument"
 
     /// The heights of a label and of a caption at the text size, for fitting
     /// the instrument to its space.
@@ -167,11 +216,11 @@ private struct Instrument: View {
             let scale = placed.scale
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: Self.gap * scale) {
-                    readout(.download, scale: scale)
-                    readout(.upload, scale: scale)
+                    opening(readout(.download, scale: scale))
+                    opening(readout(.upload, scale: scale))
                 }
 
-                TestNote(state: state, growth: max(1, scale))
+                TestNote(state: state, growth: max(1, scale), opens: opens)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.height
                     } action: { height in
@@ -179,9 +228,22 @@ private struct Instrument: View {
                     }
                     .padding(.top, Self.gap * scale)
             }
+            .matchedTransitionSource(id: Self.zoomID, in: zoom)
             .padding(.top, placed.top)
         }
         .padding(.horizontal, Column.margin)
+    }
+
+    /// A readout that opens the result's page when it is tapped, once there
+    /// is a result.
+    private func opening(_ readout: Readout) -> some View {
+        readout
+            .contentShape(.rect)
+            .onTapGesture {
+                opens?()
+            }
+            .accessibilityAddTraits(opens == nil ? [] : .isButton)
+            .accessibilityHint(opens == nil ? Text(verbatim: "") : TestNote.detailsHint)
     }
 
     private func readout(_ direction: TestDirection, scale: CGFloat) -> Readout {
@@ -319,13 +381,19 @@ extension TestPhase {
 private struct TestNote: View {
     let state: TestRunner.State
     let growth: CGFloat
+    /// Opens the result's page, once there is a result.
+    let opens: (() -> Void)?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             switch state {
             case .finished(let result, _):
-                IdleNumbers(result: result)
-                    .transition(.arriving)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    IdleNumbers(result: result)
+                    Spacer(minLength: 0)
+                    details
+                }
+                .transition(.arriving)
             case .failed(let failure, let server):
                 VStack(alignment: .leading, spacing: 2) {
                     Text(failure.title(for: server))
@@ -342,6 +410,31 @@ private struct TestNote: View {
         .font(.footnote.scaled(by: growth))
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The button that opens the result's page, at the end of the row of idle
+    /// numbers, in the accent colour.
+    private var details: some View {
+        Button {
+            opens?()
+        } label: {
+            HStack(spacing: 3 * growth) {
+                Text("Details", comment: "The button on the Test screen, after a test, that opens the full result: every number, the server, the connection and the data used.")
+                Image(systemName: "chevron.forward")
+                    .imageScale(.small)
+            }
+            .fontWeight(.medium)
+            .lineLimit(1)
+            .fixedSize()
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.tint)
+        .accessibilityHint(Self.detailsHint)
+    }
+
+    /// What VoiceOver says of what opens a result's page.
+    static var detailsHint: Text {
+        Text("Shows the full result.", comment: "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result.")
     }
 }
 
@@ -456,7 +549,7 @@ private struct InstrumentButtonStyle: ButtonStyle {
 extension Text {
     /// Two texts in one row, with a dot between them.
     static func dotted(_ first: Text, _ second: Text) -> Text {
-        Text("\(first) · \(second)", comment: "Two things in one row on the Test screen, with a dot between them: the server and the kind of connection in the status line, such as Apple · Wi-Fi, or two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms.")
+        Text("\(first) · \(second)", comment: "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms.")
     }
 }
 
@@ -527,8 +620,8 @@ struct Fit: Equatable {
     let isFolded: Bool
 }
 
-/// The column that the instrument sits in.
-private enum Column {
+/// The column that the instrument sits in, and a result's page.
+enum Column {
     /// The space beside the instrument.
     static let margin: CGFloat = 24
     /// The size of the column in a wide window, before any growth and without
