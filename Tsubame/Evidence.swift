@@ -240,7 +240,7 @@ private struct Note: View {
 
 /// The readings of a number in a list, each with its time and its value,
 /// oldest first. The list shows the first ones, and one row opens the rest in
-/// place, with their count. Its rows are rows of the evidence's lazy stack,
+/// place, with their count, and closes them again. Its rows are rows of the evidence's lazy stack,
 /// so that only those on the screen are made.
 private struct ReadingRows: View {
     let metric: Metric
@@ -255,28 +255,49 @@ private struct ReadingRows: View {
 
     var body: some View {
         // A row for a few more readings would be no shorter than they are.
-        let shown = showsAll || readings.count <= firstShown + Self.fewMore ? readings.count : firstShown
+        let opens = readings.count > firstShown + Self.fewMore
+        let shown = showsAll || !opens ? readings.count : firstShown
+        // The readings of a time, which can be a thousand, open below their
+        // row, which stays where it is to close them; a number's own open
+        // after its first ones, with the row at their end.
+        if opens, firstShown == 0 {
+            toggle
+        }
         ForEach(0..<shown, id: \.self) { index in
             ReadingRow(metric: metric, reading: readings[index])
         }
-        if shown < readings.count {
-            let rest = readings.count - shown
-            Button {
-                showsAll = true
-            } label: {
-                Group {
-                    if shown == 0 {
-                        Text("Show \(rest) Readings", comment: "The row, below the chart of a time behind a number, that opens the list of all its readings in place. The number is their count.")
-                    } else {
-                        Text("Show \(rest) More", comment: "The row at the end of the first readings of a number that opens the rest of them in place. The number is how many more there are.")
-                    }
-                }
+        if opens, firstShown > 0 {
+            toggle
+        }
+    }
+
+    /// The row that opens the rest of the readings, or closes them.
+    private var toggle: some View {
+        Button {
+            showsAll.toggle()
+        } label: {
+            label
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                 .contentShape(.rect)
-            }
-            .buttonStyle(.borderless)
-            .padding(.top, shown == 0 ? 2 : 4)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.tint)
+        .padding(.top, firstShown == 0 ? 2 : 4)
+    }
+
+    /// The row's words: it opens the rest, with their count, or closes them.
+    private var label: Text {
+        let rest = readings.count - firstShown
+        return switch (showsAll, firstShown == 0) {
+        case (false, true):
+            Text("Show \(rest) Readings", comment: "The row, below the chart of a time behind a number, that opens the list of all its readings in place. The number is their count.")
+        case (false, false):
+            Text("Show \(rest) More", comment: "The row at the end of the first readings of a number that opens the rest of them in place. The number is how many more there are.")
+        case (true, true):
+            Text("Hide Readings", comment: "The row, below the chart of a time behind a number, that closes the list of its readings that it opened.")
+        case (true, false):
+            Text("Show Fewer", comment: "The row at the end of all the readings of a number, opened in place, that closes them again to the first ones.")
         }
     }
 }

@@ -147,6 +147,9 @@
     "GNU GPL 3.0 or later" : {
       "comment" : "In About: the app's licence, the GNU General Public License, version 3 or any later version, by its short name."
     },
+    "Hide Readings" : {
+      "comment" : "The row, below the chart of a time behind a number, that closes the list of its readings that it opened."
+    },
     "High" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
     },
@@ -312,6 +315,9 @@
           }
         }
       }
+    },
+    "Show Fewer" : {
+      "comment" : "The row at the end of all the readings of a number, opened in place, that closes them again to the first ones."
     },
     "Shows the full result." : {
       "comment" : "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result."

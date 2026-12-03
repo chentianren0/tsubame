@@ -31,7 +31,9 @@ struct TsubameApp: App {
         Window(Text(About.name), id: "main") {
             Places()
                 .environment(runner)
-                .frame(minWidth: 340, minHeight: 480)
+                // Wider while a result's evidence stands beside its page.
+                .windowWidth(atLeast: 340)
+                .frame(minHeight: 480)
         }
         .defaultSize(width: 440, height: 720)
         .windowResizability(.contentMinSize)
@@ -39,6 +41,9 @@ struct TsubameApp: App {
             AboutCommands()
             PlaceCommands()
             TestCommands()
+            // Show and Hide Inspector in the View menu, for a result's
+            // evidence.
+            InspectorCommands()
         }
         .modelContainer(store)
 

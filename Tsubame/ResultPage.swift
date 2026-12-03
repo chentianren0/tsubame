@@ -66,9 +66,6 @@ struct ResultPage: View {
             .frame(maxWidth: Column.width + 2 * Column.margin, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        #if os(macOS)
-        .background(WindowWidener(leastWidth: showsEvidence ? Self.leastWidth + Self.inspectorWidth : nil))
-        #endif
         .modifier(SheetClearance(choice: isSheet ? shownChoice : nil, sheetTop: sheetTop, frames: frames))
         .navigationTitle(Text(result.dateTitle))
         .navigationSubtitle(subtitle)
@@ -81,6 +78,12 @@ struct ResultPage: View {
             evidence
                 .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 440)
         }
+        #if os(macOS)
+        // While the evidence stands beside the page, the Mac's window is wide
+        // enough for both. The system's inspector would take its column from
+        // the page instead, and leave the window as it is.
+        .preference(key: LeastWindowWidth.self, value: showsEvidence ? Self.leastWidth + Self.inspectorWidth : 0)
+        #endif
         #if !os(macOS)
         // Where the window is narrow the system's inspector is a sheet. The
         // page presents that sheet itself: in iOS 27.3 an inspector's sheet
@@ -167,26 +170,35 @@ struct ResultPage: View {
 }
 
 #if os(macOS)
-/// Widens the Mac's window, where it is too narrow, so that the inspector
-/// stands beside the page rather than squeezing it: the system's inspector
-/// takes its column from the page and leaves the window as it is.
-private struct WindowWidener: NSViewRepresentable {
-    /// The least width of the window, or nil to leave it as it is.
-    let leastWidth: CGFloat?
+/// The least width that a view in the Mac's main window needs, such as a
+/// result's page with its evidence beside it. The window keeps to it.
+struct LeastWindowWidth: PreferenceKey {
+    static let defaultValue: CGFloat = 0
 
-    func makeNSView(context: Context) -> NSView {
-        NSView()
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
+}
 
-    func updateNSView(_ view: NSView, context: Context) {
-        guard let leastWidth, let window = view.window, window.frame.width < leastWidth else { return }
-        var frame = window.frame
-        frame.size.width = leastWidth
-        // The window grows to the right, and keeps on its screen.
-        if let screen = window.screen?.visibleFrame {
-            frame.origin.x = max(screen.minX, min(frame.origin.x, screen.maxX - frame.width))
-        }
-        window.setFrame(frame, display: true, animate: true)
+extension View {
+    /// Keeps the window at least this wide, and as wide as its views need
+    /// (`LeastWindowWidth`): the window keeps to its content's least size, and
+    /// grows when that grows.
+    func windowWidth(atLeast width: CGFloat) -> some View {
+        modifier(WindowWidth(least: width))
+    }
+}
+
+private struct WindowWidth: ViewModifier {
+    let least: CGFloat
+    @State private var needed: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(LeastWindowWidth.self) { width in
+                needed = width
+            }
+            .frame(minWidth: max(least, needed))
     }
 }
 #endif

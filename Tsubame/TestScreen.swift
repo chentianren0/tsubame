@@ -243,6 +243,9 @@ private struct Instrument: View {
                 opens?()
             }
             .accessibilityAddTraits(opens == nil ? [] : .isButton)
+            .accessibilityAction(.default) {
+                opens?()
+            }
             .accessibilityHint(opens == nil ? Text(verbatim: "") : TestNote.detailsHint)
     }
 
