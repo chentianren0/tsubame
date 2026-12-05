@@ -15,8 +15,18 @@ struct TsubameApp: App {
     #endif
 
     init() {
+        #if DEBUG
+        let sampleStore = SampleStore.chosen
+        #else
+        let sampleStore: SampleStore? = nil
+        #endif
         do {
-            store = try ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(cloudKitDatabase: .none))
+            store = try ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: sampleStore != nil, cloudKitDatabase: .none))
+            #if DEBUG
+            if sampleStore == .samples {
+                try store.mainContext.keepSampleResults()
+            }
+            #endif
         } catch {
             fatalError("The app's store could not be opened: \(error)")
         }
@@ -25,13 +35,14 @@ struct TsubameApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        // On the Mac: one main window, its places in the View menu, and the
-        // Test menu; Settings, About and the privacy policy in windows of
-        // their own.
+        // On the Mac: one main window, its places in the View menu, the Test
+        // menu, and the results' items in the File and Edit menus; Settings,
+        // About and the privacy policy in windows of their own.
         Window(Text(About.name), id: "main") {
             Places()
                 .environment(runner)
-                // Wider while a result's evidence stands beside its page.
+                // Wider while a result's evidence stands beside its page, and
+                // while History shows its results.
                 .windowWidth(atLeast: 340)
                 .frame(minHeight: 480)
         }
@@ -41,6 +52,7 @@ struct TsubameApp: App {
             AboutCommands()
             PlaceCommands()
             TestCommands()
+            ResultsCommands()
             // Show and Hide Inspector in the View menu, for a result's
             // evidence.
             InspectorCommands()

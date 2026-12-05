@@ -72,8 +72,10 @@ struct Measured: Equatable {
         Self.named(Text(metric.name), metric.spokenText(value))
     }
 
-    private static func named(_ name: Text, _ number: Text) -> Text {
-        Text("\(name) \(number)", comment: "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. The first placeholder is the name, the second the number with its unit.")
+    /// A number after its name. History's rows say each speed after its
+    /// direction this way to VoiceOver.
+    static func named(_ name: Text, _ number: Text) -> Text {
+        Text("\(name) \(number)", comment: "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. Also a speed after its direction, as VoiceOver reads a result in History, such as Download 412.3 megabits per second. The first placeholder is the name, the second the number with its unit.")
     }
 }
 

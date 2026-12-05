@@ -108,4 +108,21 @@ enum SampleTest: String {
         }
     }()
 }
+
+/// A store of the app's own in memory for this launch (spec 4), which leaves
+/// the store on the device as it was: for the interface tests and for
+/// screenshots. It is in the debug build only.
+enum SampleStore: String {
+    /// No result, with the launch argument `-store empty`.
+    case empty
+    /// The sample results, with the launch argument `-store samples`.
+    case samples
+
+    /// The store that the launch argument chooses, or nil for the store on
+    /// the device. Only the launch argument chooses it, as for `SampleTest`.
+    static var chosen: SampleStore? {
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        return (arguments["store"] as? String).flatMap(SampleStore.init)
+    }
+}
 #endif
