@@ -1,6 +1,5 @@
 import SwiftData
 import SwiftUI
-import TsubameEngine
 import UniformTypeIdentifiers
 
 /// What is done with every result kept (spec 3.5): Export Results…, which
@@ -15,13 +14,20 @@ import UniformTypeIdentifiers
 struct AllResults: Equatable {
     /// Whether any result is kept.
     let hasResults: Bool
-    /// Every result kept, as the export's file.
-    let file: ResultsFile
+    /// The store that keeps the results.
+    let store: ModelContainer
     fileprivate let requests: Requests
 
-    /// Asks before every result is deleted, saying how many there are.
+    /// Every result kept, as the export's file.
+    var file: ResultsFile {
+        ResultsFile(store: store)
+    }
+
+    /// Asks before every result is deleted, saying how many there are. The
+    /// results it counts are the ones that go: a test that ends while the
+    /// question is open keeps its result.
     func deleteAll() {
-        requests.deletion = (try? file.store.mainContext.fetchCount(FetchDescriptor<StoredResult>())) ?? 0
+        requests.deletion = (try? store.mainContext.fetchIdentifiers(FetchDescriptor<StoredResult>())).map(Set.init) ?? []
     }
 
     #if os(macOS)
@@ -32,14 +38,14 @@ struct AllResults: Equatable {
     #endif
 
     static func == (a: AllResults, b: AllResults) -> Bool {
-        a.hasResults == b.hasResults && a.requests === b.requests && a.file.store === b.file.store
+        a.hasResults == b.hasResults && a.requests === b.requests && a.store === b.store
     }
 
     /// What the window has been asked to present.
     @Observable fileprivate final class Requests {
-        /// How many results the question before Delete All counts, while it
+        /// The results that the question before Delete All counts, while it
         /// is asked.
-        var deletion: Int?
+        var deletion: Set<PersistentIdentifier>?
         var exports = false
         var exportFailed = false
     }
@@ -69,19 +75,19 @@ private struct AllResultsHost: ViewModifier {
 
     func body(content: Content) -> some View {
         @Bindable var requests = requests
-        let actions = AllResults(hasResults: !anyResult.isEmpty, file: ResultsFile(store: store.container), requests: requests)
+        let actions = AllResults(hasResults: !anyResult.isEmpty, store: store.container, requests: requests)
         content
             .environment(\.allResults, actions)
-            .alert(Text("Delete All Results?", comment: "The title of the question before every result kept is deleted."), isPresented: isAsking, presenting: requests.deletion) { _ in
+            .alert(Text("Delete All Results?", comment: "The title of the question before every result kept is deleted."), isPresented: isAsking, presenting: requests.deletion) { counted in
                 Button(role: .destructive) {
                     // A result that cannot be deleted stays, and so does its
                     // row: what the list shows is what is kept.
-                    try? store.deleteAllResults()
+                    try? store.deleteResults(counted)
                 } label: {
                     Text("Delete All Results", comment: "The button in the question before every result kept is deleted, which deletes them.")
                 }
-            } message: { count in
-                Text("\(count) results on this device will be deleted, and can't be brought back.", comment: "The message of the question before every result kept is deleted. The number is how many results there are.")
+            } message: { counted in
+                Text("\(counted.count) results on this device will be deleted, and can't be brought back.", comment: "The message of the question before every result kept is deleted. The number is how many results there are.")
             }
             #if os(macOS)
             .focusedSceneValue(\.allResults, actions)
@@ -116,44 +122,6 @@ extension FetchDescriptor<StoredResult> {
         descriptor.fetchLimit = 1
         return descriptor
     }
-}
-
-extension ModelContext {
-    /// Deletes a result kept in History for good, with what it measured. If
-    /// it cannot be deleted, it stays.
-    func deleteResult(_ result: StoredResult) throws {
-        delete(result)
-        try saveOrRollBack()
-    }
-
-    /// Deletes every result kept in History for good, with what they
-    /// measured. If they cannot be deleted, they stay.
-    func deleteAllResults() throws {
-        for result in try fetch(FetchDescriptor<StoredResult>()) {
-            delete(result)
-        }
-        try saveOrRollBack()
-    }
-
-    private func saveOrRollBack() throws {
-        do {
-            try save()
-        } catch {
-            rollback()
-            throw error
-        }
-    }
-
-    #if DEBUG
-    /// Keeps the sample results (spec 4), for judging History without
-    /// running tests: History's menu offers them in the debug build.
-    func keepSampleResults() throws {
-        for sample in try ResultsExport.samples().results {
-            insert(StoredResult(sample.test, connection: sample.connection))
-        }
-        try saveOrRollBack()
-    }
-    #endif
 }
 
 #if os(macOS)

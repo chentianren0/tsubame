@@ -32,6 +32,9 @@ struct ResultPage: View {
     @State private var openReadings: Metric?
     /// Where the evidence's sheet begins in the window, where it is a sheet.
     @State private var sheetTop: CGFloat = .infinity
+    /// Whether the host has room beside the page for the evidence as a
+    /// column. A host that takes the room away closes the evidence.
+    @Environment(\.roomForEvidence) private var roomForEvidence
 
     #if os(macOS)
     private let isSheet = false
@@ -138,6 +141,13 @@ struct ResultPage: View {
                 }
             }
         }
+        .onChange(of: roomForEvidence) { _, hasRoom in
+            if !hasRoom && !isSheet {
+                withAnimation(.smooth(duration: 0.3)) {
+                    showsEvidence = false
+                }
+            }
+        }
         // The page is read: it follows the text size up to the third
         // accessibility size (spec 3.6). The speeds keep their size.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -185,9 +195,16 @@ struct ResultPage: View {
     private static let sectionGap: CGFloat = 36
     /// The width of the inspector beside the page, where it is a column.
     private static let inspectorWidth: CGFloat = 340
-    /// The least width of the page beside the inspector: that of the Mac's
-    /// main window at its narrowest.
-    private static let leastWidth: CGFloat = 340
+    /// The least width of the page, beside the inspector too: that of the
+    /// Mac's main window at its narrowest.
+    static let leastWidth: CGFloat = 340
+}
+
+extension EnvironmentValues {
+    /// Whether a host has room beside a result's page for its evidence as a
+    /// column. History takes the room away when the person brings its list
+    /// back where the list, the page and the evidence don't fit side by side.
+    @Entry var roomForEvidence = true
 }
 
 /// The least width that a view needs, such as a result's page with its

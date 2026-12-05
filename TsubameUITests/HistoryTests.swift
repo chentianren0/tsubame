@@ -18,14 +18,18 @@ extension InterfaceTests {
         }
 
         @Test func aResultOpensFromHistoryAndShowsItsSpeeds() {
-            press(place("History"))
+            press(app.place("History"))
             let result = row("Download 625.7")
             press(result)
 
-            // The page, with the result's two speeds. The Mac gives a
-            // readout's value to VoiceOver as a description, which a test
-            // cannot read, so the speeds are read on iPhone and iPad only.
-            #expect(app.buttons["Download"].waitForExistence(timeout: 5))
+            // That result's page: its server and connection below its title,
+            // which no other sample shares, and which the row says with
+            // commas. In a wide window the newest result's page stood there
+            // before.
+            #expect(element(containing: "nas.local · Wi-Fi").waitForExistence(timeout: 5))
+            // Its two speeds. The Mac gives a readout's value to VoiceOver as
+            // a description, which a test cannot read, so the speeds are read
+            // on iPhone and iPad only.
             #if !os(macOS)
             #expect(value(of: "Download").contains("625.7"))
             #expect(value(of: "Upload").contains("505.8"))
@@ -40,7 +44,7 @@ extension InterfaceTests {
         }
 
         @Test func aDeleteTakesThatResultAndDeleteAllTakesEveryResult() {
-            press(place("History"))
+            press(app.place("History"))
 
             // The third result, between two others: on the Mac with the
             // Delete key, once it is chosen and shown beside the list; on
@@ -74,15 +78,10 @@ extension InterfaceTests {
             app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
         }
 
-        /// The tab of a place: in the tab bar on iPhone, in the floating tab
-        /// bar on iPad, whose items are cells and in no tab bar, and in the
-        /// window's toolbar on the Mac.
-        private func place(_ title: String) -> XCUIElement {
-            #if os(macOS)
-            app.tabs[title]
-            #else
-            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
-            #endif
+        /// The element whose text contains the text: its label on iPhone and
+        /// iPad, its value on the Mac.
+        private func element(containing text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch
         }
 
         /// What a readout of the page says as its value: its number.

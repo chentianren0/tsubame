@@ -34,16 +34,24 @@ struct DeletingResultsTests {
         #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredTestResult>()) == expected.count)
     }
 
-    @Test func deletingAllResultsLeavesNoReadings() throws {
+    /// Delete All deletes the results its question counted, with their
+    /// readings: a test that ends while the question is open keeps its
+    /// result, which the question did not count.
+    @Test func deleteAllTakesWhatItCountedWithTheirReadings() throws {
         let store = try SampleFileStore(samples)
         defer { store.remove() }
 
         let history = try store.container()
-        try history.mainContext.deleteAllResults()
+        let counted = Set(try history.mainContext.fetchIdentifiers(FetchDescriptor<StoredResult>()))
+        let late = samples[0]
+        history.mainContext.insert(StoredResult(late.test, connection: late.connection))
+        try history.mainContext.save()
+        try history.mainContext.deleteResults(counted)
 
         let reader = try store.container()
-        #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredResult>()) == 0)
-        #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredTestResult>()) == 0)
+        #expect(counted.count == samples.count)
+        #expect(try reader.mainContext.fetch(Self.newestFirst).map(\.result) == [late.test])
+        #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredTestResult>()) == 1)
     }
 
     private static let newestFirst = FetchDescriptor<StoredResult>(sortBy: [SortDescriptor(\.date, order: .reverse)])

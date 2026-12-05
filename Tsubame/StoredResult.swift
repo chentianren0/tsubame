@@ -58,6 +58,36 @@ final class StoredResult {
     }
 }
 
+extension ModelContext {
+    /// Deletes a result kept in History for good, with what it measured. If
+    /// it cannot be deleted, it stays.
+    func deleteResult(_ result: StoredResult) throws {
+        delete(result)
+        try saveOrRollBack()
+    }
+
+    /// Deletes these results for good, with what they measured: the ones that
+    /// Delete All counted. A result kept since stays. If they cannot be
+    /// deleted, they stay.
+    func deleteResults(_ counted: Set<PersistentIdentifier>) throws {
+        // Each one is deleted, as one result is, so that its readings go
+        // with it.
+        for result in try fetch(FetchDescriptor<StoredResult>()) where counted.contains(result.persistentModelID) {
+            delete(result)
+        }
+        try saveOrRollBack()
+    }
+
+    private func saveOrRollBack() throws {
+        do {
+            try save()
+        } catch {
+            rollback()
+            throw error
+        }
+    }
+}
+
 /// The engine's result of a test kept in History, in its own `Codable` form,
 /// as JSON. Only its `StoredResult` refers to it.
 @Model

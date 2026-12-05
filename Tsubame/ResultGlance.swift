@@ -99,9 +99,9 @@ private struct GlanceSpeed: View {
             Image(systemName: direction.symbol)
                 .font(.subheadline.weight(.semibold))
                 .imageScale(.small)
-                .foregroundStyle(direction.color)
+                .foregroundStyle(DirectionStyle(color: direction.color))
             ZStack(alignment: .trailing) {
-                // Five digits with a decimal, such as 888.8: what most speeds
+                // Four digits with a decimal, such as 888.8: what most speeds
                 // take. A speed of 1,000 Mbps or more has no decimal.
                 Text(verbatim: "888.8")
                     .hidden()
@@ -116,5 +116,16 @@ private struct GlanceSpeed: View {
             return Text(verbatim: "—").foregroundStyle(.secondary)
         }
         return Text(value, format: Metric.speedFormat(value))
+    }
+}
+
+/// A direction's colour, or the system's monochrome style on a prominent
+/// background, such as a chosen row on the Mac, whose highlight is the
+/// download's blue.
+private nonisolated struct DirectionStyle: ShapeStyle {
+    let color: Color
+
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        environment.backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
     }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import XCUIAutomation
 
@@ -19,6 +20,19 @@ extension XCUIApplication {
     /// The app, shared by every interface test, so that each test can quit it
     /// when it ends.
     @MainActor static let tsubame = XCUIApplication()
+}
+
+extension XCUIApplication {
+    /// The tab of a place: in the tab bar on iPhone, in the floating tab bar
+    /// on iPad, whose items are cells in no tab bar, and in the window's
+    /// toolbar on the Mac.
+    func place(_ title: String) -> XCUIElement {
+        #if os(macOS)
+        tabs[title]
+        #else
+        descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
+        #endif
+    }
 }
 
 /// Quits the app when each test of the suite ends. Being recursive, it reaches

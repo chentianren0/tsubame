@@ -56,22 +56,12 @@ extension InterfaceTests {
         @Test func aTestRunsOnInHistory() async throws {
             press(app.buttons["Start"])
             #expect(app.buttons["Stop"].waitForExistence(timeout: 5))
-            press(place("History"))
+            press(app.place("History"))
             // The classic sample takes 17 seconds.
             try await Task.sleep(for: .seconds(20))
-            press(place("Test"))
+            press(app.place("Test"))
             #expect(app.buttons["Start"].waitForExistence(timeout: 5))
             #expect(idleNumbers.waitForExistence(timeout: 5))
-        }
-
-        /// The tab of a place: in the tab bar on iPhone and iPad, and in the
-        /// window's toolbar on the Mac, where the system gives it as a tab.
-        private func place(_ title: String) -> XCUIElement {
-            #if os(macOS)
-            app.tabs[title]
-            #else
-            app.tabBars.buttons[title]
-            #endif
         }
 
         /// The row of a result's idle numbers.

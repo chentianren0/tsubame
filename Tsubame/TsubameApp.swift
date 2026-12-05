@@ -15,13 +15,16 @@ struct TsubameApp: App {
     #endif
 
     init() {
+        // The debug build can open a store of its own in memory instead
+        // (`SampleStore`).
         #if DEBUG
         let sampleStore = SampleStore.chosen
+        let inMemory = sampleStore != nil
         #else
-        let sampleStore: SampleStore? = nil
+        let inMemory = false
         #endif
         do {
-            store = try ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: sampleStore != nil, cloudKitDatabase: .none))
+            store = try ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
             #if DEBUG
             if sampleStore == .samples {
                 try store.mainContext.keepSampleResults()

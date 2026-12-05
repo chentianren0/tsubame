@@ -13,10 +13,16 @@ import SwiftUI
 /// opens. Where the window is narrow, as on iPhone, they are a stack, and a
 /// result's page grows out of its row and closes back into it. A split view
 /// that collapses into a stack pushes its page without the system's zoom, so
-/// History holds the stack itself, as the Test screen does. Where the list,
-/// the page and the evidence don't fit side by side, as on an upright iPad,
-/// the list gives way while the evidence is open. The Mac's window is kept
-/// wide enough for all three instead.
+/// History holds the stack itself, as the Test screen does.
+///
+/// In the split view the list is the system's sidebar, and the system's
+/// sidebar button is always there. The list stands beside the page where the
+/// window has room for both, and for the page's evidence while it is open,
+/// and gives way where it hasn't, as on an upright iPad with the evidence
+/// open; the sidebar button brings it back. History doesn't resize the
+/// window for the evidence: on the Mac it asks the window only for the list
+/// beside a page, and the evidence asks for its own room, as on the Test
+/// screen.
 ///
 /// A result is deleted by a swipe, by its context menu, or on the Mac with
 /// the Delete key. A shown result that is deleted leaves the screen: in a
@@ -38,12 +44,19 @@ struct HistoryScreen: View {
     @State private var chosen: PersistentIdentifier?
     /// Where a result's page grows out of its row, and returns into it.
     @Namespace private var zoom
+    /// Whether the split view shows the list: History's choice when the list
+    /// starts or stops fitting, the person's with the sidebar button.
+    @State private var columns = NavigationSplitViewVisibility.all
     /// The width of History, of the list beside the result in a wide window,
-    /// and the least width that the shown page needs: more while its evidence
-    /// stands beside it.
-    @State private var width: CGFloat = 0
+    /// and the least width that the shown page asks for: more while its
+    /// evidence stands beside it.
+    @State private var width = CGFloat.infinity
     @State private var listWidth: CGFloat = 300
     @State private var pageWidth: CGFloat = 0
+    /// The day the headings are written on. When it changes, at midnight or
+    /// as the device wakes on a later day, the list is drawn anew, so that
+    /// yesterday's Today says Yesterday.
+    @State private var today = Calendar.current.startOfDay(for: .now)
 
     #if os(macOS)
     private let isNarrow = false
@@ -75,13 +88,15 @@ struct HistoryScreen: View {
                         }
                 }
             } else {
-                NavigationSplitView(columnVisibility: .constant(listGivesWay ? .detailOnly : .all)) {
+                NavigationSplitView(columnVisibility: $columns) {
                     list
                 } detail: {
                     page(chosen)
+                        .environment(\.roomForEvidence, !listCrowdsEvidence)
                         .onPreferenceChange(LeastWidth.self) { least in
                             withAnimation {
                                 pageWidth = least
+                                fitColumns()
                             }
                         }
                 }
@@ -91,9 +106,10 @@ struct HistoryScreen: View {
                     proxy.size.width
                 } action: { width in
                     self.width = width
+                    fitColumns()
                 }
                 #if os(macOS)
-                .keepsWindowWide(besideList: listWidth)
+                .asksWindowForList(listWidth)
                 #endif
             }
         }
@@ -106,6 +122,11 @@ struct HistoryScreen: View {
         .onChange(of: isNarrow) {
             let ids = results.map(\.persistentModelID)
             keepChoice(among: ids, after: ids)
+        }
+        .task {
+            for await _ in NotificationCenter.default.messages(of: Calendar.self, for: .calendarDayChanged) {
+                today = Calendar.current.startOfDay(for: .now)
+            }
         }
     }
 
@@ -132,10 +153,8 @@ struct HistoryScreen: View {
                 }
             }
         }
+        .id(today)
         .navigationTitle(Text(Place.history.title))
-        // In a wide window the list stands beside the result, and gives way
-        // only to the result's evidence.
-        .toolbar(removing: .sidebarToggle)
         .toolbar {
             HistoryMenu()
         }
@@ -167,15 +186,25 @@ struct HistoryScreen: View {
         }
     }
 
-    /// Whether the list gives way to the shown result: while its evidence is
-    /// open, in a window too narrow for the list beside the page and the
-    /// evidence, as on an upright iPad. The Mac's window grows instead.
-    private var listGivesWay: Bool {
-        #if os(macOS)
-        false
-        #else
-        width < listWidth + pageWidth
-        #endif
+    /// Whether the list fits beside the shown page, which asks for its least
+    /// width, and for room for its evidence while it is open.
+    private var listFits: Bool {
+        width >= listWidth + max(ResultPage.leastWidth, pageWidth)
+    }
+
+    /// Shows the list where it fits and folds it where it doesn't, as the
+    /// window or the page's needs change. In between, the sidebar button is
+    /// the person's.
+    private func fitColumns() {
+        columns = listFits ? .all : .detailOnly
+    }
+
+    /// Whether the person brought the list back with the sidebar button
+    /// where it doesn't fit beside the page and its evidence. Beside the page
+    /// there is then room for one of the two, and the one opened last stays:
+    /// the evidence closes.
+    private var listCrowdsEvidence: Bool {
+        columns != .detailOnly && !listFits
     }
 
     /// The choice of the list, in a wide window. A result stays chosen: a
@@ -350,7 +379,9 @@ private struct HistoryMenu: View {
         }
         #else
         if let all {
-            ShareLink(item: all.file, preview: SharePreview(ResultsFile.name)) {
+            // The file's preview has the symbol of a document: without one,
+            // the share sheet draws an empty grid.
+            ShareLink(item: all.file, preview: SharePreview(ResultsFile.name, icon: Image(systemName: "doc.text"))) {
                 label
             }
         }
@@ -360,23 +391,16 @@ private struct HistoryMenu: View {
 
 #if os(macOS)
 extension View {
-    /// Keeps the Mac's window wide enough for the list and the result side
-    /// by side, and for the result's evidence beside them when it is open:
-    /// the Mac's split view does not become a stack in a narrow window. What
-    /// the result's page needs, it needs beside the list.
-    fileprivate func keepsWindowWide(besideList listWidth: CGFloat) -> some View {
+    /// Asks the Mac's window for room for the list beside a page: the Mac's
+    /// split view never becomes a stack. A page's evidence asks for its own
+    /// room, and the list gives way to it rather than widen the window.
+    fileprivate func asksWindowForList(_ listWidth: CGFloat) -> some View {
         transformPreference(LeastWidth.self) { width in
-            width = max(HistoryScreen.wideWidth, listWidth + width)
+            width = max(width, listWidth + ResultPage.leastWidth)
         }
     }
 }
 #endif
-
-extension HistoryScreen {
-    /// The width from which a window is wide: the list and the result then
-    /// stand side by side.
-    static let wideWidth: CGFloat = 700
-}
 
 #if DEBUG
 #Preview("Sample results") {
