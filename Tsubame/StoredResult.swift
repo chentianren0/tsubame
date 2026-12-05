@@ -41,8 +41,9 @@ nonisolated final class StoredResult {
 
     /// What the test measured, in a model of its own. History's query
     /// fetches every column of this model, and a related model is read only
-    /// when it is used, so the list never reads a result's readings.
-    @Relationship(deleteRule: .cascade) private var measured: StoredTestResult
+    /// when it is used, so the list never reads a result's readings. The
+    /// export fetches it with the result.
+    @Relationship(deleteRule: .cascade) private(set) var measured: StoredTestResult
 
     init(_ result: TestResult, connection: ConnectionKind?) {
         date = result.date

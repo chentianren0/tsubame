@@ -50,10 +50,11 @@ nonisolated struct ResultsExport: Decodable {
 
     /// Writes every test kept in the store to a file in this form.
     ///
-    /// The results are read a few at a time, each few in a context of its own
-    /// that lets go of their readings, and each is written as it is read: a
-    /// result of Apple's test holds thousands of readings, and neither the
-    /// file nor every result's readings are held at once.
+    /// The results are read a batch at a time, each batch in a context of its
+    /// own that lets go of their readings, and each is written as it is read:
+    /// a result of Apple's test holds thousands of readings, and neither the
+    /// file nor every result's readings are held at once. A cancelled task
+    /// stops between batches.
     static func write(_ store: ModelContainer, to url: URL) throws {
         guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
             throw CocoaError(.fileWriteUnknown)
@@ -62,41 +63,52 @@ nonisolated struct ResultsExport: Decodable {
         defer { try? file.close() }
         let encoder = encoder
         var isFirst = true
-        func write(_ text: String) throws {
+        func append(_ text: String) throws {
             try file.write(contentsOf: Data(text.utf8))
         }
-        func write(entry: some Encodable) throws {
+        func append(entry: some Encodable) throws {
             if !isFirst {
-                try write(",")
+                try append(",")
             }
             try file.write(contentsOf: encoder.encode(entry))
             isFirst = false
         }
 
         // The keys in the order that sorting gives them.
-        try write(#"{"failedTests":["#)
+        try append(#"{"failedTests":["#)
         for failure in try ModelContext(store).fetch(FetchDescriptor<StoredFailure>(sortBy: [SortDescriptor(\.date)])) {
-            try write(entry: FailedTest(failure))
+            try append(entry: FailedTest(failure))
         }
-        try write(#"],"results":["#)
+        try append(#"],"results":["#)
         isFirst = true
         var oldestFirst = FetchDescriptor<StoredResult>(sortBy: [SortDescriptor(\.date)])
         // A new context has no unsaved changes, but sorted identifiers are
         // fetched only when it is told not to look for them.
         oldestFirst.includePendingChanges = false
         let identifiers = try ModelContext(store).fetchIdentifiers(oldestFirst)
-        for start in stride(from: 0, to: identifiers.count, by: 20) {
+        for start in stride(from: 0, to: identifiers.count, by: resultsPerBatch) {
             try Task.checkCancellation()
-            let few = Array(identifiers[start..<min(start + 20, identifiers.count)])
+            let batch = Array(identifiers[start..<min(start + resultsPerBatch, identifiers.count)])
+            var descriptor = FetchDescriptor<StoredResult>(predicate: #Predicate { batch.contains($0.persistentModelID) }, sortBy: [SortDescriptor(\.date)])
+            // The readings come in the same fetch: read later, those of a
+            // result deleted meanwhile, in History or by Clear History, would
+            // no longer be there, and SwiftData stops the app. A result
+            // deleted before its batch is fetched is simply not in it.
+            descriptor.relationshipKeyPathsForPrefetching = [\.measured]
+            // The decoded readings and the encoded text of a batch are let go
+            // of before the next one, so that memory stays flat.
             try autoreleasepool {
-                let results = try ModelContext(store).fetch(FetchDescriptor<StoredResult>(predicate: #Predicate { few.contains($0.persistentModelID) }, sortBy: [SortDescriptor(\.date)]))
-                for result in results {
-                    try write(entry: Entry(connection: result.connection, test: result.result))
+                for result in try ModelContext(store).fetch(descriptor) {
+                    try append(entry: Entry(connection: result.connection, test: result.result))
                 }
             }
         }
-        try write(#"],"version":\#(currentVersion)}"#)
+        try append(#"],"version":\#(currentVersion)}"#)
     }
+
+    /// How many results the export reads at a time: twenty results of
+    /// Apple's test are about 3 MB of JSON, and each batch is one query.
+    static let resultsPerBatch = 20
 
     private static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
@@ -134,13 +146,15 @@ nonisolated struct ResultsFile: Transferable, Identifiable {
     }
 
     /// Writes every test kept, away from the main actor. A cancelled task
-    /// stops between results, and leaves no file.
+    /// stops between batches of results, and leaves no file.
     @concurrent static func write(_ store: ModelContainer) async throws -> ResultsFile {
         remove()
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let url = folder.appending(path: "\(name).json")
             try ResultsExport.write(store, to: url)
+            // Cancelled during the last batch, it gives no file either.
+            try Task.checkCancellation()
             return ResultsFile(url: url)
         } catch {
             remove()

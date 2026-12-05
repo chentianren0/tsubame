@@ -65,15 +65,17 @@ struct AllResults: Equatable {
         /// The writing of the export's file, while it runs.
         var writing: Task<Void, Never>?
         /// The export's file, while the share sheet or the save panel has it.
-        var written: ResultsFile?
-        var exportFailed = false
-
-        /// Ends the export: the file goes, and so does the share sheet or
-        /// the save panel, if it is still there.
-        func finishExport() {
-            written = nil
-            ResultsFile.remove()
+        /// The file is removed when they let it go: when this is cleared,
+        /// before another export can begin.
+        var written: ResultsFile? {
+            didSet {
+                if written == nil {
+                    ResultsFile.remove()
+                }
+            }
         }
+        /// Whether the export's file could not be written or saved.
+        var exportFailed = false
     }
 
     static let exportTitle = LocalizedStringResource("Export Results…", comment: "Gives every result and failed test kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu.")
@@ -130,25 +132,23 @@ private struct AllResultsHost: ViewModifier {
             #if os(macOS)
             .focusedSceneValue(\.allResults, actions)
             .fileExporter(isPresented: isSaving, item: requests.written, contentTypes: [.json], defaultFilename: ResultsFile.name) { outcome in
-                requests.finishExport()
+                requests.written = nil
                 if case .failure = outcome {
                     requests.exportFailed = true
                 }
             } onCancellation: {
-                requests.finishExport()
+                requests.written = nil
             }
             #else
-            .sheet(item: $requests.written, onDismiss: ResultsFile.remove) { file in
+            .sheet(item: $requests.written) { file in
                 ShareSheet(file: file)
                     .ignoresSafeArea()
                     .presentationDetents([.medium, .large])
             }
             #endif
-            .alert(Text("Couldn't Export Results", comment: "The title of the alert shown when the file of exported results cannot be written."), isPresented: $requests.exportFailed) {
+            .alert(Text("Couldn't Export Results", comment: "The title of the alert shown when the file of exported results cannot be written, or on the Mac saved."), isPresented: $requests.exportFailed) {
             } message: {
-                #if os(macOS)
-                Text("Try again, or choose another place for the file.", comment: "The message of the alert shown on the Mac when the file of exported results cannot be written.")
-                #endif
+                Text("Try again.", comment: "The message of the alert shown when the file of exported results cannot be written, or on the Mac saved.")
             }
     }
 

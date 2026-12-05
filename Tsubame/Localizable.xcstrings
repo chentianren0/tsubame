@@ -314,7 +314,7 @@
       "comment" : "The button at the bottom of the welcome on the app's first launch, which closes it and leads to the Test screen."
     },
     "Couldn't Export Results" : {
-      "comment" : "The title of the alert shown when the file of exported results cannot be written."
+      "comment" : "The title of the alert shown when the file of exported results cannot be written, or on the Mac saved."
     },
     "Couldn't Reach the Server" : {
       "comment" : "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
@@ -635,8 +635,8 @@
     "TLS Handshake per Round Trip" : {
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
-    "Try again, or choose another place for the file." : {
-      "comment" : "The message of the alert shown on the Mac when the file of exported results cannot be written."
+    "Try again." : {
+      "comment" : "The message of the alert shown when the file of exported results cannot be written, or on the Mac saved."
     },
     "Trying the server…" : {
       "comment" : "On the page that adds or edits a server: shown while the app makes one request to the server, before keeping it. Cancel stops it."

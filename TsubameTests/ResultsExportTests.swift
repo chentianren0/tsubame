@@ -123,4 +123,31 @@ struct ResultsExportTests {
             """.utf8)) as? NSDictionary
         #expect(exported == expected)
     }
+
+    /// The export reads the results a batch at a time. Across batches each
+    /// result comes out once, oldest first, whatever order they were kept in.
+    @Test func exportHoldsEachResultOnceOldestFirstAcrossBatches() throws {
+        let store = try ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let count = ResultsExport.resultsPerBatch * 2 + 1
+        let dates = (0..<count).map { Date(timeIntervalSince1970: 1_790_000_000 + Double($0) * 3600) }
+        // Kept out of date order: 0, 7, 14, … wrapping round, which visits
+        // each once since 7 shares no factor with the count.
+        for step in 0..<count {
+            let date = dates[step * 7 % count]
+            store.mainContext.insert(StoredResult(TestResult(server: .apple, date: date, duration: 30, bytesSent: 0, bytesReceived: 0, metrics: [:]), connection: nil))
+        }
+        try store.mainContext.save()
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try ResultsExport.write(store, to: file)
+
+        let exported = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let results = try #require(exported["results"] as? [[String: Any]])
+        let iso8601 = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        let exportedDates = try results.map { entry in
+            let test = try #require(entry["test"] as? [String: Any])
+            return try iso8601.parse(try #require(test["date"] as? String))
+        }
+        #expect(exportedDates == dates)
+    }
 }
