@@ -69,6 +69,15 @@ struct ResultPage: View {
             .frame(maxWidth: .infinity)
         }
         .modifier(SheetClearance(choice: isSheet ? shownChoice : nil, sheetTop: sheetTop))
+        #if !os(macOS)
+        // At the sheet's half height, a swipe from the screen's edge starts
+        // here, beside the sheet.
+        .swipeBackFromReadings(isActive: isSheet && showsEvidence && openReadings != nil) {
+            withAnimation(Evidence.slide) {
+                openReadings = nil
+            }
+        }
+        #endif
         .navigationTitle(Text(result.dateTitle))
         .navigationSubtitle(subtitle)
         #if !os(macOS)

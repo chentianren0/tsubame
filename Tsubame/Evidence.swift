@@ -15,9 +15,10 @@ import TsubameEngine
 /// every reading the test took is one step away (spec 3.5 and 3.6).
 ///
 /// The page of readings takes the evidence's place, in the sheet as in the
-/// column, and a button leads back. The evidence does this itself: the result's
-/// page is in a navigation stack already, and on the Mac a stack inside its
-/// inspector pushes onto that one, over the whole window.
+/// column. A button that names the number leads back, and on iPhone so does
+/// the swipe from the screen's leading edge. The evidence does this itself:
+/// the result's page is in a navigation stack already, and on the Mac a stack
+/// inside its inspector pushes onto that one, over the whole window.
 struct Evidence: View {
     let metric: Metric
     let result: TestResult
@@ -29,29 +30,51 @@ struct Evidence: View {
     /// beside the page, which the page's toolbar closes.
     let close: (() -> Void)?
 
+    /// Where VoiceOver's focus goes as the evidence changes page, as a
+    /// navigation stack would put it: on the page of readings once it is in,
+    /// and back on the line that opened it.
+    @AccessibilityFocusState private var focus: ReadingsFocus?
+
     var body: some View {
         ZStack {
             // Hidden while readings are open, not removed, so that the way
-            // back finds the evidence where the reader left it.
-            NumberEvidence(metric: metric, result: result, close: close) { series in
-                openReadings = series
-            }
-            .offset(x: openReadings == nil ? 0 : -40)
-            .opacity(openReadings == nil ? 1 : 0)
-            .allowsHitTesting(openReadings == nil)
-            .accessibilityHidden(openReadings != nil)
+            // back finds the evidence where the reader left it. Out of reach
+            // of VoiceOver and of the keyboard meanwhile.
+            NumberEvidence(metric: metric, result: result, close: close, way: ReadingsWay(open: open, focus: $focus))
+                .offset(x: openReadings == nil ? 0 : -40)
+                .opacity(openReadings == nil ? 1 : 0)
+                .allowsHitTesting(openReadings == nil)
+                .accessibilityHidden(openReadings != nil)
+                .disabled(openReadings != nil)
 
             if let series = openReadings {
-                ReadingsPage(metric: series, readings: result.metrics[series]?.readings ?? [], number: metric, close: close) {
-                    openReadings = nil
-                }
-                // In from the trailing edge, and back out to it.
-                .transition(.asymmetric(insertion: .push(from: .trailing), removal: .push(from: .leading)))
+                ReadingsPage(metric: series, readings: result.metrics[series]?.readings ?? [], number: metric, close: close, focus: $focus, back: back)
+                    // In from the trailing edge, and back out to it.
+                    .transition(.asymmetric(insertion: .push(from: .trailing), removal: .push(from: .leading)))
             }
         }
         .clipped()
-        .animation(.smooth(duration: 0.35), value: openReadings)
     }
+
+    private func open(_ series: Metric) {
+        withAnimation(Self.slide) {
+            openReadings = series
+        } completion: {
+            focus = .page
+        }
+    }
+
+    private func back() {
+        guard let series = openReadings else { return }
+        withAnimation(Self.slide) {
+            openReadings = nil
+        } completion: {
+            focus = .line(series)
+        }
+    }
+
+    /// How the page of readings slides in and out.
+    static let slide = Animation.smooth(duration: 0.35)
 
     fileprivate static let margin: CGFloat = 20
     /// The space above the evidence's first line: more in the sheet, below
@@ -61,14 +84,28 @@ struct Evidence: View {
     }
 }
 
+/// Where VoiceOver's focus is put as the evidence changes page.
+private enum ReadingsFocus: Hashable {
+    /// The title of the page of readings.
+    case page
+    /// The line under the chart of a series, which opens its readings.
+    case line(Metric)
+}
+
+/// The way from the line under a chart to its readings: what opens them, and
+/// VoiceOver's focus, which comes back to the line.
+private struct ReadingsWay {
+    let open: (Metric) -> Void
+    let focus: AccessibilityFocusState<ReadingsFocus?>.Binding
+}
+
 /// The evidence of the number itself. Its header names the number and holds
 /// the sheet's close button.
 private struct NumberEvidence: View {
     let metric: Metric
     let result: TestResult
     let close: (() -> Void)?
-    /// Opens the readings of a series on their own page.
-    let open: (Metric) -> Void
+    let way: ReadingsWay
 
     var body: some View {
         ScrollView {
@@ -87,7 +124,7 @@ private struct NumberEvidence: View {
                         Note(Text("These are the readings of the ping, from which the jitter is worked out.", comment: "Above the chart in the evidence of the jitter, which has no readings of its own: the chart shows the readings of the ping, and the line below it opens them."))
                             .padding(.top, Self.gap)
                     }
-                    ReadingsSeries(metric: source.metric, readings: source.readings, height: .main, open: open)
+                    ReadingsSeries(metric: source.metric, readings: source.readings, height: .main, way: way)
                         .padding(.top, metric == .jitter ? 8 : Self.gap)
                 } else if measured?.value == nil {
                     Note(Text("The test measured this number but got no reading of it.", comment: "In the evidence of a number that a test measured but that has no value and no readings, such as a loaded ping whose requests all went unanswered."))
@@ -107,7 +144,7 @@ private struct NumberEvidence: View {
                             .padding(.top, 4)
                     }
                     ForEach(times, id: \.self) { time in
-                        TimeBehind(metric: time, measured: result.metrics[time], open: open)
+                        TimeBehind(metric: time, measured: result.metrics[time], way: way)
                             .padding(.top, Self.gap - 8)
                     }
                 }
@@ -182,13 +219,7 @@ private struct EvidenceHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    GroupLabel(group: metric.group)
-                    Text(metric.name)
-                        .font(.title3.weight(.semibold))
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                NumberTitle(metric: metric)
                 Spacer(minLength: 8)
                 if let close {
                     CloseButton(close: close)
@@ -209,69 +240,72 @@ private struct EvidenceHeader: View {
     }
 }
 
-/// The group of a number above its name, as a readout labels it: a
-/// direction with its arrow, or Idle.
-private struct GroupLabel: View {
-    let group: MetricGroup
+/// A number's name with its group above it, as a readout labels the group:
+/// a direction with its arrow, or Idle. It heads the evidence of a number and
+/// a page of readings.
+private struct NumberTitle: View {
+    let metric: Metric
 
     var body: some View {
-        if let direction = group.direction {
-            ReadoutLabel(direction: direction)
-        } else {
-            ReadoutLabel(group.title)
+        VStack(alignment: .leading, spacing: 2) {
+            if let direction = metric.group.direction {
+                ReadoutLabel(direction: direction)
+            } else {
+                ReadoutLabel(metric.group.title)
+            }
+            Text(metric.name)
+                .font(.title3.weight(.semibold))
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// The button that closes the evidence where it is a sheet.
+/// The button that closes the evidence where it is a sheet: a cross in a
+/// glass circle.
 private struct CloseButton: View {
     let close: () -> Void
 
     var body: some View {
-        RoundButton(Text("Close", comment: "The button that closes the evidence of a number, where it is a sheet over a result's page."), systemImage: "xmark", role: .close, action: close)
-    }
-}
-
-/// A round glass button at the top of the evidence, with an icon alone. Its
-/// icon has a square of its own, so that every such button is one size. Like
-/// the buttons of the system's bars, it stops growing with the text size
-/// before the accessibility sizes, and shows its name in the large content
-/// viewer instead.
-private struct RoundButton: View {
-    let title: Text
-    let systemImage: String
-    var role: ButtonRole?
-    let action: () -> Void
-
-    init(_ title: Text, systemImage: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.systemImage = systemImage
-        self.role = role
-        self.action = action
-    }
-
-    var body: some View {
-        Button(role: role, action: action) {
+        Button(role: .close, action: close) {
             Label {
-                title
+                Text("Close", comment: "The button that closes the evidence of a number, where it is a sheet over a result's page.")
             } icon: {
-                SquareIcon(systemName: systemImage)
+                SquareIcon(systemName: "xmark")
             }
             .labelStyle(.iconOnly)
         }
-        .buttonStyle(.glass)
         .buttonBorderShape(.circle)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityShowsLargeContentViewer()
-        #if os(macOS)
-        // The Mac's regular size is too small beside the window's toolbar.
-        .controlSize(.large)
-        #endif
+        .modifier(BarButton())
     }
 }
 
-/// A symbol in a square that grows with the text size, up to the size the
-/// round button stops at.
+/// The button at the top of a page of readings that leads back to the
+/// number's evidence. It names the number, so that on the Mac and the iPad
+/// it is not taken for the window's own back button beside it.
+private struct BackButton: View {
+    let number: Metric
+    let back: () -> Void
+
+    var body: some View {
+        Button(action: back) {
+            Label {
+                Text(number.name)
+            } icon: {
+                Image(systemName: "chevron.backward")
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .buttonBorderShape(.capsule)
+        .modifier(BarButton())
+        .accessibilityLabel(Text("Back to \(Text(number.name))", comment: "What VoiceOver reads of the button at the top of the list of readings in the evidence of a number, which shows the number's name and leads back to its evidence. The placeholder is the number's name, such as Responsiveness."))
+        .keyboardShortcut("[", modifiers: .command)
+    }
+}
+
+/// A symbol in a square of its own, so that a round button is a circle of one
+/// size whatever its symbol. The square grows with the text size, read inside
+/// the limit of the bar's buttons.
 private struct SquareIcon: View {
     let systemName: String
 
@@ -283,12 +317,30 @@ private struct SquareIcon: View {
     }
 }
 
+/// A glass button in the bar at the top of the evidence. Like the buttons of
+/// the system's bars, it stops growing with the text size before the
+/// accessibility sizes, and shows its name in the large content viewer
+/// instead.
+private struct BarButton: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.glass)
+            #if os(macOS)
+            // The Mac's regular size is too small beside the window's
+            // toolbar.
+            .controlSize(.large)
+            #endif
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityShowsLargeContentViewer()
+    }
+}
+
 /// A time behind a responsiveness or the idle delay: its name and its value,
 /// its sentence, and its readings.
 private struct TimeBehind: View {
     let metric: Metric
     let measured: MetricResult?
-    let open: (Metric) -> Void
+    let way: ReadingsWay
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -298,7 +350,7 @@ private struct TimeBehind: View {
             }
             Note(Text(metric.sentence))
             if let readings = measured?.readings, !readings.isEmpty {
-                ReadingsSeries(metric: metric, readings: readings, height: .time, open: open)
+                ReadingsSeries(metric: metric, readings: readings, height: .time, way: way)
                     .padding(.top, 8)
             }
         }
@@ -346,7 +398,7 @@ private struct ReadingsSeries: View {
     let metric: Metric
     let readings: [Reading]
     let height: ReadingsChart.Height
-    let open: (Metric) -> Void
+    let way: ReadingsWay
 
     var body: some View {
         if let summary = ReadingsSummary(readings) {
@@ -354,9 +406,7 @@ private struct ReadingsSeries: View {
                 if readings.count >= ReadingsChart.leastReadings {
                     ReadingsChart(metric: metric, readings: readings, summary: summary, height: height)
                 }
-                ReadingsLink(metric: metric, summary: summary) {
-                    open(metric)
-                }
+                ReadingsLink(metric: metric, summary: summary, way: way)
             }
         }
     }
@@ -393,12 +443,14 @@ private struct ReadingsSummary {
 private struct ReadingsLink: View {
     let metric: Metric
     let summary: ReadingsSummary
-    let open: () -> Void
+    let way: ReadingsWay
 
     var body: some View {
-        Button(action: open) {
+        Button {
+            way.open(metric)
+        } label: {
             // The chevron follows the last word, also when the line wraps.
-            Text("\(summary.countText) · \(metric.rangeText(summary.values))\u{00A0}\(chevron)", comment: "The line below the chart of a number's readings, or of a time behind it, in its evidence, which opens the list of the readings: their count, from the lowest to the highest value, and a chevron, as in 494 readings · 22 to 81 ms ›.")
+            Text("\(summary.countText) · \(metric.rangeText(summary.values))\u{00A0}\(chevron)", comment: "The line below the chart of a number's readings, or of a time behind it, in its evidence, which opens the list of the readings: their count, from the lowest to the highest value, and a chevron, as in 494 readings · 22 to 81 ms ›. The space before the chevron is a no-break space, which keeps the chevron with the last word when the line wraps.")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 // Close below its chart, which it belongs to: the rest of
@@ -411,6 +463,7 @@ private struct ReadingsLink: View {
         .accessibilityLabel(summary.countText)
         .accessibilityValue(metric.spokenRangeText(summary.values))
         .accessibilityHint(Text("Lists each reading with its time.", comment: "What VoiceOver says of the line below a chart of readings in the evidence of a number: it opens the list of the readings, each with its time since the test started."))
+        .accessibilityFocused(way.focus, equals: .line(metric))
     }
 
     private var chevron: Text {
@@ -431,18 +484,14 @@ private struct ReadingsPage: View {
     /// The number whose evidence the page was opened from.
     let number: Metric
     let close: (() -> Void)?
+    let focus: AccessibilityFocusState<ReadingsFocus?>.Binding
     let back: () -> Void
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    GroupLabel(group: metric.group)
-                    Text(metric.name)
-                        .font(.title3.weight(.semibold))
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                NumberTitle(metric: metric)
+                    .accessibilityFocused(focus, equals: .page)
                 if let summary = ReadingsSummary(readings) {
                     Text.dotted(summary.countText, metric.rangeText(summary.values))
                         .font(.subheadline.weight(.medium))
@@ -464,8 +513,7 @@ private struct ReadingsPage: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .safeAreaBar(edge: .top) {
             HStack {
-                RoundButton(Text("Back to \(Text(number.name))", comment: "The button at the top of the list of readings in the evidence of a number that leads back to the number's evidence, as VoiceOver reads it. The placeholder is the number's name, such as Responsiveness."), systemImage: "chevron.backward", action: back)
-                    .keyboardShortcut("[", modifiers: .command)
+                BackButton(number: number, back: back)
                 Spacer()
                 if let close {
                     CloseButton(close: close)
@@ -476,8 +524,43 @@ private struct ReadingsPage: View {
         }
         // VoiceOver's gesture for going back.
         .accessibilityAction(.escape, back)
+        #if !os(macOS)
+        // At the sheet's full height, a swipe from the screen's edge starts
+        // on the sheet.
+        .swipeBackFromReadings(isActive: close != nil, back: back)
+        #endif
     }
 }
+
+#if !os(macOS)
+extension View {
+    /// Where the evidence is a sheet, the swipe from the screen's leading
+    /// edge goes back from a page of readings to the number's evidence, as in
+    /// a navigation stack. At the sheet's half height the sheet stands clear
+    /// of the screen's edge, so the swipe starts on the result's page, whose
+    /// own navigation stack would take it and close the sheet; at its full
+    /// height the swipe starts on the sheet. A strip along the leading edge
+    /// of each takes it first.
+    func swipeBackFromReadings(isActive: Bool, back: @escaping () -> Void) -> some View {
+        overlay(alignment: .leading) {
+            if isActive {
+                Color.clear
+                    .frame(width: 20)
+                    .contentShape(.rect)
+                    .highPriorityGesture(
+                        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                            .onEnded { drag in
+                                if drag.translation.width > 40, abs(drag.translation.height) < drag.translation.width {
+                                    back()
+                                }
+                            }
+                    )
+                    .ignoresSafeArea()
+            }
+        }
+    }
+}
+#endif
 
 /// One reading: its time since the test started, and its value.
 private struct ReadingRow: View {

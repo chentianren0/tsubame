@@ -5,7 +5,7 @@
       "comment" : "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms; how many readings a number has and between which values, such as 494 readings · 22 to 81 ms."
     },
     "%@ · %@ %@" : {
-      "comment" : "The line below the chart of a number's readings, or of a time behind it, in its evidence, which opens the list of the readings: their count, from the lowest to the highest value, and a chevron, as in 494 readings · 22 to 81 ms ›.",
+      "comment" : "The line below the chart of a number's readings, or of a time behind it, in its evidence, which opens the list of the readings: their count, from the lowest to the highest value, and a chevron, as in 494 readings · 22 to 81 ms ›. The space before the chevron is a no-break space, which keeps the chevron with the last word when the line wraps.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -139,7 +139,7 @@
       "comment" : "The switch in Settings for the question before each test on mobile data, which includes an iPhone's Personal Hotspot."
     },
     "Back to %@" : {
-      "comment" : "The button at the top of the list of readings in the evidence of a number that leads back to the number's evidence, as VoiceOver reads it. The placeholder is the number's name, such as Responsiveness."
+      "comment" : "What VoiceOver reads of the button at the top of the list of readings in the evidence of a number, which shows the number's name and leads back to its evidence. The placeholder is the number's name, such as Responsiveness."
     },
     "Can't Verify the Server's Certificate" : {
       "comment" : "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, and on the Test screen when a test fails."
