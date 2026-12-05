@@ -12,9 +12,9 @@ A session runs on Opus at xhigh effort, or at max effort for harder work. A revi
 
 Pieces that do not depend on each other are built at the same time. A session stays with its piece: it runs the tests that cover its change and one build if the app is touched, opens the pull request, tells the coordinating session, and stops. Fixes after a review go back to it, because it knows the piece. When the piece is merged, the coordinating session archives its sessions and removes the worktree and the branch.
 
-The sessions share one Mac, and the user works on it too. Only one simulator runs at a time, because of the Mac's memory: before you boot one, check that none is booted, and wait if one is. Shut yours down when you finish.
+Only one simulator runs at a time, because of the Mac's memory. Shut yours down when you finish.
 
-Every session's build of the Mac app has the same bundle identifier, so a launch or a test run by one session can close another's copy. Run your own copy under a bundle identifier of your own, and quit only that copy. Capture only your own app's window, never the whole screen.
+Every session's build of the Mac app has the same bundle identifier, so a launch or a test run by one session can close another's copy. Run your own copy under a bundle identifier of your own, and quit only that copy. Capture only your own app's window.
 
 The repository is public: no local paths and no account names other than the user's in anything that goes to GitHub.
 
