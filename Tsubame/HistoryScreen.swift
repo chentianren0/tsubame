@@ -21,7 +21,9 @@ import TsubameEngine
 /// (`ResultCard`, issue 89), and goes back onto the row. A row's numbers are
 /// smaller than the page's, so they don't travel: the card covers the row as
 /// it lifts, and the page arrives in it once it has grown, so that no number
-/// is on the screen twice.
+/// is on the screen twice. Behind the card the list dims but does not
+/// recede: a list drawn smaller lays itself out anew, and its rows would
+/// jump.
 ///
 /// In the split view the list is the system's sidebar, and the system's
 /// sidebar button is always there. The list stands beside the page where the
@@ -107,7 +109,6 @@ struct HistoryScreen: View {
                     NavigationStack {
                         list(tests)
                     }
-                    .recedes(behindCard: chosen != nil)
                 } card: { rows, canvas, insets in
                     card(for: listed(carded, in: tests), from: rows, canvas: canvas, insets: insets)
                 }
@@ -246,13 +247,19 @@ struct HistoryScreen: View {
         }
     }
 
-    /// Opens a test's page out of its row.
+    /// Opens a test's page out of its row. A card that lay on another row,
+    /// or on none, first moves to this one, unseen, so that it rises from
+    /// it: in the opening's own movement it would rise from where it lay.
     private func open(_ test: KeptTest) {
-        if carded != test.id {
-            carded = test.id
-            cardedResult = test.testResult
+        guard carded != test.id else {
+            chosen = test.id
+            return
         }
-        chosen = test.id
+        carded = test.id
+        cardedResult = test.testResult
+        Task { @MainActor in
+            chosen = test.id
+        }
     }
 
     /// Closes the page of the card.

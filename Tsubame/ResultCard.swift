@@ -56,10 +56,10 @@ struct ResultCard<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // One spring carries how far the card is open, and the glance it
-        // rests on, and every part of the card follows from them. A change
+        // One spring carries how far the card is open, and every part of the
+        // card follows from that and from where its glance lies now. A change
         // of mind takes the spring over from where it is.
-        CardBody(card: self, progress: isOpen ? 1 : 0, restShape: restShape, restFrame: restFrame)
+        CardBody(card: self, progress: isOpen ? 1 : 0)
             .animation(reduceMotion ? CardPace.fade : CardPace.movement(opening: isOpen), value: isOpen)
     }
 }
@@ -69,18 +69,10 @@ private struct CardBody<Content: View>: View, Animatable {
     let card: ResultCard<Content>
     /// How far the card is open: 0 on its glance, 1 over the screen.
     var progress: Double
-    /// The glance the card rests on, which moves with the card's spring when
-    /// the card turns round to rise from another, as from another row.
-    var restShape: CGRect
-    var restFrame: CGRect
 
-    var animatableData: AnimatablePair<Double, AnimatablePair<CGRect.AnimatableData, CGRect.AnimatableData>> {
-        get { AnimatablePair(progress, AnimatablePair(restShape.animatableData, restFrame.animatableData)) }
-        set {
-            progress = newValue.first
-            restShape.animatableData = newValue.second.first
-            restFrame.animatableData = newValue.second.second
-        }
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -104,12 +96,12 @@ private struct CardBody<Content: View>: View, Animatable {
         let reach = CGFloat(min(max(progress, 0), 1))
         // With Reduce Motion the card does not grow: it covers the screen
         // from the start, without its ground, which then fades in.
-        let shape = reduceMotion ? screen : restShape.blend(to: screen, by: reach)
-        let frame = restFrame.blend(to: openFrame, by: reach)
+        let shape = reduceMotion ? screen : card.restShape.blend(to: screen, by: reach)
+        let frame = card.restFrame.blend(to: openFrame, by: reach)
         let radius = reduceMotion ? 0 : CardPace.radius * (1 - reach)
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(.background)
+                .fill(CardPace.ground)
                 .shadow(color: .black.opacity(CardPace.shadow * reach), radius: 24, y: 8)
                 .frame(width: shape.width, height: shape.height)
                 .offset(x: shape.minX, y: shape.minY)
@@ -134,7 +126,9 @@ private struct CardBody<Content: View>: View, Animatable {
             // Closed, the card's page doesn't scroll, once it is back at its
             // top: a scroll view that can't scroll can't be sent there.
             .scrollDisabled(!isOpen && lift == 0)
-            .scrollIndicators(isOpen ? .automatic : .hidden)
+            // Not while the card moves, when the scroll view's size changes
+            // at each step and the Mac would show its scroll bar.
+            .scrollIndicators(isOpen && reach == 1 ? .automatic : .hidden)
             // The card draws only what lies within it, and the instrument's
             // lines and heads may lie a little beyond the scroll view.
             .scrollClipDisabled()
@@ -242,8 +236,10 @@ private struct CardBody<Content: View>: View, Animatable {
             lift = amount
             scroll.scrollTo(edge: .top)
         }
+        // A little quicker than the card, so that the page's top is inside
+        // the card before the card's edge comes down past it.
         Task { @MainActor in
-            withAnimation(reduceMotion ? nil : CardPace.close) {
+            withAnimation(reduceMotion ? nil : CardPace.lift) {
                 lift = 0
             }
         }
@@ -371,8 +367,8 @@ extension CGRect {
     }
 }
 
-/// The pace of a result's card: half a second to open and a little less to
-/// close, a smooth spring that does not bounce. What
+/// The pace and the look of a result's card: half a second to open and a
+/// little less to close, a smooth spring that does not bounce. What
 /// comes and goes around the card is quicker. The page's parts that the
 /// glance doesn't show arrive once the card has grown most of its way, and
 /// leave at once when it goes back; the glance's own parts leave before the
@@ -381,6 +377,8 @@ extension CGRect {
 nonisolated enum CardPace {
     static let open = Animation.smooth(duration: 0.5)
     static let close = Animation.smooth(duration: 0.42)
+    /// How a scrolled page returns to its top as the card goes back.
+    static let lift = Animation.smooth(duration: 0.3)
     static let arrival = Animation.easeOut(duration: 0.25).delay(0.28)
     static let departure = Animation.easeIn(duration: 0.12)
     /// The card's ground: at once as the card lifts, and once the card is
@@ -401,6 +399,22 @@ nonisolated enum CardPace {
     static let shadow = 0.18
     /// The space below the end of a card's page.
     static let pageEnd: CGFloat = 32
+
+    /// The card's ground: the page's background where the light shows the
+    /// card above the dimmed screen, and a raised surface in the dark, as a
+    /// sheet's is, so that its edge shows against the screen behind it
+    /// through the whole movement.
+    static var ground: Color {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .underPageBackgroundColor : .windowBackgroundColor
+        })
+        #else
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? .secondarySystemBackground : .systemBackground
+        })
+        #endif
+    }
     /// The name of the space of the screen behind a card, around whose
     /// middle it recedes.
     static let screen = "screenBehindCard"
@@ -690,7 +704,7 @@ private struct CardHeader: View {
             // fades into it below the header's edge.
             let solid = insets.top + Self.height
             Rectangle()
-                .fill(.background)
+                .fill(CardPace.ground)
                 .frame(height: solid + Self.fade)
                 .mask {
                     LinearGradient(stops: [.init(color: .black, location: solid / (solid + Self.fade)), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
