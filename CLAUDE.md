@@ -14,6 +14,8 @@ Pieces that do not depend on each other are built at the same time. A session st
 
 Only one simulator runs at a time, because of the Mac's memory. Shut yours down when you finish.
 
+Every session's build of the Mac app has the same bundle identifier, so a launch or a test run by one session can close another's copy. Run your own copy under a bundle identifier of your own, and quit only that copy. Capture only your own app's window.
+
 The repository is public: no local paths and no account names other than the user's in anything that goes to GitHub.
 
 ## Tests
