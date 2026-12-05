@@ -19,8 +19,10 @@ import TsubameEngine
 /// `SampleResults.json` is the guard: the store test decodes it, and it holds
 /// each kind of server, so once the app has shipped, keep its results as they
 /// are.
+///
+/// The export reads the models of History away from the main actor.
 @Model
-final class StoredResult {
+nonisolated final class StoredResult {
     // What History's list shows, copied from the result into properties of
     // their own, so that the list reads neither the result nor its readings.
 
@@ -70,7 +72,7 @@ final class StoredResult {
 /// `server` and `reason` in the engine's own `Codable` form, by the rules
 /// that `StoredResult` gives.
 @Model
-final class StoredFailure {
+nonisolated final class StoredFailure {
     /// When the test started. History sorts by it, among the results.
     private(set) var date: Date
     /// The server the test ran against.
@@ -128,15 +130,13 @@ extension ModelContext {
     /// Deletes these tests for good, the results with what they measured: the
     /// ones that Clear History counted. A test kept since stays. If they cannot
     /// be deleted, they stay.
-    func deleteTests(_ counted: Set<PersistentIdentifier>) throws {
-        // Each one is deleted, as one test is, so that a result's readings go
-        // with it.
-        for result in try fetch(FetchDescriptor<StoredResult>()) where counted.contains(result.persistentModelID) {
-            delete(result)
-        }
-        for failure in try fetch(FetchDescriptor<StoredFailure>()) where counted.contains(failure.persistentModelID) {
-            delete(failure)
-        }
+    func deleteTests(results: Set<PersistentIdentifier>, failedTests: Set<PersistentIdentifier>) throws {
+        // Deleted in the store itself, where the cascade takes a result's
+        // readings without reading them. The store tells the tests apart by
+        // their row alone, and a result and a failed test can share a row
+        // number, so each kind is given only its own.
+        try delete(model: StoredResult.self, where: #Predicate { results.contains($0.persistentModelID) })
+        try delete(model: StoredFailure.self, where: #Predicate { failedTests.contains($0.persistentModelID) })
         try saveOrRollBack()
     }
 
@@ -153,7 +153,7 @@ extension ModelContext {
 /// The engine's result of a test kept in History, in its own `Codable` form,
 /// as JSON. Only its `StoredResult` refers to it.
 @Model
-final class StoredTestResult {
+nonisolated final class StoredTestResult {
     @Attribute(.codable) private(set) var result: TestResult
 
     init(_ result: TestResult) {

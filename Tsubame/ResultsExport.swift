@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 /// results are a file in the same form.
 ///
 /// It holds a version number, the results, and the failed tests, each oldest
-/// first, with dates in ISO 8601.
+/// first, with dates in ISO 8601, written without spaces or line breaks and
+/// with the keys sorted.
 /// - A result is the kind of connection, when there was one, and the engine's
 ///   result in its own `Codable` form. A number that was measured but has no
 ///   value has no `value` key; a number that was not measured is not there.
@@ -17,7 +18,7 @@ import UniformTypeIdentifiers
 ///   engine's `TestFailure`) and the server, in the engine's form.
 /// The two kinds have shapes of their own, so each has a list of its own, and
 /// no entry needs a mark to say which kind it is.
-nonisolated struct ResultsExport: Codable {
+nonisolated struct ResultsExport: Decodable {
     /// The version of the file's form. Raise it whenever the form changes,
     /// including through a change to the engine's result type.
     static let currentVersion = 2
@@ -38,7 +39,6 @@ nonisolated struct ResultsExport: Codable {
         var reason: TestFailure
         var server: Server
 
-        @MainActor
         init(_ failure: StoredFailure) {
             connection = failure.connection
             date = failure.date
@@ -48,22 +48,60 @@ nonisolated struct ResultsExport: Codable {
         }
     }
 
-    @MainActor
-    init(results: some Sequence<StoredResult>, failedTests: some Sequence<StoredFailure>) {
-        version = Self.currentVersion
-        self.results = results
-            .sorted { $0.date < $1.date }
-            .map { Entry(connection: $0.connection, test: $0.result) }
-        self.failedTests = failedTests
-            .sorted { $0.date < $1.date }
-            .map(FailedTest.init)
+    /// Writes every test kept in the store to a file in this form.
+    ///
+    /// The results are read a few at a time, each few in a context of its own
+    /// that lets go of their readings, and each is written as it is read: a
+    /// result of Apple's test holds thousands of readings, and neither the
+    /// file nor every result's readings are held at once.
+    static func write(_ store: ModelContainer, to url: URL) throws {
+        guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let file = try FileHandle(forWritingTo: url)
+        defer { try? file.close() }
+        let encoder = encoder
+        var isFirst = true
+        func write(_ text: String) throws {
+            try file.write(contentsOf: Data(text.utf8))
+        }
+        func write(entry: some Encodable) throws {
+            if !isFirst {
+                try write(",")
+            }
+            try file.write(contentsOf: encoder.encode(entry))
+            isFirst = false
+        }
+
+        // The keys in the order that sorting gives them.
+        try write(#"{"failedTests":["#)
+        for failure in try ModelContext(store).fetch(FetchDescriptor<StoredFailure>(sortBy: [SortDescriptor(\.date)])) {
+            try write(entry: FailedTest(failure))
+        }
+        try write(#"],"results":["#)
+        isFirst = true
+        var oldestFirst = FetchDescriptor<StoredResult>(sortBy: [SortDescriptor(\.date)])
+        // A new context has no unsaved changes, but sorted identifiers are
+        // fetched only when it is told not to look for them.
+        oldestFirst.includePendingChanges = false
+        let identifiers = try ModelContext(store).fetchIdentifiers(oldestFirst)
+        for start in stride(from: 0, to: identifiers.count, by: 20) {
+            try Task.checkCancellation()
+            let few = Array(identifiers[start..<min(start + 20, identifiers.count)])
+            try autoreleasepool {
+                let results = try ModelContext(store).fetch(FetchDescriptor<StoredResult>(predicate: #Predicate { few.contains($0.persistentModelID) }, sortBy: [SortDescriptor(\.date)]))
+                for result in results {
+                    try write(entry: Entry(connection: result.connection, test: result.result))
+                }
+            }
+        }
+        try write(#"],"version":\#(currentVersion)}"#)
     }
 
-    /// The file's contents.
-    func json() throws -> Data {
+    private static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         // Sorted keys keep the file the same from one export to the next.
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
             // The format cuts a date to the millisecond. Half a millisecond
@@ -71,31 +109,53 @@ nonisolated struct ResultsExport: Codable {
             // this form, such as .505, is not written back as .504.
             try container.encode((date + 0.0005).formatted(Self.dateFormat))
         }
-        return try encoder.encode(self)
+        return encoder
     }
 
     /// ISO 8601, to the millisecond.
     private static let dateFormat = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 }
 
-/// Every test kept, as the file that History exports: what the share sheet
-/// and the save panel are given. It is made only when it is shared or saved,
-/// because making it reads every result with its readings, which History's
-/// list never does.
-nonisolated struct ResultsFile: Transferable {
-    let store: ModelContainer
+/// The file that History exports, written among the temporary files before
+/// the share sheet or the save panel is given it, and removed when they are
+/// done with it. The share sheet asks for a file only once it has opened, and
+/// keeps the window waiting until it has it, so the file is written first.
+nonisolated struct ResultsFile: Transferable, Identifiable {
+    let url: URL
+
+    var id: URL {
+        url
+    }
 
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .json) { file in
-            try await file.contents()
+        FileRepresentation(exportedContentType: .json) { file in
+            SentTransferredFile(file.url)
         }
-        .suggestedFileName { _ in "\(name).json" }
     }
 
-    @MainActor private func contents() throws -> Data {
-        let store = store.mainContext
-        return try ResultsExport(results: store.fetch(FetchDescriptor<StoredResult>()), failedTests: store.fetch(FetchDescriptor<StoredFailure>())).json()
+    /// Writes every test kept, away from the main actor. A cancelled task
+    /// stops between results, and leaves no file.
+    @concurrent static func write(_ store: ModelContainer) async throws -> ResultsFile {
+        remove()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appending(path: "\(name).json")
+            try ResultsExport.write(store, to: url)
+            return ResultsFile(url: url)
+        } catch {
+            remove()
+            throw error
+        }
     }
+
+    /// Removes the export's file.
+    static func remove() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// The export's folder among the temporary files. Each export empties it
+    /// first, which also takes a file that an earlier launch left there.
+    private static let folder = URL.temporaryDirectory.appending(path: "Export", directoryHint: .isDirectory)
 
     /// The file's name, without its extension, with the day of the export,
     /// such as "Tsubame Results 2026-12-04".

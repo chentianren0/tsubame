@@ -36,23 +36,27 @@ struct DeletingResultsTests {
 
     /// Clear History deletes the tests its question counted, results with their
     /// readings and failed tests: a test that ends while the question is open
-    /// keeps what it ended with, which the question did not count.
+    /// keeps what it ended with, which the question did not count. The late
+    /// failed test takes the row number of a counted result, since there are
+    /// more results than failed tests; the store tells tests apart by their
+    /// row alone, so a Clear History that mixed the two kinds would take it.
     @Test func clearHistoryTakesWhatItCountedWithTheirReadings() throws {
         let store = try SampleFileStore(samples)
         defer { store.remove() }
 
         let history = try store.container()
-        let counted = try Set(history.mainContext.fetchIdentifiers(FetchDescriptor<StoredResult>()))
-            .union(history.mainContext.fetchIdentifiers(FetchDescriptor<StoredFailure>()))
+        let countedResults = try Set(history.mainContext.fetchIdentifiers(FetchDescriptor<StoredResult>()))
+        let countedFailures = try Set(history.mainContext.fetchIdentifiers(FetchDescriptor<StoredFailure>()))
         let lateResult = samples.results[0]
         let lateFailure = samples.failedTests[0]
         history.mainContext.insert(StoredResult(lateResult.test, connection: lateResult.connection))
         history.mainContext.insert(StoredFailure(lateFailure))
         try history.mainContext.save()
-        try history.mainContext.deleteTests(counted)
+        try history.mainContext.deleteTests(results: countedResults, failedTests: countedFailures)
 
         let reader = try store.container()
-        #expect(counted.count == samples.results.count + samples.failedTests.count)
+        #expect(countedResults.count == samples.results.count)
+        #expect(countedFailures.count == samples.failedTests.count)
         #expect(try reader.mainContext.fetch(Self.newestResultsFirst).map(\.result) == [lateResult.test])
         #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredTestResult>()) == 1)
         #expect(try reader.mainContext.fetch(Self.oldestFailuresFirst).map(ResultsExport.FailedTest.init) == [lateFailure])

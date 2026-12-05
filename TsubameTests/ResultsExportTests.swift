@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 import TsubameEngine
 @testable import Tsubame
@@ -47,7 +48,19 @@ struct ResultsExportTests {
             connection: .wifi
         )
 
-        let exported = try JSONSerialization.jsonObject(with: ResultsExport(results: [newer, older], failedTests: [failedLater, failedEarlier]).json()) as? NSDictionary
+        let store = try ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        for test in [newer, older] {
+            store.mainContext.insert(test)
+        }
+        for test in [failedLater, failedEarlier] {
+            store.mainContext.insert(test)
+        }
+        try store.mainContext.save()
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try ResultsExport.write(store, to: file)
+
+        let exported = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary
         let expected = try JSONSerialization.jsonObject(with: Data("""
             {
               "failedTests": [

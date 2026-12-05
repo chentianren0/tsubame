@@ -435,25 +435,16 @@ private struct HistoryMenu: View {
         }
     }
 
-    @ViewBuilder private var export: some View {
-        let label = Label {
-            Text(AllResults.exportTitle)
-        } icon: {
-            Image(systemName: "square.and.arrow.up")
-        }
-        #if os(macOS)
+    private var export: some View {
         Button {
             all?.export()
         } label: {
-            label
-        }
-        #else
-        if let all {
-            ShareLink(item: all.file, preview: SharePreview(ResultsFile.name)) {
-                label
+            Label {
+                Text(AllResults.exportTitle)
+            } icon: {
+                Image(systemName: "square.and.arrow.up")
             }
         }
-        #endif
     }
 }
 

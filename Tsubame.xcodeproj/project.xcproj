@@ -67,6 +67,7 @@
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CLANG_CXX_LANGUAGE_STANDARD": "gnu++23",
         "CODE_SIGN_ENTITLEMENTS": "Tsubame/Tsubame.entitlements",
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": "Tsubame/Tsubame-macOS.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "7P9PPXP2SF",

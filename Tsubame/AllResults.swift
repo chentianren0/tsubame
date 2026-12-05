@@ -11,20 +11,15 @@ import UniformTypeIdentifiers
 ///
 /// The window holds them, as it holds the test's alerts, so that they work in
 /// every place: History's toolbar menu shows them, and on the Mac so do the
-/// File and Edit menus, wherever the window is. The file goes through the
-/// system's share sheet on iPhone and iPad, which History's menu presents
-/// itself, and through a save panel on the Mac.
+/// File and Edit menus, wherever the window is. The window writes the file
+/// first, showing that it does and offering to stop, and then gives it to the
+/// system's share sheet on iPhone and iPad and to a save panel on the Mac.
 struct AllResults: Equatable {
     /// Whether any test is kept: a result or a failed test.
     let keepsAny: Bool
     /// The store that keeps the results.
     let store: ModelContainer
     fileprivate let requests: Requests
-
-    /// Every test kept, as the export's file.
-    var file: ResultsFile {
-        ResultsFile(store: store)
-    }
 
     /// Asks before every test kept is deleted, saying how many results and
     /// failed tests there are. The tests it counts are the ones that go: a
@@ -37,12 +32,20 @@ struct AllResults: Equatable {
         )
     }
 
-    #if os(macOS)
-    /// Opens the save panel for the export's file.
+    /// Writes the export's file, then gives it to the share sheet or the save
+    /// panel. While a file is written or given, another export does nothing.
     func export() {
-        requests.exports = true
+        guard requests.writing == nil, requests.written == nil else { return }
+        requests.writing = Task { [requests, store] in
+            defer { requests.writing = nil }
+            do {
+                requests.written = try await ResultsFile.write(store)
+            } catch is CancellationError {
+            } catch {
+                requests.exportFailed = true
+            }
+        }
     }
-    #endif
 
     static func == (a: AllResults, b: AllResults) -> Bool {
         a.keepsAny == b.keepsAny && a.requests === b.requests && a.store === b.store
@@ -59,8 +62,18 @@ struct AllResults: Equatable {
         /// The tests that the question before Clear History counts, while it is
         /// asked.
         var deletion: Counted?
-        var exports = false
+        /// The writing of the export's file, while it runs.
+        var writing: Task<Void, Never>?
+        /// The export's file, while the share sheet or the save panel has it.
+        var written: ResultsFile?
         var exportFailed = false
+
+        /// Ends the export: the file goes, and so does the share sheet or
+        /// the save panel, if it is still there.
+        func finishExport() {
+            written = nil
+            ResultsFile.remove()
+        }
     }
 
     static let exportTitle = LocalizedStringResource("Export Results…", comment: "Gives every result and failed test kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu.")
@@ -96,26 +109,57 @@ private struct AllResultsHost: ViewModifier {
                 Button(role: .destructive) {
                     // A test that cannot be deleted stays, and so does its
                     // row: what the list shows is what is kept.
-                    try? store.deleteTests(counted.results.union(counted.failedTests))
+                    try? store.deleteTests(results: counted.results, failedTests: counted.failedTests)
                 } label: {
                     Text("Clear History", comment: "The button in the question before every result and failed test kept in History is deleted, which deletes them.")
                 }
             } message: { counted in
                 Self.message(counted)
             }
+            .overlay(alignment: WritingFile.alignment) {
+                Group {
+                    if let writing = requests.writing {
+                        WritingFile {
+                            writing.cancel()
+                        }
+                        .transition(.opacity)
+                    }
+                }
+                .animation(.default, value: requests.writing == nil)
+            }
             #if os(macOS)
             .focusedSceneValue(\.allResults, actions)
-            .fileExporter(isPresented: $requests.exports, item: actions.file, contentTypes: [.json], defaultFilename: ResultsFile.name) { outcome in
+            .fileExporter(isPresented: isSaving, item: requests.written, contentTypes: [.json], defaultFilename: ResultsFile.name) { outcome in
+                requests.finishExport()
                 if case .failure = outcome {
                     requests.exportFailed = true
                 }
+            } onCancellation: {
+                requests.finishExport()
             }
-            .alert(Text("Couldn't Export Results", comment: "The title of the alert shown on the Mac when the file of exported results cannot be written."), isPresented: $requests.exportFailed) {
-            } message: {
-                Text("Try again, or choose another place for the file.", comment: "The message of the alert shown on the Mac when the file of exported results cannot be written.")
+            #else
+            .sheet(item: $requests.written, onDismiss: ResultsFile.remove) { file in
+                ShareSheet(file: file)
             }
             #endif
+            .alert(Text("Couldn't Export Results", comment: "The title of the alert shown when the file of exported results cannot be written."), isPresented: $requests.exportFailed) {
+            } message: {
+                #if os(macOS)
+                Text("Try again, or choose another place for the file.", comment: "The message of the alert shown on the Mac when the file of exported results cannot be written.")
+                #endif
+            }
     }
+
+    #if os(macOS)
+    /// Whether the save panel is open: while it has the export's file. The
+    /// panel's own completion and cancellation end the export.
+    private var isSaving: Binding<Bool> {
+        Binding {
+            requests.written != nil
+        } set: { _ in
+        }
+    }
+    #endif
 
     /// What the question before Clear History says: how many results and how
     /// many failed tests go.
@@ -142,6 +186,55 @@ private struct AllResultsHost: ViewModifier {
         }
     }
 }
+
+/// What the window shows while the export's file is written, with a way to
+/// stop: in a corner on the Mac, clear of a page's heading and of Start, and
+/// at the top on iPhone and iPad, clear of the tab bar.
+private struct WritingFile: View {
+    let stop: () -> Void
+
+    #if os(macOS)
+    static let alignment = Alignment.bottomTrailing
+    #else
+    static let alignment = Alignment.top
+    #endif
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+            Text("Exporting Results…", comment: "Shown while the file of exported results is written, before the share sheet or the save panel opens, beside a button that stops it.")
+                .foregroundStyle(.secondary)
+            Button(role: .cancel, action: stop)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        #if os(macOS)
+        .padding(20)
+        #endif
+    }
+}
+
+#if !os(macOS)
+/// The system's share sheet, with the export's file. It closes when the
+/// person has shared the file or chosen not to.
+private struct ShareSheet: UIViewControllerRepresentable {
+    let file: ResultsFile
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let sheet = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, _, _, _ in
+            dismiss()
+        }
+        return sheet
+    }
+
+    func updateUIViewController(_ sheet: UIActivityViewController, context: Context) {}
+}
+#endif
 
 extension FetchDescriptor {
     /// One model at most: whether any is kept.
