@@ -207,10 +207,10 @@ struct HistoryScreen: View {
         switch test {
         case .result(let result):
             ResultPage(result: result.result, connection: result.connection)
-                .id(test?.id)
+                .id(result.persistentModelID)
         case .failure(let failure):
             FailurePage(failure: failure)
-                .id(test?.id)
+                .id(failure.persistentModelID)
         case nil:
             EmptyView()
         }

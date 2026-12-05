@@ -39,19 +39,20 @@ struct FailurePage: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 
-    /// Why the test failed, and what the user can check or do, as the Test
-    /// screen said it, after the symbol of a failed test in History.
+    /// Why the test failed, after the symbol of a failed test, as in its row
+    /// in History, and below it, at the page's full width, what the user can
+    /// check or do: as the Test screen said it.
     private var reason: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: StoredFailure.symbol)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(failure.reason.title(for: failure.server))
-                    .font(.title3.weight(.semibold))
-                Text(failure.reason.message(for: failure.server))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: StoredFailure.symbol)
                     .foregroundStyle(.secondary)
+                Text(failure.reason.title(for: failure.server))
+                    .fontWeight(.semibold)
             }
+            .font(.title3)
+            Text(failure.reason.message(for: failure.server))
+                .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }

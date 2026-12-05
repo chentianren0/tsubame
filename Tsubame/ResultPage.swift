@@ -608,7 +608,7 @@ struct TestFacts<Note: View>: View {
                 }
             }
             FactRow(Text("Duration", comment: "A row on a result's page and on a failed test's page: how long the test ran.")) {
-                Text(Duration.seconds(duration), format: .units(allowed: [.minutes, .seconds], width: .abbreviated))
+                Text(Duration.seconds(duration), format: .units(allowed: durationUnits, width: .abbreviated))
             }
             if let dataUsed {
                 FactRow(Text("Data Used", comment: "A row on a result's page: all the data the test sent and received.")) {
@@ -621,6 +621,14 @@ struct TestFacts<Note: View>: View {
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension TestFacts {
+    /// The units of the duration. A test that failed at once ran for less
+    /// than a second, which reads in milliseconds rather than as 0 seconds.
+    private var durationUnits: Set<Duration.UnitsFormatStyle.Unit> {
+        duration < 1 ? [.milliseconds] : [.minutes, .seconds]
     }
 }
 

@@ -3,11 +3,13 @@ import Testing
 import XCUIAutomation
 
 extension InterfaceTests {
-    /// History's tasks (issue 71), on the sample results of the debug build in
-    /// a store of the test's own, which leaves the store on the device as it
-    /// was (spec 4). None of these mistakes shows without the screen: a result
-    /// whose page cannot be reached from History, a delete that takes another
-    /// result or none, and a Delete All that leaves results behind.
+    /// History's tasks (issues 71 and 90), on the sample results and failed
+    /// tests of the debug build in a store of the test's own, which leaves the
+    /// store on the device as it was (spec 4). None of these mistakes shows
+    /// without the screen: a result or a failed test whose page cannot be
+    /// reached from History, failed tests that can't be hidden or brought
+    /// back, a delete that takes another result or none, and a Delete All
+    /// that leaves results behind.
     @MainActor
     struct HistoryTests {
         let app = XCUIApplication.tsubame
@@ -43,6 +45,35 @@ extension InterfaceTests {
             #endif
         }
 
+        /// A failed test opens from History and says what the Test screen said:
+        /// why, and what the user can do. Show Failed Tests hides the failed
+        /// tests, leaving the results, and shows them again.
+        @Test func aFailedTestSaysWhyAndShowFailedTestsHidesIt() {
+            press(app.place("History"))
+            let failed = row("Failed Test, Unexpected Answer")
+            // The choice is remembered: a run that stopped halfway may have
+            // left the failed tests hidden.
+            if !failed.waitForExistence(timeout: 5) {
+                toggleFailedTests()
+            }
+            press(failed)
+            #expect(element(containing: "The server answered, but not as a server of this type does.").waitForExistence(timeout: 5))
+            #if !os(macOS)
+            // Where the list stands alone, the page closes back to it.
+            let back = app.navigationBars.buttons["History"]
+            if back.exists {
+                press(back)
+            }
+            #endif
+            #expect(failed.waitForExistence(timeout: 5))
+
+            toggleFailedTests()
+            #expect(failed.waitForNonExistence(timeout: 5))
+            #expect(row("Download 625.7").exists)
+            toggleFailedTests()
+            #expect(failed.waitForExistence(timeout: 5))
+        }
+
         @Test func aDeleteTakesThatResultAndDeleteAllTakesEveryResult() {
             press(app.place("History"))
 
@@ -72,8 +103,20 @@ extension InterfaceTests {
             #expect(app.staticTexts["No Results"].waitForExistence(timeout: 5))
         }
 
-        /// The row of a result in History, by what VoiceOver reads of it,
-        /// which begins with the download speed.
+        /// Turns Show Failed Tests in History's menu on or off.
+        private func toggleFailedTests() {
+            #if os(macOS)
+            app.toolbars.menuButtons["More"].click()
+            app.menuItems["Show Failed Tests"].click()
+            #else
+            press(app.buttons["More"])
+            press(app.buttons["Show Failed Tests"])
+            #endif
+        }
+
+        /// The row of a test in History, by what VoiceOver reads of it, which
+        /// begins with the download speed, or for a failed test with Failed
+        /// Test and its reason.
         private func row(_ start: String) -> XCUIElement {
             app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
         }
