@@ -7,6 +7,8 @@ import SwiftUI
 /// The window opens on Test, whichever place was shown last. Each place keeps
 /// its state while another is shown. The test belongs to the app's
 /// `TestRunner`, not to a place, so it runs on wherever the user is.
+///
+/// On the first launch the welcome stands over the window.
 struct Places: View {
     @Environment(TestRunner.self) private var runner
     @ChosenServer private var server
@@ -27,6 +29,7 @@ struct Places: View {
             #endif
         }
         .testAlerts()
+        .welcomeSheet()
         // What a failed test said was about the server chosen then. Another
         // choice, or an edit of the chosen server, in whichever place the
         // Servers sheet was opened, forgets it.
