@@ -613,8 +613,8 @@ private struct StatusLineStyle: ButtonStyle {
 /// state, which carries the accent colour, with a white label, while it is
 /// prominent. The colour is laid on the glass, because the glass of the Mac
 /// takes no tint of its own. One style for both states, so that the button
-/// changes in place.
-private struct InstrumentButtonStyle: ButtonStyle {
+/// changes in place. The welcome's Continue takes the style of Start.
+struct InstrumentButtonStyle: ButtonStyle {
     let isProminent: Bool
 
     func makeBody(configuration: Configuration) -> some View {

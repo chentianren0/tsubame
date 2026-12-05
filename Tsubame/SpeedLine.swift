@@ -265,10 +265,19 @@ struct TraceShape {
         ringStrength = 1 - rest
     }
 
-    func draw(in context: inout GraphicsContext, color: Color) {
+    /// - Parameter drawn: How much of the line is drawn, along its length from
+    ///   its beginning: all of it, except while the welcome draws its line.
+    func draw(in context: inout GraphicsContext, color: Color, drawn: CGFloat = 1) {
         var line = Path.monotone(through: points)
         if head.x > (points.last?.x ?? 0) {
             line.addLine(to: head)
+        }
+        // A line drawn in part ends where the drawing has come, with its head
+        // there.
+        var head = head
+        if drawn < 1 {
+            line = line.trimmedPath(from: 0, to: max(drawn, 0))
+            head = line.currentPoint ?? points.first ?? head
         }
 
         // A faint fill below the line, which fades to nothing downwards and,

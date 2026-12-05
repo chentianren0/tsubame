@@ -51,6 +51,24 @@ struct PrivacyPolicyPage: View {
     }
 }
 
+/// The page in a sheet of its own, over the welcome: with the bar that the
+/// page does not bring, and a button that closes the sheet and returns to
+/// the welcome.
+struct PrivacyPolicySheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PrivacyPolicyPage()
+                .toolbar {
+                    Button(role: .close) {
+                        dismiss()
+                    }
+                }
+        }
+    }
+}
+
 #Preview("Pushed") {
     NavigationStack {
         PrivacyPolicyPage()
@@ -58,16 +76,8 @@ struct PrivacyPolicyPage: View {
 }
 
 #Preview("In a sheet") {
-    @Previewable @State var showsPolicy = true
     Color.clear
-        .sheet(isPresented: $showsPolicy) {
-            NavigationStack {
-                PrivacyPolicyPage()
-                    .toolbar {
-                        Button(role: .close) {
-                            showsPolicy = false
-                        }
-                    }
-            }
+        .sheet(isPresented: .constant(true)) {
+            PrivacyPolicySheet()
         }
 }

@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "comment" : "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms."
+    },
+    "%@ · Certificate not checked" : {
+      "comment" : "The second line of a server in the list of servers, when the user chose to use the server without checking its certificate: the server's kind, such as LibreSpeed, then this mark."
+    },
     "%@ %@" : {
       "comment" : "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. The first placeholder is the name, the second the number with its unit."
     },
@@ -18,12 +24,6 @@
     },
     "%@ RPM" : {
       "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
-    },
-    "%@ · %@" : {
-      "comment" : "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms."
-    },
-    "%@ · Certificate not checked" : {
-      "comment" : "The second line of a server in the list of servers, when the user chose to use the server without checking its certificate: the server's kind, such as LibreSpeed, then this mark."
     },
     "%@, %@" : {
       "comment" : "What VoiceOver reads as the value of a readout on the Test screen after a test: the speed, then the direction's other number with its name, such as 412.3 megabits per second, Responsiveness 1,250 round trips per minute."
@@ -132,6 +132,9 @@
     "Connection" : {
       "comment" : "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi."
     },
+    "Continue" : {
+      "comment" : "The button at the bottom of the welcome on the app's first launch, which closes it and leads to the Test screen."
+    },
     "Couldn't Reach the Server" : {
       "comment" : "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
     },
@@ -156,11 +159,17 @@
     "Download Address" : {
       "comment" : "The address the test downloads from: a label on the page of a result's server and on the page that adds or edits a server."
     },
+    "Download and upload speed, and how quickly the connection reacts while it is busy." : {
+      "comment" : "The sentence of the first point of the welcome: the two speeds and responsiveness, the delay of a connection under load."
+    },
     "Downloaded" : {
       "comment" : "A row on the page of the download speed: the data the test received."
     },
     "Duration" : {
       "comment" : "A row on a result's page: how long the test took."
+    },
+    "Each number opens to the readings behind it." : {
+      "comment" : "The sentence of the second point of the welcome: each number of a result opens its evidence, the raw readings it was worked out from."
     },
     "Edit Server" : {
       "comment" : "The title of the page that edits or removes a server the user added, and what VoiceOver says of the info button that opens it."
@@ -237,6 +246,9 @@
     "Mbps" : {
       "comment" : "The unit of a speed, megabits per second, beside the axis of a chart."
     },
+    "Measure Your Connection" : {
+      "comment" : "The title of the first point of the welcome, on what the app measures."
+    },
     "Medium" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement ran long enough but did not settle."
     },
@@ -267,11 +279,11 @@
     "Readings" : {
       "comment" : "The heading, in the evidence of a number, of the list of its readings, each with its time and its value."
     },
-    "Remove Server" : {
-      "comment" : "At the bottom of the page of a server the user added: the button that removes the server, and the same button in the question that follows."
-    },
     "Remove “%@”?" : {
       "comment" : "The question before a server is removed, from its page. The name is the server's short name, such as nas.local:8989."
+    },
+    "Remove Server" : {
+      "comment" : "At the bottom of the page of a server the user added: the button that removes the server, and the same button in the question that follows."
     },
     "Request on a Loaded Connection" : {
       "comment" : "A time behind responsiveness: the time a small request takes on a connection that carries the test's load."
@@ -285,6 +297,9 @@
     "Responsiveness combines these times, measured while the test loaded the connection." : {
       "comment" : "Below the heading Times in the evidence of a responsiveness."
     },
+    "Results Stay Here" : {
+      "comment" : "The title of the third point of the welcome, on privacy."
+    },
     "Round Trip" : {
       "comment" : "A row in the evidence of a responsiveness: the same number as the time one round trip takes, in milliseconds."
     },
@@ -296,6 +311,9 @@
     },
     "Save" : {
       "comment" : "The button in the bar of the page that edits a server. The app first tries the server when its addresses changed."
+    },
+    "See Every Reading" : {
+      "comment" : "The title of the second point of the welcome, on the evidence behind each number of a result."
     },
     "Server" : {
       "comment" : "A row on a result's page: the kind of server the test ran against, such as LibreSpeed."
@@ -472,6 +490,9 @@
     "Version %@ (%@)" : {
       "comment" : "In About: the app's version, then its build number in parentheses, such as Version 1.1.0 (1)."
     },
+    "Welcome to Tsubame" : {
+      "comment" : "The title of the welcome on the app's first launch. Tsubame is the app's name."
+    },
     "Whoever runs the server you reach sees your IP address when you test: Apple, or a company that delivers Apple's content for it. Your results stay on this device." : {
       "comment" : "The privacy notice for Apple's servers, below the list of servers. It must agree with the privacy policy, which says that Apple's test servers are run by Apple and by companies that deliver Apple's content for it."
     },
@@ -486,6 +507,9 @@
     },
     "You can use the server anyway, and its certificate will then not be checked." : {
       "comment" : "The message of the alert shown when the certificate of a server the user added or edited could not be verified. Below it are Cancel and Use Anyway."
+    },
+    "Your results stay on this device. The server you test against sees your IP address." : {
+      "comment" : "The sentence of the third point of the welcome, on privacy: the results are kept on the device only, and the server of a test sees the user's IP address, as any server reached over the internet does."
     }
   },
   "version" : "1.3"
