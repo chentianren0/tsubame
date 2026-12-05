@@ -47,6 +47,9 @@ struct HistoryScreen: View {
     /// Whether the split view shows the list: History's choice when the list
     /// starts or stops fitting, the person's with the sidebar button.
     @State private var columns = NavigationSplitViewVisibility.all
+    /// Whether the list gave way because it stopped fitting, and so comes
+    /// back when it fits again. A list the person hid stays hidden.
+    @State private var listGaveWay = false
     /// The width of History, of the list beside the result in a wide window,
     /// and the least width that the shown page asks for: more while its
     /// evidence stands beside it.
@@ -54,8 +57,8 @@ struct HistoryScreen: View {
     @State private var listWidth: CGFloat = 300
     @State private var pageWidth: CGFloat = 0
     /// The day the headings are written on. When it changes, at midnight or
-    /// as the device wakes on a later day, the list is drawn anew, so that
-    /// yesterday's Today says Yesterday.
+    /// as the device wakes on a later day, the headings are written anew, so
+    /// that yesterday's Today says Yesterday.
     @State private var today = Calendar.current.startOfDay(for: .now)
 
     #if os(macOS)
@@ -95,8 +98,7 @@ struct HistoryScreen: View {
                         .environment(\.roomForEvidence, !listCrowdsEvidence)
                         .onPreferenceChange(LeastWidth.self) { least in
                             withAnimation {
-                                pageWidth = least
-                                fitColumns()
+                                fitColumns { pageWidth = least }
                             }
                         }
                 }
@@ -105,8 +107,7 @@ struct HistoryScreen: View {
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.width
                 } action: { width in
-                    self.width = width
-                    fitColumns()
+                    fitColumns { self.width = width }
                 }
                 #if os(macOS)
                 .asksWindowForList(listWidth)
@@ -124,6 +125,9 @@ struct HistoryScreen: View {
             keepChoice(among: ids, after: ids)
         }
         .task {
+            // The task ends while another place is shown, and the day may
+            // have changed meanwhile.
+            today = Calendar.current.startOfDay(for: .now)
             for await _ in NotificationCenter.default.messages(of: Calendar.self, for: .calendarDayChanged) {
                 today = Calendar.current.startOfDay(for: .now)
             }
@@ -149,11 +153,13 @@ struct HistoryScreen: View {
                         }
                     }
                 } header: {
+                    // Written anew when the day changes: an identity of its
+                    // own for each day, and for each day it is written on.
                     Text(day.title)
+                        .id([day.start, today])
                 }
             }
         }
-        .id(today)
         .navigationTitle(Text(Place.history.title))
         .toolbar {
             HistoryMenu()
@@ -163,7 +169,7 @@ struct HistoryScreen: View {
         } action: { width in
             // A list that has given way keeps the width it had.
             if width > 0 {
-                listWidth = width
+                fitColumns { listWidth = width }
             }
         }
         #if os(macOS)
@@ -192,11 +198,20 @@ struct HistoryScreen: View {
         width >= listWidth + max(ResultPage.leastWidth, pageWidth)
     }
 
-    /// Shows the list where it fits and folds it where it doesn't, as the
-    /// window or the page's needs change. In between, the sidebar button is
-    /// the person's.
-    private func fitColumns() {
-        columns = listFits ? .all : .detailOnly
+    /// Makes a change to the widths, and folds the list when it stops
+    /// fitting, or shows it again when it fits again after giving way. In
+    /// between, the sidebar button is the person's.
+    private func fitColumns(_ change: () -> Void) {
+        let fitted = listFits
+        change()
+        guard listFits != fitted else { return }
+        if !listFits, columns != .detailOnly {
+            columns = .detailOnly
+            listGaveWay = true
+        } else if listFits, listGaveWay {
+            columns = .all
+            listGaveWay = false
+        }
     }
 
     /// Whether the person brought the list back with the sidebar button

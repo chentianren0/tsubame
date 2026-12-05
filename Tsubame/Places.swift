@@ -19,11 +19,15 @@ struct Places: View {
         TabView(selection: $place) {
             Tab(Place.test.title, systemImage: Place.test.symbol, value: .test) {
                 TestScreen()
+                    #if os(macOS)
                     .widthCounts(place == .test)
+                    #endif
             }
             Tab(Place.history.title, systemImage: Place.history.symbol, value: .history) {
                 HistoryScreen()
+                    #if os(macOS)
                     .widthCounts(place == .history)
+                    #endif
             }
             #if !os(macOS)
             Tab(Place.settings.title, systemImage: Place.settings.symbol, value: .settings) {
@@ -47,9 +51,10 @@ struct Places: View {
     }
 }
 
+#if os(macOS)
 extension View {
     /// Lets the least width that a place needs (`LeastWidth`) reach the
-    /// window only while the place is shown. The tabs keep a place that is
+    /// Mac's window only while the place is shown. The tabs keep a place that is
     /// not shown, with its state, and the width of History's results or of a
     /// page's evidence would otherwise keep the Mac's window wide in the
     /// other place.
@@ -61,6 +66,7 @@ extension View {
         }
     }
 }
+#endif
 
 /// One of the app's three places.
 enum Place: Hashable {

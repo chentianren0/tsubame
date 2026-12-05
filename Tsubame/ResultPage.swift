@@ -222,7 +222,10 @@ struct LeastWidth: PreferenceKey {
 extension View {
     /// Keeps the window at least this wide, and as wide as its views need
     /// (`LeastWidth`): the window keeps to its content's least size, and
-    /// grows when that grows.
+    /// grows when that grows. A window that grows stays on its screen: it
+    /// grows to the right where there is room, and to the left where there
+    /// isn't. The window doesn't narrow by itself when the need goes; the
+    /// person narrows it.
     func windowWidth(atLeast width: CGFloat) -> some View {
         modifier(WindowWidth(least: width))
     }
@@ -231,6 +234,8 @@ extension View {
 private struct WindowWidth: ViewModifier {
     let least: CGFloat
     @State private var needed: CGFloat = 0
+    /// The window that holds the content.
+    @State private var window: NSWindow?
 
     func body(content: Content) -> some View {
         content
@@ -238,6 +243,56 @@ private struct WindowWidth: ViewModifier {
                 needed = width
             }
             .frame(minWidth: max(least, needed))
+            .background(WindowReader(window: $window))
+            .onChange(of: needed) { old, new in
+                guard new > old else { return }
+                // SwiftUI alone would grow the window to the right, past the
+                // screen's edge where there is no room.
+                window?.widen(toContentWidth: max(least, new))
+            }
+    }
+}
+
+extension NSWindow {
+    /// Makes the window's content at least this wide, inside the screen: the
+    /// window grows to the right where there is room, and moves to the left
+    /// where there isn't.
+    fileprivate func widen(toContentWidth width: CGFloat) {
+        guard let visible = screen?.visibleFrame else { return }
+        var frame = self.frame
+        frame.size.width = max(frame.width, frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: 1)).width)
+        frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
+        if frame != self.frame {
+            setFrame(frame, display: true)
+        }
+    }
+}
+
+/// Finds the window that holds a view: SwiftUI gives a view no way to its
+/// window, and keeping a widened window on its screen needs it (spec 4).
+private struct WindowReader: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context: Context) -> WindowView {
+        let view = WindowView()
+        view.found = { window in
+            // Not during the update in which the view joins its window.
+            Task { @MainActor in
+                self.window = window
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ view: WindowView, context: Context) {}
+
+    final class WindowView: NSView {
+        var found: (NSWindow?) -> Void = { _ in }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            found(window)
+        }
     }
 }
 #endif
