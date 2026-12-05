@@ -12,13 +12,11 @@ import UniformTypeIdentifiers
 /// - A result is the kind of connection, when there was one, and the engine's
 ///   result in its own `Codable` form. A number that was measured but has no
 ///   value has no `value` key; a number that was not measured is not there.
-/// - A failed test (since version 2) is the kind of connection, when there was
-///   one, when it started, how long it ran in seconds, why it failed (the name
-///   of the engine's `TestFailure`) and the server, in the engine's form. The
-///   failed tests are apart from the results, so that every entry of
-///   `results` is a result, as in version 1: a reader of version 1 that reads
-///   only `results` misreads nothing, and learns of the failed tests from the
-///   version.
+/// - A failed test is the kind of connection, when there was one, when it
+///   started, how long it ran in seconds, why it failed (the name of the
+///   engine's `TestFailure`) and the server, in the engine's form.
+/// The two kinds have shapes of their own, so each has a list of its own, and
+/// no entry needs a mark to say which kind it is.
 nonisolated struct ResultsExport: Codable {
     /// The version of the file's form. Raise it whenever the form changes,
     /// including through a change to the engine's result type.

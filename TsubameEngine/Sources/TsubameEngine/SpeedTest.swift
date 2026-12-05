@@ -52,7 +52,8 @@ public enum TestUpdate: Sendable {
 /// The kind of failure that ended a test. The app words it: the engine holds no text for the user.
 ///
 /// Its `Codable` form is the name of its case, in which the app keeps a failed test and exports it, as it does with
-/// ``TestResult``.
+/// ``TestResult``. Once the app has shipped, a new case is safe, but a case renamed or removed breaks the failed tests
+/// already kept on the devices, which no longer decode, and the files already exported.
 public enum TestFailure: String, Error, Sendable, Hashable, Codable {
     /// The server could not be reached, or a direction ended with nothing counted in its last steps.
     case unreachable

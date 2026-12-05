@@ -55,15 +55,7 @@ struct ResultPage: View {
                         GroupNumbers(group: group, metrics: metrics, result: result, chosen: shownChoice, choose: choose)
                     }
                 }
-                TestFacts(server: result.server, connection: connection, duration: result.duration, dataUsed: result.dataUsed) {
-                    if result.isClassicInPlaceOfResponsiveness {
-                        // The test knows only that the connection did not
-                        // use HTTP/2: Apple's servers offer it, and something
-                        // on the way, such as a proxy, may have ended the
-                        // connection on HTTP/1.1.
-                        Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
-                    }
-                }
+                TestFacts(server: result.server, connection: connection, duration: result.duration, dataUsed: result.dataUsed, note: http2Note)
             }
             .padding(.horizontal, Column.margin)
             .padding(.top, 8)
@@ -153,6 +145,15 @@ struct ResultPage: View {
     /// The server and the kind of connection, below the title.
     private var subtitle: Text {
         .testSubtitle(result.server, connection)
+    }
+
+    /// The sentence below the facts of a classic result from a server in
+    /// Apple's format, or nil. The test knows only that the connection did
+    /// not use HTTP/2: Apple's servers offer it, and something on the way,
+    /// such as a proxy, may have ended the connection on HTTP/1.1.
+    private var http2Note: Text? {
+        guard result.isClassicInPlaceOfResponsiveness else { return nil }
+        return Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
     }
 
     private var evidence: some View {
@@ -575,14 +576,15 @@ struct ReadoutButtonStyle: ButtonStyle {
 /// used, as rows of a label and a value, and a note below them where there is
 /// one. A failed test's page shows them too, without the data used, which the
 /// engine gives only with a result.
-struct TestFacts<Note: View>: View {
+struct TestFacts: View {
     let server: Server
     let connection: ConnectionKind?
     /// How long the test ran, in seconds.
     let duration: TimeInterval
     /// All the data the test moved, or nil when it is not known.
-    let dataUsed: Int64?
-    @ViewBuilder let note: Note
+    var dataUsed: Int64? = nil
+    /// A sentence below the facts, or nil.
+    var note: Text? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -619,10 +621,12 @@ struct TestFacts<Note: View>: View {
                     Text(dataUsed, format: .byteCount(style: .file))
                 }
             }
-            note
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+            if let note {
+                note
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -633,15 +637,6 @@ extension TestFacts {
     /// than a second, which reads in milliseconds rather than as 0 seconds.
     private var durationUnits: Set<Duration.UnitsFormatStyle.Unit> {
         duration < 1 ? [.milliseconds] : [.minutes, .seconds]
-    }
-}
-
-extension TestFacts where Note == EmptyView {
-    /// The facts without a note.
-    init(server: Server, connection: ConnectionKind?, duration: TimeInterval, dataUsed: Int64? = nil) {
-        self.init(server: server, connection: connection, duration: duration, dataUsed: dataUsed) {
-            EmptyView()
-        }
     }
 }
 

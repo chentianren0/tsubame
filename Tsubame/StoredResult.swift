@@ -9,8 +9,7 @@ import TsubameEngine
 /// and reads them back with the engine's types of the day. Once the app has
 /// shipped, results already stored must keep decoding:
 /// - Safe: a new optional property in the engine's types, a new case of an
-///   enum, a new property of this model that is optional or has a default,
-///   and a new model, as `StoredFailure` was after 1.1.1.
+///   enum, and a new property of this model that is optional or has a default.
 /// - Breaks stored results: a new property that is not optional, a property,
 ///   case or associated-value label renamed or removed, a type changed. A
 ///   result that no longer decodes cannot be shown or exported; a server that
@@ -18,8 +17,7 @@ import TsubameEngine
 ///   the same form, and the Test screen reads every stored server, so a
 ///   stored server that no longer decodes stops the app at every launch.
 /// `SampleResults.json` is the guard: the store test decodes it, and it holds
-/// each kind of server, so keep its results as they are. `ShippedStore.store`
-/// is the other: a store written by 1.1.1, which the update test opens.
+/// each kind of server, so keep the file of the shipped version as it is.
 @Model
 final class StoredResult {
     // What History's list shows, copied from the result into properties of
@@ -60,17 +58,6 @@ final class StoredResult {
     }
 }
 
-/// The engine's result of a test kept in History, in its own `Codable` form,
-/// as JSON. Only its `StoredResult` refers to it.
-@Model
-final class StoredTestResult {
-    @Attribute(.codable) private(set) var result: TestResult
-
-    init(_ result: TestResult) {
-        self.result = result
-    }
-}
-
 /// A failed test kept in History (spec 3.5, issue 90): when it started, the
 /// server with its own copy of the details, the kind of connection, why it
 /// failed and how long it ran. It has no numbers: the engine ends a failed
@@ -102,11 +89,6 @@ final class StoredFailure {
         self.reason = reason
         self.duration = duration
     }
-
-    /// The user default that remembers whether History shows the failed
-    /// tests: History's menu item Show Failed Tests, on until the user turns
-    /// it off.
-    static let shownKey = "showsFailedTests"
 }
 
 /// A test kept in History: its result, or why it failed. History lists both
@@ -164,6 +146,17 @@ extension ModelContext {
             rollback()
             throw error
         }
+    }
+}
+
+/// The engine's result of a test kept in History, in its own `Codable` form,
+/// as JSON. Only its `StoredResult` refers to it.
+@Model
+final class StoredTestResult {
+    @Attribute(.codable) private(set) var result: TestResult
+
+    init(_ result: TestResult) {
+        self.result = result
     }
 }
 

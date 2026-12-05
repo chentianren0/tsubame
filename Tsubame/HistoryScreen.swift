@@ -13,10 +13,10 @@ import SwiftUI
 /// The failed tests are shown until the user turns off Show Failed Tests in
 /// History's menu, which is remembered. Where the window is wide,
 /// the list and the page are a split view: the list stands at the leading
-/// side and the chosen result beside it, with its evidence as a third column
-/// when it is open, and a result is always chosen, the newest when History
-/// opens. Where the window is narrow, as on iPhone, they are a stack, and a
-/// result's page grows out of its row and closes back into it. A split view
+/// side and the chosen test's page beside it, with a result's evidence as a
+/// third column when it is open, and a test is always chosen, the newest when
+/// History opens. Where the window is narrow, as on iPhone, they are a stack,
+/// and a test's page grows out of its row and closes back into it. A split view
 /// that collapses into a stack pushes its page without the system's zoom, so
 /// History holds the stack itself, as the Test screen does.
 ///
@@ -44,7 +44,7 @@ struct HistoryScreen: View {
     /// with the list's own movement.
     @Query(sort: \StoredResult.date, order: .reverse, animation: .default) private var results: [StoredResult]
     @Query(sort: \StoredFailure.date, order: .reverse, animation: .default) private var failures: [StoredFailure]
-    @AppStorage(StoredFailure.shownKey) private var showsFailures = true
+    @AppStorage(HistoryScreen.showsFailuresKey) private var showsFailures = true
     @Environment(\.modelContext) private var store
     /// The test whose page is shown, or nil while none is: in a wide window
     /// the one chosen in the list, in a narrow one the one whose page is
@@ -58,7 +58,7 @@ struct HistoryScreen: View {
     /// Whether the list gave way because it stopped fitting, and so comes
     /// back when it fits again. A list the person hid stays hidden.
     @State private var listGaveWay = false
-    /// The width of History, of the list beside the result in a wide window,
+    /// The width of History, of the list beside the page in a wide window,
     /// and the least width that the shown page asks for: more while its
     /// evidence stands beside it.
     @State private var width = CGFloat.infinity
@@ -113,7 +113,7 @@ struct HistoryScreen: View {
                             }
                         }
                 }
-                // The list and the result each keep their own width.
+                // The list and the page each keep their own width.
                 .navigationSplitViewStyle(.balanced)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.width
@@ -246,8 +246,8 @@ struct HistoryScreen: View {
         columns != .detailOnly && !listFits
     }
 
-    /// The choice of the list, in a wide window. A result stays chosen: a
-    /// click beside the rows leaves the page as it is.
+    /// The choice of the list, in a wide window. A test stays chosen: a click
+    /// beside the rows leaves the page as it is.
     private var choice: Binding<PersistentIdentifier?> {
         Binding {
             chosen
@@ -258,8 +258,8 @@ struct HistoryScreen: View {
         }
     }
 
-    /// The stack of a narrow window: the list, and the page of the chosen
-    /// result over it.
+    /// The stack of a narrow window: the list, and the page of the chosen test
+    /// over it.
     private var path: Binding<[PersistentIdentifier]> {
         Binding {
             chosen.map { [$0] } ?? []
@@ -283,9 +283,12 @@ struct HistoryScreen: View {
     }
 
     /// Keeps the choice on a test that the list shows. In a wide window a test
-    /// is always chosen: the newest when History opens, and the one that
-    /// takes the place of a chosen test that is deleted or hidden. Where the
-    /// list stands alone, the page of a deleted test closes.
+    /// is always chosen: the newest when History opens, and when the chosen
+    /// test leaves the list, deleted or hidden, the first test below it that
+    /// the list still shows, or the last one where none is. Hiding the failed
+    /// tests takes those above the chosen one too, so its old place in the
+    /// list is no guide. Where the list stands alone, the page of a test that
+    /// leaves closes.
     private func keepChoice(among ids: [PersistentIdentifier], after old: [PersistentIdentifier]) {
         if let chosen, ids.contains(chosen) {
             return
@@ -294,8 +297,12 @@ struct HistoryScreen: View {
             chosen = nil
             return
         }
-        let place = chosen.flatMap { old.firstIndex(of: $0) } ?? 0
-        chosen = ids[min(place, ids.count - 1)]
+        guard let place = chosen.flatMap({ old.firstIndex(of: $0) }) else {
+            chosen = ids.first
+            return
+        }
+        let shown = Set(ids)
+        chosen = old[place...].first(where: shown.contains) ?? ids.last
     }
 
     private func deleteButton(_ test: KeptTest) -> some View {
@@ -330,6 +337,13 @@ struct HistoryScreen: View {
         }
         return days
     }
+}
+
+extension HistoryScreen {
+    /// The user default that remembers whether History shows the failed
+    /// tests: Show Failed Tests in History's menu, on until the user turns it
+    /// off. It is History's own: the export and Delete All don't read it.
+    static let showsFailuresKey = "showsFailedTests"
 }
 
 /// The tests of one day.
@@ -389,7 +403,7 @@ private struct NoResults: View {
 /// debug build the sample results.
 private struct HistoryMenu: View {
     @Environment(\.allResults) private var all
-    @AppStorage(StoredFailure.shownKey) private var showsFailures = true
+    @AppStorage(HistoryScreen.showsFailuresKey) private var showsFailures = true
     #if DEBUG
     @Environment(\.modelContext) private var store
     #endif
@@ -402,7 +416,7 @@ private struct HistoryMenu: View {
                 Label {
                     Text(Self.showFailuresTitle)
                 } icon: {
-                    Image(systemName: StoredFailure.symbol)
+                    Image(systemName: FailureGlance.symbol)
                 }
             }
             Divider()

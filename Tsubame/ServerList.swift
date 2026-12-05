@@ -213,7 +213,7 @@ private struct Checkmark: View {
 }
 
 #Preview {
-    let store = try! ModelContainer(for: StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let store = try! ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     store.mainContext.insert(StoredServer(Server(.libreSpeed(address: URL(string: "http://nas.local:8989/")!))))
     store.mainContext.insert(StoredServer(Server(.appleFormat(settings: URL(string: "https://192.168.1.10:4043/.well-known/nq")!), skipsCertificateCheck: true)))
     return Color.clear

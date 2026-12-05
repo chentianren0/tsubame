@@ -45,7 +45,7 @@ struct FailurePage: View {
     private var reason: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: StoredFailure.symbol)
+                Image(systemName: FailureGlance.symbol)
                     .foregroundStyle(.secondary)
                 Text(failure.reason.title(for: failure.server))
                     .fontWeight(.semibold)

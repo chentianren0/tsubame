@@ -96,7 +96,7 @@ struct FailureGlance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: StoredFailure.symbol)
+                Image(systemName: Self.symbol)
                     .font(.subheadline.weight(.semibold))
                 Text(failure.reason.title(for: failure.server))
             }
@@ -120,8 +120,9 @@ struct FailureGlance: View {
     }
 }
 
-extension StoredFailure {
-    /// The symbol of a failed test, before its reason in History.
+extension FailureGlance {
+    /// The symbol of a failed test, before its reason in its row and on its
+    /// page, and before Show Failed Tests in History's menu.
     static let symbol = "exclamationmark.circle"
 }
 
