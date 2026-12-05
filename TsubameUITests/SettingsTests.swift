@@ -52,7 +52,7 @@ extension InterfaceTests {
             policy.typeKey("w", modifierFlags: .command)
             about.typeKey("w", modifierFlags: .command)
             #else
-            app.tabBars.buttons["Settings"].tap()
+            app.place("Settings").tap()
             app.buttons["Privacy Policy"].tap()
             let policy = app.navigationBars["Privacy Policy"]
             #expect(policy.waitForExistence(timeout: 5))
@@ -72,7 +72,7 @@ extension InterfaceTests {
                 .containing(NSPredicate(format: "value == %@", Self.question))
                 .switches.firstMatch
             #else
-            app.tabBars.buttons["Settings"].tap()
+            app.place("Settings").tap()
             let toggle = app.switches[Self.question]
             #endif
             #expect(toggle.waitForExistence(timeout: 5))

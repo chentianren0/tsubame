@@ -19,7 +19,7 @@
       "comment" : "The second line of a server in the list of servers, when the user chose to use the server without checking its certificate: the server's kind, such as LibreSpeed, then this mark."
     },
     "%@ %@" : {
-      "comment" : "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. The first placeholder is the name, the second the number with its unit."
+      "comment" : "A number of a result after its name, such as Responsiveness 1,250 RPM or Idle Delay 14.0 ms: below a readout on the Test screen. Also a speed after its direction, as VoiceOver reads a result in History, such as Download 412.3 megabits per second. The first placeholder is the name, the second the number with its unit."
     },
     "%@ A connection through an iPhone's Personal Hotspot counts as mobile data." : {
       "comment" : "Below the switch in Settings for the question before a test on mobile data. The placeholder is the sentence on how much data a test can use; a Mac or an iPad joined to an iPhone's hotspot is on mobile data too."
@@ -52,6 +52,28 @@
     },
     "%@, %@ per round trip" : {
       "comment" : "What VoiceOver reads as the value of a responsiveness on a result's page: the responsiveness, then the time of one round trip, such as 1,153 round trips per minute, 52.0 milliseconds per round trip."
+    },
+    "%@, %@, %@, %@" : {
+      "comment" : "What VoiceOver reads of a result in History, without a kind of connection: both speeds after their directions, the time and the server's short name, such as Download 412.3 megabits per second, Upload 38.0 megabits per second, 21:04, Apple.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@, %3$@, %4$@"
+          }
+        }
+      }
+    },
+    "%@, %@, %@, %@, %@" : {
+      "comment" : "What VoiceOver reads of a result in History: both speeds after their directions, the time, the server's short name and the kind of connection, such as Download 412.3 megabits per second, Upload 38.0 megabits per second, 21:04, Apple, Wi-Fi.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@, %3$@, %4$@, %5$@"
+          }
+        }
+      }
     },
     "%lld readings" : {
       "comment" : "How many readings a number or a time behind it has, in its evidence, as in 494 readings · 22 to 81 ms.",
@@ -92,6 +114,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld readings from %@ to %@, between %@ and %@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld results on this device will be deleted, and can't be brought back." : {
+      "comment" : "The message of the question before every result kept is deleted. The number is how many results there are.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld result on this device will be deleted, and can't be brought back."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld results on this device will be deleted, and can't be brought back."
                 }
               }
             }
@@ -183,6 +228,9 @@
     "Continue" : {
       "comment" : "The button at the bottom of the welcome on the app's first launch, which closes it and leads to the Test screen."
     },
+    "Couldn't Export Results" : {
+      "comment" : "The title of the alert shown on the Mac when the file of exported results cannot be written."
+    },
     "Couldn't Reach the Server" : {
       "comment" : "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
     },
@@ -197,6 +245,18 @@
     },
     "Data Used" : {
       "comment" : "A row on a result's page: all the data the test sent and received."
+    },
+    "Delete" : {
+      "comment" : "Deletes one result in History: the button of a row's swipe and the item of its context menu."
+    },
+    "Delete All Results" : {
+      "comment" : "The button in the question before every result kept is deleted, which deletes them."
+    },
+    "Delete All Results?" : {
+      "comment" : "The title of the question before every result kept is deleted."
+    },
+    "Delete All Results…" : {
+      "comment" : "Deletes every result kept, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu."
     },
     "Details" : {
       "comment" : "The button on the Test screen, after a test, that opens the full result: every number, the server, the connection and the data used."
@@ -216,17 +276,20 @@
     "Duration" : {
       "comment" : "A row on a result's page: how long the test took."
     },
-    "Each reading with its time since the test started, oldest first." : {
-      "comment" : "At the top of the list of a number's readings, or of a time's, on its own page in the evidence."
-    },
     "Each number opens to the readings behind it." : {
       "comment" : "The sentence of the second point of the welcome: each number of a result opens its evidence, the raw readings it was worked out from."
+    },
+    "Each reading with its time since the test started, oldest first." : {
+      "comment" : "At the top of the list of a number's readings, or of a time's, on its own page in the evidence."
     },
     "Edit Server" : {
       "comment" : "The title of the page that edits or removes a server the user added, and what VoiceOver says of the info button that opens it."
     },
     "Enter a web address that starts with http:// or https://." : {
       "comment" : "Below an address on the page that adds or edits a server, when the address is not a web address with a host."
+    },
+    "Export Results…" : {
+      "comment" : "Gives every result kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu."
     },
     "GNU General Public License, version 3 or later" : {
       "comment" : "What VoiceOver reads for the app's licence in About, in place of its short name, GNU GPL 3.0 or later."
@@ -295,7 +358,7 @@
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement neither settled nor ran long enough."
     },
     "Mbps" : {
-      "comment" : "The unit of a speed, megabits per second, beside the axis of a chart."
+      "comment" : "The unit of a speed, megabits per second, beside the axis of a chart, and after the two speeds of a result in History, as in ↓ 412.3 ↑ 38.0 Mbps."
     },
     "Measure Your Connection" : {
       "comment" : "The title of the first point of the welcome, on what the app measures."
@@ -306,8 +369,14 @@
     "Mobile" : {
       "comment" : "The kind of connection, mobile data, in the status line on the Test screen, as in Apple · Mobile, and in a result."
     },
+    "More" : {
+      "comment" : "The menu in History's toolbar, which holds Export Results… and Delete All Results…: what VoiceOver says of its button."
+    },
     "ms" : {
       "comment" : "The unit of a time, milliseconds, beside the axis of a chart."
+    },
+    "No Results" : {
+      "comment" : "The title of History while it holds no result."
     },
     "No Value" : {
       "comment" : "In place of a number that a test measured but that has no value, on the Test screen and in a result."
@@ -423,6 +492,9 @@
     "The results of tests against it stay in History." : {
       "comment" : "The message of the question before a server is removed: a result keeps its own copy of its server."
     },
+    "The results of your tests are kept here, on this device." : {
+      "comment" : "The sentence of History while it holds no result: the results are kept on the device only (spec 4)."
+    },
     "The server answered, but not as a server of this type does. Check the address and the type." : {
       "comment" : "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits it, when it tries the server, and on the Test screen when a test fails."
     },
@@ -459,11 +531,17 @@
     "TLS Handshake per Round Trip" : {
       "comment" : "A time behind responsiveness or idle delay: the time a new connection takes to set up TLS, divided by the number of round trips TLS needs."
     },
+    "Try again, or choose another place for the file." : {
+      "comment" : "The message of the alert shown on the Mac when the file of exported results cannot be written."
+    },
     "Trying the server…" : {
       "comment" : "On the page that adds or edits a server: shown while the app makes one request to the server, before keeping it. Cancel stops it."
     },
     "Tsubame" : {
       "comment" : "The app's name: in About beside its icon, and on the Mac the title of its main window."
+    },
+    "Tsubame Results %@" : {
+      "comment" : "The name of the file of exported results, without its extension. The placeholder is the day of the export, such as 2026-12-04."
     },
     "Type" : {
       "comment" : "On the page that adds or edits a server: the label of the choice of the kind of server, such as LibreSpeed."

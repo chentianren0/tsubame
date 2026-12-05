@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import SwiftData
 import TsubameEngine
 
 /// A sample test (spec 4): the readings of one of the sample results, in
@@ -107,5 +108,33 @@ enum SampleTest: String {
             fatalError("The sample results could not be read: \(error)")
         }
     }()
+}
+
+extension ModelContext {
+    /// Keeps the sample results (spec 4), for judging History without
+    /// running tests: History's menu offers them in the debug build.
+    func keepSampleResults() throws {
+        for sample in try ResultsExport.samples().results {
+            insert(StoredResult(sample.test, connection: sample.connection))
+        }
+        try save()
+    }
+}
+
+/// A store of the app's own in memory for this launch (spec 4), which leaves
+/// the store on the device as it was: for the interface tests and for
+/// screenshots. It is in the debug build only.
+enum SampleStore: String {
+    /// No result, with the launch argument `-store empty`.
+    case empty
+    /// The sample results, with the launch argument `-store samples`.
+    case samples
+
+    /// The store that the launch argument chooses, or nil for the store on
+    /// the device. Only the launch argument chooses it, as for `SampleTest`.
+    static var chosen: SampleStore? {
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        return (arguments["store"] as? String).flatMap(SampleStore.init)
+    }
 }
 #endif

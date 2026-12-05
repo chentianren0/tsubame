@@ -14,7 +14,10 @@ import TsubameEngine
 /// of readings brings back that number's evidence.
 ///
 /// The page shows one result and knows nothing of where it comes from: the
-/// Test screen after a test, and History.
+/// Test screen after a test, and History, where it is the detail of a split
+/// view and its inspector the third column. What the page keeps, the chosen
+/// number and the open readings, belongs to its result, so a host that shows
+/// another result gives it a page of its own, with an identity of its own.
 struct ResultPage: View {
     let result: TestResult
     /// The kind of connection the test ran on, or nil when it was none of
@@ -29,6 +32,9 @@ struct ResultPage: View {
     @State private var openReadings: Metric?
     /// Where the evidence's sheet begins in the window, where it is a sheet.
     @State private var sheetTop: CGFloat = .infinity
+    /// Whether the host has room beside the page for the evidence as a
+    /// column. A host that takes the room away closes the evidence.
+    @Environment(\.roomForEvidence) private var roomForEvidence
 
     #if os(macOS)
     private let isSheet = false
@@ -89,12 +95,11 @@ struct ResultPage: View {
             evidence
                 .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 440)
         }
-        #if os(macOS)
-        // While the evidence stands beside the page, the Mac's window is wide
-        // enough for both. The system's inspector would take its column from
-        // the page instead, and leave the window as it is.
-        .preference(key: LeastWindowWidth.self, value: showsEvidence ? Self.leastWidth + Self.inspectorWidth : 0)
-        #endif
+        // While the evidence stands beside the page, the page needs room for
+        // both: the Mac's window grows to it, and History's list gives way to
+        // it in a window too narrow for all three. The system's inspector
+        // would take its column from the page instead.
+        .preference(key: LeastWidth.self, value: showsEvidence && !isSheet ? Self.leastWidth + Self.inspectorWidth : 0)
         #if !os(macOS)
         // Where the window is narrow the system's inspector is a sheet. The
         // page presents that sheet itself: in iOS 27.3 an inspector's sheet
@@ -133,6 +138,13 @@ struct ResultPage: View {
                             Image(systemName: "sidebar.trailing")
                         }
                     }
+                }
+            }
+        }
+        .onChange(of: roomForEvidence) { _, hasRoom in
+            if !hasRoom && !isSheet {
+                withAnimation(.smooth(duration: 0.3)) {
+                    showsEvidence = false
                 }
             }
         }
@@ -183,15 +195,22 @@ struct ResultPage: View {
     private static let sectionGap: CGFloat = 36
     /// The width of the inspector beside the page, where it is a column.
     private static let inspectorWidth: CGFloat = 340
-    /// The least width of the page beside the inspector on the Mac: that of
-    /// the main window at its narrowest.
-    private static let leastWidth: CGFloat = 340
+    /// The least width of the page, beside the inspector too: that of the
+    /// Mac's main window at its narrowest.
+    static let leastWidth: CGFloat = 340
 }
 
-#if os(macOS)
-/// The least width that a view in the Mac's main window needs, such as a
-/// result's page with its evidence beside it. The window keeps to it.
-struct LeastWindowWidth: PreferenceKey {
+extension EnvironmentValues {
+    /// Whether a host has room beside a result's page for its evidence as a
+    /// column. History takes the room away when the person brings its list
+    /// back where the list, the page and the evidence don't fit side by side.
+    @Entry var roomForEvidence = true
+}
+
+/// The least width that a view needs, such as a result's page with its
+/// evidence beside it. The Mac's main window keeps to it, and History's list
+/// gives way to it in a window too narrow for both.
+struct LeastWidth: PreferenceKey {
     static let defaultValue: CGFloat = 0
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -199,10 +218,14 @@ struct LeastWindowWidth: PreferenceKey {
     }
 }
 
+#if os(macOS)
 extension View {
     /// Keeps the window at least this wide, and as wide as its views need
-    /// (`LeastWindowWidth`): the window keeps to its content's least size, and
-    /// grows when that grows.
+    /// (`LeastWidth`): the window keeps to its content's least size, and
+    /// grows when that grows. A window that grows stays on its screen: it
+    /// grows to the right where there is room, and to the left where there
+    /// isn't. The window doesn't narrow by itself when the need goes; the
+    /// person narrows it.
     func windowWidth(atLeast width: CGFloat) -> some View {
         modifier(WindowWidth(least: width))
     }
@@ -211,13 +234,65 @@ extension View {
 private struct WindowWidth: ViewModifier {
     let least: CGFloat
     @State private var needed: CGFloat = 0
+    /// The window that holds the content.
+    @State private var window: NSWindow?
 
     func body(content: Content) -> some View {
         content
-            .onPreferenceChange(LeastWindowWidth.self) { width in
+            .onPreferenceChange(LeastWidth.self) { width in
                 needed = width
             }
             .frame(minWidth: max(least, needed))
+            .background(WindowReader(window: $window))
+            .onChange(of: needed) { old, new in
+                guard new > old else { return }
+                // SwiftUI alone would grow the window to the right, past the
+                // screen's edge where there is no room.
+                window?.widen(toContentWidth: max(least, new))
+            }
+    }
+}
+
+extension NSWindow {
+    /// Makes the window's content at least this wide, inside the screen: the
+    /// window grows to the right where there is room, and moves to the left
+    /// where there isn't.
+    fileprivate func widen(toContentWidth width: CGFloat) {
+        guard let visible = screen?.visibleFrame else { return }
+        var frame = self.frame
+        frame.size.width = max(frame.width, frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: 1)).width)
+        frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
+        if frame != self.frame {
+            setFrame(frame, display: true)
+        }
+    }
+}
+
+/// Finds the window that holds a view: SwiftUI gives a view no way to its
+/// window, and keeping a widened window on its screen needs it (spec 4).
+private struct WindowReader: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context: Context) -> WindowView {
+        let view = WindowView()
+        view.found = { window in
+            // Not during the update in which the view joins its window.
+            Task { @MainActor in
+                self.window = window
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ view: WindowView, context: Context) {}
+
+    final class WindowView: NSView {
+        var found: (NSWindow?) -> Void = { _ in }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            found(window)
+        }
     }
 }
 #endif

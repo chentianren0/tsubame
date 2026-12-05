@@ -1,5 +1,6 @@
 import CoreTransferable
 import Foundation
+import SwiftData
 import TsubameEngine
 import UniformTypeIdentifiers
 
@@ -10,7 +11,7 @@ import UniformTypeIdentifiers
 /// kind of connection, when there was one, and the engine's result in its own
 /// `Codable` form, with dates in ISO 8601. A number that was measured but has
 /// no value has no `value` key; a number that was not measured is not there.
-nonisolated struct ResultsExport: Codable, Transferable {
+nonisolated struct ResultsExport: Codable {
     /// The version of the file's form. Raise it whenever the form changes,
     /// including through a change to the engine's result type.
     static let currentVersion = 1
@@ -48,11 +49,31 @@ nonisolated struct ResultsExport: Codable, Transferable {
 
     /// ISO 8601, to the millisecond.
     private static let dateFormat = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+}
+
+/// Every result kept, as the file that History exports: what the share sheet
+/// and the save panel are given. The file is made only when it is shared or
+/// saved, because making it reads every result with its readings, which
+/// History's list never does.
+nonisolated struct ResultsFile: Transferable {
+    let store: ModelContainer
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .json) { file in
-            try file.json()
+            try await file.contents()
         }
+        .suggestedFileName { _ in "\(name).json" }
+    }
+
+    @MainActor private func contents() throws -> Data {
+        try ResultsExport(store.mainContext.fetch(FetchDescriptor<StoredResult>())).json()
+    }
+
+    /// The file's name, without its extension, with the day of the export,
+    /// such as "Tsubame Results 2026-12-04".
+    static var name: String {
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        return String(localized: "Tsubame Results \(day)", comment: "The name of the file of exported results, without its extension. The placeholder is the day of the export, such as 2026-12-04.")
     }
 }
 

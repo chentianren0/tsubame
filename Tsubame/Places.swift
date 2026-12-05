@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// The window opens on Test, whichever place was shown last. Each place keeps
 /// its state while another is shown. The test belongs to the app's
-/// `TestRunner`, not to a place, so it runs on wherever the user is.
+/// `TestRunner`, not to a place, so it runs on wherever the user is. So do
+/// Export Results… and Delete All Results…, which the window holds.
 ///
 /// On the first launch the welcome stands over the window.
 struct Places: View {
@@ -18,9 +19,15 @@ struct Places: View {
         TabView(selection: $place) {
             Tab(Place.test.title, systemImage: Place.test.symbol, value: .test) {
                 TestScreen()
+                    #if os(macOS)
+                    .widthCounts(place == .test)
+                    #endif
             }
             Tab(Place.history.title, systemImage: Place.history.symbol, value: .history) {
                 HistoryScreen()
+                    #if os(macOS)
+                    .widthCounts(place == .history)
+                    #endif
             }
             #if !os(macOS)
             Tab(Place.settings.title, systemImage: Place.settings.symbol, value: .settings) {
@@ -29,6 +36,7 @@ struct Places: View {
             #endif
         }
         .testAlerts()
+        .offersAllResults()
         .welcomeSheet()
         // What a failed test said was about the server chosen then. Another
         // choice, or an edit of the chosen server, in whichever place the
@@ -42,6 +50,23 @@ struct Places: View {
         #endif
     }
 }
+
+#if os(macOS)
+extension View {
+    /// Lets the least width that a place needs (`LeastWidth`) reach the
+    /// Mac's window only while the place is shown. The tabs keep a place that is
+    /// not shown, with its state, and the width of History's results or of a
+    /// page's evidence would otherwise keep the Mac's window wide in the
+    /// other place.
+    fileprivate func widthCounts(_ isShown: Bool) -> some View {
+        transformPreference(LeastWidth.self) { width in
+            if !isShown {
+                width = 0
+            }
+        }
+    }
+}
+#endif
 
 /// One of the app's three places.
 enum Place: Hashable {

@@ -101,11 +101,12 @@ extension Metric {
         }
     }
 
-    /// The metric's unit, as the axis of a chart of its readings names it.
+    /// The metric's unit, as the axis of a chart of its readings names it. A
+    /// row of History has the unit of a speed once, after both speeds.
     var unit: LocalizedStringResource {
         switch self {
         case .downloadSpeed, .uploadSpeed:
-            LocalizedStringResource("Mbps", comment: "The unit of a speed, megabits per second, beside the axis of a chart.")
+            LocalizedStringResource("Mbps", comment: "The unit of a speed, megabits per second, beside the axis of a chart, and after the two speeds of a result in History, as in ↓ 412.3 ↑ 38.0 Mbps.")
         case .downloadResponsiveness, .uploadResponsiveness:
             LocalizedStringResource("RPM", comment: "The unit of responsiveness, round trips per minute, beside the axis of a chart.")
         case .ping, .jitter, .downloadBusyPing, .uploadBusyPing,
