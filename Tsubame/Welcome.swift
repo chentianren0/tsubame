@@ -129,7 +129,9 @@ struct Welcome: View {
         // While points lie under Continue, an edge hides them: the system's
         // own leaves them legible beside it, and on the Mac shows nothing.
         // Over an empty sheet the hard edge would stand out, so it goes as
-        // the points scroll clear of the bar.
+        // the points scroll clear of the bar. The style switches rather than
+        // the edge being hidden, because a hard edge, once drawn, stays when
+        // it is hidden later.
         .scrollEdgeEffectStyle(pointsAreUnderBar ? .hard : nil, for: .bottom)
         .sheet(isPresented: $showsPolicy) {
             PrivacyPolicySheet()
