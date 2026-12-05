@@ -14,7 +14,10 @@ import TsubameEngine
 /// of readings brings back that number's evidence.
 ///
 /// The page shows one result and knows nothing of where it comes from: the
-/// Test screen after a test, and History.
+/// Test screen after a test, and History, where it is the detail of a split
+/// view and its inspector the third column. What the page keeps, the chosen
+/// number and the open readings, belongs to its result, so a host that shows
+/// another result gives it a page of its own, with an identity of its own.
 struct ResultPage: View {
     let result: TestResult
     /// The kind of connection the test ran on, or nil when it was none of

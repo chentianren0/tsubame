@@ -6,13 +6,15 @@ import SwiftUI
 ///
 /// The results are listed by day, newest first, under the day as the system
 /// writes it. A row is a result's glance (`ResultGlance`), and opens the
-/// result's page, the same page as after a test. The list and the page are a
-/// split view: where the window is wide, the list stands at the leading side
-/// and the chosen result beside it, with its evidence as a third column when
-/// it is open, and a result is always chosen, the newest when History opens.
-/// Where the window is narrow, as on iPhone, the split view is a stack, and a
-/// result's page grows out of its row and closes back into it. The Mac's
-/// window is kept wide while History shows its results.
+/// result's page, the same page as after a test. Where the window is wide,
+/// the list and the page are a split view: the list stands at the leading
+/// side and the chosen result beside it, with its evidence as a third column
+/// when it is open, and a result is always chosen, the newest when History
+/// opens. Where the window is narrow, as on iPhone, they are a stack, and a
+/// result's page grows out of its row and closes back into it. A split view
+/// that collapses into a stack pushes its page without the system's zoom, so
+/// History holds the stack itself, as the Test screen does. The Mac's window
+/// is kept wide while History shows its results.
 ///
 /// A result is deleted by a swipe, by its context menu, or on the Mac with
 /// the Delete key. A shown result that is deleted leaves the screen: in a
@@ -29,8 +31,8 @@ struct HistoryScreen: View {
     @Query(sort: \StoredResult.date, order: .reverse, animation: .default) private var results: [StoredResult]
     @Environment(\.modelContext) private var store
     /// The result whose page is shown, or nil while none is: in a wide window
-    /// the one chosen in the list, where the list stands alone the one whose
-    /// page is open.
+    /// the one chosen in the list, in a narrow one the one whose page is
+    /// open.
     @State private var chosen: PersistentIdentifier?
     /// Where a result's page grows out of its row, and returns into it.
     @Namespace private var zoom
@@ -40,11 +42,12 @@ struct HistoryScreen: View {
     #endif
 
     #if os(macOS)
-    private let isCollapsed = false
+    private let isNarrow = false
     #else
     @Environment(\.horizontalSizeClass) private var sizeClass
-    /// Whether the split view is a stack: where the window is narrow.
-    private var isCollapsed: Bool { sizeClass == .compact }
+    /// Whether the window is narrow: the list then stands alone, and a
+    /// result's page is pushed over it.
+    private var isNarrow: Bool { sizeClass == .compact }
     #endif
 
     var body: some View {
@@ -57,11 +60,21 @@ struct HistoryScreen: View {
                             HistoryMenu()
                         }
                 }
+            } else if isNarrow {
+                NavigationStack(path: path) {
+                    list
+                        .navigationDestination(for: PersistentIdentifier.self) { id in
+                            page(id)
+                                #if !os(macOS)
+                                .navigationTransition(.zoom(sourceID: id, in: zoom))
+                                #endif
+                        }
+                }
             } else {
                 NavigationSplitView(columnVisibility: .constant(.all)) {
                     list
                 } detail: {
-                    detail
+                    page(chosen)
                 }
                 // The list and the result each keep their own width.
                 .navigationSplitViewStyle(.balanced)
@@ -76,14 +89,16 @@ struct HistoryScreen: View {
         .onChange(of: results.map(\.persistentModelID), initial: true) { old, new in
             keepChoice(among: new, after: old)
         }
-        .onChange(of: isCollapsed) {
+        .onChange(of: isNarrow) {
             let ids = results.map(\.persistentModelID)
             keepChoice(among: ids, after: ids)
         }
     }
 
     private var list: some View {
-        List(selection: choice) {
+        // Where the list stands alone, a row opens its page and stays
+        // unchosen.
+        List(selection: isNarrow ? nil : choice) {
             ForEach(days, id: \.start) { day in
                 Section {
                     ForEach(day.results) { result in
@@ -117,8 +132,8 @@ struct HistoryScreen: View {
             listWidth = width
         }
         .onDeleteCommand {
-            if let shown {
-                delete(shown)
+            if let result = kept(chosen) {
+                delete(result)
             }
         }
         #else
@@ -126,35 +141,42 @@ struct HistoryScreen: View {
         #endif
     }
 
-    /// The page of the shown result. Each result has a page of its own, so
-    /// that the number chosen on one, and the readings open in its evidence,
-    /// do not carry over to the next.
-    @ViewBuilder private var detail: some View {
-        if let shown {
-            ResultPage(result: shown.result, connection: shown.connection)
-                .id(shown.persistentModelID)
-                #if !os(macOS)
-                .navigationTransition(.zoom(sourceID: shown.persistentModelID, in: zoom))
-                #endif
+    /// The page of a result, if it is still kept. Each result has a page of
+    /// its own, so that the number chosen on one, and the readings open in its
+    /// evidence, do not carry over to the next.
+    @ViewBuilder private func page(_ id: PersistentIdentifier?) -> some View {
+        if let result = kept(id) {
+            ResultPage(result: result.result, connection: result.connection)
+                .id(result.persistentModelID)
         }
     }
 
-    /// The choice of the list. In a wide window a result stays chosen: a
+    /// The choice of the list, in a wide window. A result stays chosen: a
     /// click beside the rows leaves the page as it is.
     private var choice: Binding<PersistentIdentifier?> {
         Binding {
             chosen
         } set: { id in
-            if id != nil || isCollapsed {
+            if id != nil {
                 chosen = id
             }
         }
     }
 
-    /// The result whose page is shown, if it is still kept.
-    private var shown: StoredResult? {
-        guard let chosen else { return nil }
-        return results.first { $0.persistentModelID == chosen }
+    /// The stack of a narrow window: the list, and the page of the chosen
+    /// result over it.
+    private var path: Binding<[PersistentIdentifier]> {
+        Binding {
+            chosen.map { [$0] } ?? []
+        } set: { ids in
+            chosen = ids.last
+        }
+    }
+
+    /// A result, if it is still kept.
+    private func kept(_ id: PersistentIdentifier?) -> StoredResult? {
+        guard let id else { return nil }
+        return results.first { $0.persistentModelID == id }
     }
 
     /// Keeps the choice on a result that is kept. In a wide window a result is
@@ -165,7 +187,7 @@ struct HistoryScreen: View {
         if let chosen, ids.contains(chosen) {
             return
         }
-        guard !isCollapsed, !ids.isEmpty else {
+        guard !isNarrow, !ids.isEmpty else {
             chosen = nil
             return
         }

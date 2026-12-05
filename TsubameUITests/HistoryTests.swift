@@ -42,16 +42,18 @@ extension InterfaceTests {
         @Test func aDeleteTakesThatResultAndDeleteAllTakesEveryResult() {
             press(place("History"))
 
-            // The third result, between two others, through its context
-            // menu.
+            // The third result, between two others: on the Mac with the
+            // Delete key, once it is chosen and shown beside the list; on
+            // iPhone and iPad through its context menu.
             let deleted = row("Download 177.0")
             #expect(deleted.waitForExistence(timeout: 5))
             #if os(macOS)
-            deleted.rightClick()
+            deleted.click()
+            app.typeKey(.delete, modifierFlags: [])
             #else
             deleted.press(forDuration: 1)
-            #endif
             press(app.buttons["Delete"].firstMatch)
+            #endif
             #expect(deleted.waitForNonExistence(timeout: 5))
             #expect(row("Download 943.2").exists)
             #expect(row("Download 625.7").exists)
