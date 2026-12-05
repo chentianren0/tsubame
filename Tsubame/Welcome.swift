@@ -12,25 +12,27 @@ extension View {
 
 /// Shows the welcome while the user default says so, and records that it was
 /// closed, in whichever way: with Continue, or as the system closes a sheet,
-/// by a swipe down or a tap beside it.
+/// by a swipe down, a tap beside it, or on the Mac by quitting the app.
 private struct WelcomeSheet: ViewModifier {
-    /// The user default that is true until the welcome has been closed once.
-    /// The launch argument `-showsWelcome` shows or hides the welcome for a
-    /// run.
-    private static let key = "showsWelcome"
-
     /// Whether the window shows the welcome. The user default is read once,
     /// as the window opens: a launch argument stays above what the app
     /// writes, so a run with `-showsWelcome YES` could not close a welcome
     /// that followed the default itself.
-    @State private var isShown = UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key)
+    @State private var isShown = Welcome.isDue(in: .standard)
 
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $isShown) {
-                UserDefaults.standard.set(false, forKey: Self.key)
+                UserDefaults.standard.set(false, forKey: Welcome.showsKey)
             } content: {
                 Welcome()
+                    #if os(macOS)
+                    // The welcome holds nothing to lose, so the Mac quits
+                    // with it open. SwiftUI would otherwise let it block
+                    // Quit, as it does any sheet without a single
+                    // confirmation or cancellation item in its toolbar.
+                    .presentationPreventsAppTermination(false)
+                    #endif
             }
     }
 }
@@ -40,6 +42,17 @@ private struct WelcomeSheet: ViewModifier {
 /// three short points and Continue. Nothing is asked of the user: Continue,
 /// or any other way of closing the sheet, leads to the Test screen.
 struct Welcome: View {
+    /// The user default that is true until the welcome has been closed once.
+    /// The launch argument `-showsWelcome` shows or hides the welcome for a
+    /// run.
+    nonisolated static let showsKey = "showsWelcome"
+
+    /// Whether the welcome is still to be shown: until it has been closed
+    /// once, and so on a first launch, when the default has no value yet.
+    nonisolated static func isDue(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: showsKey) == nil || defaults.bool(forKey: showsKey)
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether the window is the active one. On the Mac the buttons of an
@@ -100,10 +113,10 @@ struct Welcome: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .onScrollGeometryChange(for: Bool.self) { scroll in
-            // Where the bar begins, in the content's space, and where the
-            // points end above the space below them.
-            let barTop = scroll.contentOffset.y + scroll.containerSize.height - scroll.contentInsets.bottom
-            return barTop < scroll.contentSize.height - Self.spaceBelow
+            // The scroll view's bounds lie within its insets, so they end
+            // where the bar begins. The points end above the space below
+            // them.
+            scroll.bounds.maxY < scroll.contentSize.height - Self.spaceBelow
         } action: { _, isUnder in
             pointsAreUnderBar = isUnder
         }
@@ -113,11 +126,11 @@ struct Welcome: View {
             continueButton
                 .modifier(Arrival(arrived: arrived, step: 4))
         }
-        // An edge that hides the points beside Continue, where the system's
-        // soft one leaves them legible and the Mac's shows nothing. It is
-        // drawn only over points, as the hard edge stands out from the sheet.
-        .scrollEdgeEffectStyle(.hard, for: .bottom)
-        .scrollEdgeEffectHidden(!pointsAreUnderBar, for: .bottom)
+        // While points lie under Continue, an edge hides them: the system's
+        // own leaves them legible beside it, and on the Mac shows nothing.
+        // Over an empty sheet the hard edge would stand out, so it goes as
+        // the points scroll clear of the bar.
+        .scrollEdgeEffectStyle(pointsAreUnderBar ? .hard : nil, for: .bottom)
         .sheet(isPresented: $showsPolicy) {
             PrivacyPolicySheet()
         }

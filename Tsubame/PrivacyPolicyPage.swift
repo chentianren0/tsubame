@@ -66,6 +66,10 @@ struct PrivacyPolicySheet: View {
                     }
                 }
         }
+        #if os(macOS)
+        // The page holds nothing to lose, so the Mac quits with it open.
+        .presentationPreventsAppTermination(false)
+        #endif
     }
 }
 
