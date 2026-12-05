@@ -221,8 +221,9 @@ extension View {
     /// (`LeastWidth`): the window keeps to its content's least size, and
     /// grows when that grows. A window that grows stays on its screen: it
     /// grows to the right where there is room, and to the left where there
-    /// isn't. The window doesn't narrow by itself when the need goes; the
-    /// person narrows it.
+    /// isn't. A window wide enough already stays where the person put it, on
+    /// the screen or not. The window doesn't narrow by itself when the need
+    /// goes; the person narrows it.
     func windowWidth(atLeast width: CGFloat) -> some View {
         modifier(WindowWidth(least: width))
     }
@@ -251,17 +252,20 @@ private struct WindowWidth: ViewModifier {
 }
 
 extension NSWindow {
-    /// Makes the window's content at least this wide, inside the screen: the
-    /// window grows to the right where there is room, and moves to the left
-    /// where there isn't.
+    /// Makes the window's content at least this wide. A window that grows
+    /// grows to the right where the screen has room, and to the left where it
+    /// hasn't, by no more than it grows and not past the screen's left edge.
+    /// A window wide enough already, a full-screen one among them, stays as
+    /// it is: where it stands is the person's.
     fileprivate func widen(toContentWidth width: CGFloat) {
-        guard let visible = screen?.visibleFrame else { return }
+        let wanted = frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: 1)).width
+        guard wanted > frame.width, let visible = screen?.visibleFrame else { return }
         var frame = self.frame
-        frame.size.width = max(frame.width, frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: 1)).width)
-        frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
-        if frame != self.frame {
-            setFrame(frame, display: true)
-        }
+        let growth = wanted - frame.width
+        frame.size.width = wanted
+        let overflow = frame.maxX - visible.maxX
+        frame.origin.x -= max(0, min(overflow, growth, frame.origin.x - visible.minX))
+        setFrame(frame, display: true)
     }
 }
 

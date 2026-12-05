@@ -1,0 +1,62 @@
+# Checks every pull request and every push to main: the engine's tests, and the
+# app built in Release for iOS and for the Mac. Release is the configuration
+# that is archived, and the one nobody builds by hand; it compiles the code
+# outside `#if DEBUG`.
+#
+# Left to local runs: the app's unit tests, the interface tests, the
+# measurement runs, and compile errors in test code and debug-only code.
+#
+# The runner's newest Xcode is 27.2, while the app is made with 27.3. Under 27.2
+# the Mac unit-test job cannot build the interface tests, which use Swift
+# Testing; 27.3 allows that in UI test bundles. When the runner has 27.3, move
+# DEVELOPER_DIR to it and add the job, as in pull request 53 but without its
+# TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS override.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The token can only read and the workflow holds no secret, so a pull request
+# from a fork runs it with nothing to misuse.
+permissions:
+  contents: read
+
+# A newer push to a pull request stops the older run. Every push to main is
+# checked to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  engine:
+    name: Engine tests
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path TsubameEngine
+
+  release:
+    name: Release build (${{ matrix.platform }})
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      # Each platform reports its own result.
+      fail-fast: false
+      matrix:
+        platform: [iOS, macOS]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >-
+          xcodebuild build -project Tsubame.xcodeproj -scheme Tsubame
+          -configuration Release -destination generic/platform=${{ matrix.platform }}
+          CODE_SIGNING_ALLOWED=NO
