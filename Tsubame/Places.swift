@@ -14,17 +14,30 @@ struct Places: View {
     @Environment(TestRunner.self) private var runner
     @ChosenServer private var server
     @State private var place = Place.test
+    /// How many times the person has tapped the tab of the place they are
+    /// in, for each place: as in a navigation stack, that goes back from a
+    /// test's page to what it opened from.
+    @State private var returns: [Place: Int] = [:]
 
     var body: some View {
-        TabView(selection: $place) {
+        TabView(selection: Binding {
+            place
+        } set: { tapped in
+            if tapped == place {
+                returns[tapped, default: 0] += 1
+            }
+            place = tapped
+        }) {
             Tab(Place.test.title, systemImage: Place.test.symbol, value: .test) {
                 TestScreen()
+                    .environment(\.placeReturns, returns[.test, default: 0])
                     #if os(macOS)
                     .widthCounts(place == .test)
                     #endif
             }
             Tab(Place.history.title, systemImage: Place.history.symbol, value: .history) {
                 HistoryScreen()
+                    .environment(\.placeReturns, returns[.history, default: 0])
                     #if os(macOS)
                     .widthCounts(place == .history)
                     #endif
@@ -67,6 +80,12 @@ extension View {
     }
 }
 #endif
+
+extension EnvironmentValues {
+    /// How many times the person has tapped the tab of the place they are
+    /// in: a place goes back from a test's page each time.
+    @Entry var placeReturns = 0
+}
 
 /// One of the app's three places.
 enum Place: Hashable {

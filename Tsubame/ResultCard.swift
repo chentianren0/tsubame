@@ -2,9 +2,9 @@ import SwiftUI
 import TsubameEngine
 
 /// A test's page as a card that rises out of the glance of the test (issue
-/// 89), as the owner chose it on 4 December 2026: the card lifts off the
-/// glance, grows until it covers the screen, and the screen behind it recedes
-/// and dims. Going back, the card shrinks onto the glance again.
+/// 89): the card lifts off the glance, grows until it covers the screen, and
+/// the screen behind it recedes and dims. Going back, the card shrinks onto
+/// the glance again.
 ///
 /// The card is a scroll view that its host fills and places. Where the glance
 /// and the page share their numbers, the same views stay in the card from the
@@ -12,27 +12,28 @@ import TsubameEngine
 /// card, and its two readouts are the page's two speeds. So nothing is handed
 /// over at the end of a movement, and a tap during one acts at once: the
 /// movement turns round from where it is. Every part of the card follows from
-/// where the glance lies now and whether the card is open, so a window that
+/// where the glance lies now and how far the card is open, so a window that
 /// changes size moves the card and its way back with it.
 ///
 /// The way back is the back button where the system puts its own: in the
 /// card's header on iPhone and iPad, in the window's toolbar on the Mac. On
 /// iPhone and iPad a swipe from the screen's leading edge goes back too, and
-/// on the Mac Escape and Command-[ do. The host presents the page's evidence
-/// (`pageEvidence`), outside the card, so that the card never waits for it.
+/// on the Mac Escape and Command-[ do. Each page begins with no evidence open,
+/// and its evidence closes as it goes. The host presents the evidence
+/// (`CardHost`), outside the card, so that the card never waits for it.
 ///
-/// With Reduce Motion nothing travels: the card is the whole screen from the
-/// start, and its ground and the page come and go with a fade.
+/// With Reduce Motion the card covers the screen from the start, and its
+/// ground and the page fade in and out.
 struct ResultCard<Content: View>: View {
     let isOpen: Bool
-    /// The card while it is closed: the glance, with room around it, in the
-    /// space of the geometry reader that covers the screen behind.
-    let rest: CGRect
+    /// The card's shape while it is closed: the glance, with room around it,
+    /// in the space of the canvas.
+    let restShape: CGRect
     /// Where the card's scroll view lies while the card is closed: the
     /// glance's own place, so that what lies around it can still be touched.
     let restFrame: CGRect
     /// The screen behind, which the card covers when it is open: a geometry
-    /// reader that ignores the safe area.
+    /// reader that ignores the safe area at the top and the bottom.
     let canvas: GeometryProxy
     /// The safe area of the screen behind, which the canvas ignores.
     let insets: EdgeInsets
@@ -55,12 +56,11 @@ struct ResultCard<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // One spring carries how far the card is open, and every part of it
-        // follows from that and from where the glance lies now. A change of
-        // mind takes the spring over from where it is. With Reduce Motion
-        // the card is open or closed at once, and only fades.
-        CardBody(card: self, progress: isOpen ? 1 : 0)
-            .animation(reduceMotion ? nil : CardPace.movement(opening: isOpen), value: isOpen)
+        // One spring carries how far the card is open, and the glance it
+        // rests on, and every part of the card follows from them. A change
+        // of mind takes the spring over from where it is.
+        CardBody(card: self, progress: isOpen ? 1 : 0, restShape: restShape, restFrame: restFrame)
+            .animation(reduceMotion ? CardPace.fade : CardPace.movement(opening: isOpen), value: isOpen)
     }
 }
 
@@ -69,13 +69,22 @@ private struct CardBody<Content: View>: View, Animatable {
     let card: ResultCard<Content>
     /// How far the card is open: 0 on its glance, 1 over the screen.
     var progress: Double
+    /// The glance the card rests on, which moves with the card's spring when
+    /// the card turns round to rise from another, as from another row.
+    var restShape: CGRect
+    var restFrame: CGRect
 
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
+    var animatableData: AnimatablePair<Double, AnimatablePair<CGRect.AnimatableData, CGRect.AnimatableData>> {
+        get { AnimatablePair(progress, AnimatablePair(restShape.animatableData, restFrame.animatableData)) }
+        set {
+            progress = newValue.first
+            restShape.animatableData = newValue.second.first
+            restFrame.animatableData = newValue.second.second
+        }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.evidenceIsSheet) private var evidenceIsSheet
     /// Where the card's scroll view stands, so that the way back can return
     /// to the page's top, where the glance's numbers are.
     @State private var scroll = ScrollPosition(edge: .top)
@@ -87,12 +96,6 @@ private struct CardBody<Content: View>: View, Animatable {
     /// card's spring, so that the page's top lands on the glance with the
     /// card. A scroll of the scroll view would follow a pace of its own.
     @State private var lift: CGFloat = 0
-    /// Where the page's visible part ends in the window, above the tab bar.
-    @State private var pageBottom: CGFloat = 0
-
-    #if !os(macOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
 
     var body: some View {
         let isOpen = card.isOpen
@@ -101,13 +104,13 @@ private struct CardBody<Content: View>: View, Animatable {
         let reach = CGFloat(min(max(progress, 0), 1))
         // With Reduce Motion the card does not grow: it covers the screen
         // from the start, without its ground, which then fades in.
-        let shape = reduceMotion ? screen : card.rest.blend(to: screen, by: reach)
-        let frame = card.restFrame.blend(to: openFrame, by: reach)
+        let shape = reduceMotion ? screen : restShape.blend(to: screen, by: reach)
+        let frame = restFrame.blend(to: openFrame, by: reach)
         let radius = reduceMotion ? 0 : CardPace.radius * (1 - reach)
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(.background)
-                .shadow(color: .black.opacity(0.18 * reach), radius: 24, y: 8)
+                .shadow(color: .black.opacity(CardPace.shadow * reach), radius: 24, y: 8)
                 .frame(width: shape.width, height: shape.height)
                 .offset(x: shape.minX, y: shape.minY)
                 // The ground comes at once as the card lifts, and goes only
@@ -118,8 +121,8 @@ private struct CardBody<Content: View>: View, Animatable {
                 .allowsHitTesting(false)
 
             ScrollView {
-                card.content(CardSpace(frame: frame, pageTop: pageTop, pageWidth: screen.insetBy(dx: Column.margin, dy: 0), progress: reduceMotion ? (isOpen ? 1 : 0) : reach))
-                    .padding(.bottom, 32)
+                card.content(CardSpace(frame: frame, pageTop: pageTop, pageRoom: screen.insetBy(dx: Column.margin, dy: 0), progress: reach))
+                    .padding(.bottom, CardPace.pageEnd)
                     .offset(y: -lift)
             }
             .scrollPosition($scroll)
@@ -136,13 +139,27 @@ private struct CardBody<Content: View>: View, Animatable {
             // lines and heads may lie a little beyond the scroll view.
             .scrollClipDisabled()
             .clipShape(CardShape(rect: shape.offsetBy(dx: -frame.minX, dy: -frame.minY), radius: radius))
-            .modifier(SheetClearance(choice: shownSheetChoice, covered: sheetCovered, bottom: card.insets.bottom))
+            .modifier(SheetClearance(
+                choice: evidenceIsSheet && isOpen ? card.evidence.shownChoice : nil,
+                sheetTop: card.evidence.sheetTop,
+                pageBottom: card.canvas.frame(in: .global).maxY - card.insets.bottom,
+                bottom: card.insets.bottom
+            ))
             .frame(width: frame.width, height: frame.height)
             .offset(x: frame.minX, y: frame.minY)
+            // A scroll view takes touches across its whole frame, which
+            // covers what lies around the glance while the card goes back:
+            // until it lies on its glance again, touches go to the screen
+            // behind, which turns the card round where the glance is.
+            .allowsHitTesting(isOpen || reach == 0)
 
             #if !os(macOS)
-            CardHeader(title: card.title, subtitle: card.subtitle, result: card.result, evidence: card.$evidence, canvas: card.canvas, insets: card.insets, close: card.close)
-                .arrives(isOpen)
+            // Only while the card is open, so that nothing of it is there to
+            // VoiceOver on the screen behind.
+            if isOpen {
+                CardHeader(title: card.title, subtitle: card.subtitle, result: card.result, evidence: card.$evidence, canvas: card.canvas, insets: card.insets, close: card.close)
+                    .transition(PageArrival())
+            }
             #endif
         }
         .frame(width: card.canvas.size.width, height: card.canvas.size.height, alignment: .topLeading)
@@ -163,17 +180,18 @@ private struct CardBody<Content: View>: View, Animatable {
         .swipeBack(isActive: isOpen, back: swipeBack)
         #endif
         .onChange(of: isOpen) { _, isOpen in
-            if !isOpen {
+            if isOpen {
+                // A page begins with nothing of an earlier page's evidence.
+                card.evidence = PageEvidence()
+            } else {
+                withAnimation(reduceMotion ? CardPace.fade : CardPace.close) {
+                    card.evidence.isShown = false
+                }
                 returnToTop()
             }
             // The page covers the screen, or the screen behind is back:
             // VoiceOver moves to it, as when a page is pushed.
             AccessibilityNotification.ScreenChanged(nil).post()
-        }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.frame(in: .global).maxY
-        } action: { maxY in
-            pageBottom = maxY
         }
         .accessibilityAction(.escape) {
             if isOpen {
@@ -206,28 +224,8 @@ private struct CardBody<Content: View>: View, Animatable {
         #endif
     }
 
-    private var isSheet: Bool {
-        #if os(macOS)
-        false
-        #else
-        sizeClass == .compact
-        #endif
-    }
-
     private var isReadingsOpen: Bool {
         card.evidence.isShown && card.evidence.readings != nil
-    }
-
-    /// The chosen number while the evidence is a sheet over the card.
-    private var shownSheetChoice: Metric? {
-        isSheet && card.isOpen ? card.evidence.shownChoice : nil
-    }
-
-    /// How much of the page's visible part the evidence's sheet covers.
-    private var sheetCovered: CGFloat {
-        let visibleBottom = pageBottom - card.insets.bottom
-        guard shownSheetChoice != nil, card.evidence.sheetTop < visibleBottom else { return 0 }
-        return visibleBottom - card.evidence.sheetTop
     }
 
     /// Takes a scrolled page back to its top, where the glance's numbers
@@ -255,12 +253,67 @@ private struct CardBody<Content: View>: View, Animatable {
     /// evidence's sheet, which stands clear of the edge at its half height,
     /// as in a navigation stack; otherwise back from the page.
     private func swipeBack() {
-        if isSheet && isReadingsOpen {
+        if evidenceIsSheet && isReadingsOpen {
             withAnimation(Evidence.slide) {
                 card.evidence.readings = nil
             }
         } else {
             card.close()
+        }
+    }
+}
+
+/// A screen with a test's page over it as a card (`ResultCard`): the screen,
+/// which publishes where its glances lie under a preference key, and over it
+/// a canvas the size of the screen, in which the host draws the card from
+/// where the glance lies. Behind the open card the screen dims and takes no
+/// touch, and the page's evidence stands beside the card or over it.
+struct CardHost<Key: PreferenceKey, Screen: View, Card: View>: View {
+    let isOpen: Bool
+    @Binding var evidence: PageEvidence
+    /// The result whose page the card holds, while it is open; nil for a
+    /// page without evidence.
+    let result: TestResult?
+    /// The screen, given the width of its whole place, beside the evidence
+    /// too where the evidence stands beside the page.
+    @ViewBuilder let screen: (CGFloat) -> Screen
+    /// The card, given what the screen published, the canvas and the safe
+    /// area of the screen, which the canvas ignores.
+    @ViewBuilder let card: (Key.Value, GeometryProxy, EdgeInsets) -> Card
+
+    init(
+        _ key: Key.Type,
+        isOpen: Bool,
+        evidence: Binding<PageEvidence>,
+        result: TestResult?,
+        @ViewBuilder screen: @escaping (CGFloat) -> Screen,
+        @ViewBuilder card: @escaping (Key.Value, GeometryProxy, EdgeInsets) -> Card
+    ) {
+        self.isOpen = isOpen
+        _evidence = evidence
+        self.result = result
+        self.screen = screen
+        self.card = card
+    }
+
+    var body: some View {
+        GeometryReader { place in
+            screen(place.size.width)
+                .dims(behindCard: isOpen)
+                .overlayPreferenceValue(Key.self) { value in
+                    GeometryReader { canvas in
+                        card(value, canvas, place.safeAreaInsets)
+                    }
+                    // Under the bars at the top and the bottom, and beside
+                    // the evidence where it stands beside the page.
+                    .ignoresSafeArea(edges: .vertical)
+                    // The card's glance comes first to VoiceOver, before
+                    // what lies around it: on the Test screen the readouts
+                    // before the status line and Start.
+                    .accessibilitySortPriority(1)
+                }
+                .accessibilityElement(children: .contain)
+                .pageEvidence($evidence, of: isOpen ? result : nil)
         }
     }
 }
@@ -277,15 +330,32 @@ struct CardSpace {
     let frame: CGRect
     /// Where the page begins in the canvas when the card is open.
     let pageTop: CGFloat
-    /// The room the page has across the canvas, between its margins.
-    let pageWidth: CGRect
+    /// The room across the canvas between the page's margins: its left and
+    /// right edges.
+    let pageRoom: CGRect
     /// How far the card is open: 0 on its glance, 1 over the screen.
     let progress: CGFloat
+
+    /// Whether the page has arrived: the card has grown most of its way, and
+    /// the page's numbers, which arrive then, open their evidence.
+    var hasArrived: Bool {
+        progress >= 0.9
+    }
 
     /// A value on the way from where it is while the card is closed to
     /// where it is while the card is open.
     func blend(_ closed: CGFloat, _ open: CGFloat) -> CGFloat {
         closed + (open - closed) * progress
+    }
+
+    /// Lays out the card's content in a column of a width whose top leading
+    /// corner lies at a point of the canvas.
+    func place(_ content: some View, x: CGFloat, y: CGFloat, width: CGFloat) -> some View {
+        content
+            .frame(width: width, alignment: .leading)
+            .padding(.leading, x - frame.minX)
+            .padding(.top, y - frame.minY)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -301,8 +371,8 @@ extension CGRect {
     }
 }
 
-/// The pace of a result's card, as the owner chose it: half a second to open
-/// and a little less to close, a smooth spring that does not bounce. What
+/// The pace of a result's card: half a second to open and a little less to
+/// close, a smooth spring that does not bounce. What
 /// comes and goes around the card is quicker. The page's parts that the
 /// glance doesn't show arrive once the card has grown most of its way, and
 /// leave at once when it goes back; the glance's own parts leave before the
@@ -322,10 +392,15 @@ nonisolated enum CardPace {
     static let groundOffGlance = Animation.easeOut(duration: 0.22).delay(0.2)
     /// With Reduce Motion, how the card and the screen behind it fade.
     static let fade = Animation.easeInOut(duration: 0.3)
-    /// How small the screen behind an open card is drawn.
+    /// How small the screen behind an open card is drawn, and how dark.
     static let recededScale: CGFloat = 0.94
-    /// The radius of a card's corners while it lies on its glance.
+    static let dimming = 0.12
+    /// The radius of a card's corners while it lies on its glance, and the
+    /// strength of its shadow over the screen.
     static let radius: CGFloat = 28
+    static let shadow = 0.18
+    /// The space below the end of a card's page.
+    static let pageEnd: CGFloat = 32
     /// The name of the space of the screen behind a card, around whose
     /// middle it recedes.
     static let screen = "screenBehindCard"
@@ -345,8 +420,30 @@ nonisolated enum CardPace {
     /// comes back while the card returns, once the page's parts have left,
     /// so that the glance is whole as the card lands.
     static func glance(returning: Bool) -> Animation {
-        returning ? .easeOut(duration: 0.25).delay(0.15) : .easeIn(duration: 0.12)
+        returning ? glanceReturn : departure
     }
+
+    private static let glanceReturn = Animation.easeOut(duration: 0.25).delay(0.15)
+}
+
+/// How a part of a card's page that is there only while the card is open,
+/// such as its header, comes and goes, at the pace of the page's parts.
+private struct PageArrival: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .opacity(phase.isIdentity ? 1 : 0)
+            .animation(CardPace.page(arriving: phase.isIdentity), value: phase)
+    }
+}
+
+/// A part of a card that shows only while the card is closed or only while it
+/// is open, and the pace at which it comes and goes.
+enum CardPart {
+    /// A part of the page that the glance doesn't show (`CardPace.page`).
+    case page
+    /// A part of the glance whose number the page shows in its own place
+    /// (`CardPace.glance`).
+    case glance
 }
 
 extension View {
@@ -363,29 +460,12 @@ extension View {
         modifier(Dimming(isDimmed: isOpen))
     }
 
-    /// Shows a part of a card's page that its glance doesn't show while the
-    /// card is open: it arrives once the card has grown most of its way, and
-    /// leaves at once. Only its opacity follows that pace; where it lies
-    /// moves with the card. Meanwhile it takes no touch and is hidden from
-    /// VoiceOver.
-    func arrives(_ isShown: Bool) -> some View {
-        animation(CardPace.page(arriving: isShown)) { part in
-            part.opacity(isShown ? 1 : 0)
-        }
-        .allowsHitTesting(isShown)
-        .accessibilityHidden(!isShown)
-    }
-}
-
-extension View {
-    /// Shows a part of a card's glance whose number the open page shows in
-    /// its own place, such as a readout's caption: it leaves as the card
-    /// lifts and comes back as the card returns, in the card's one movement.
-    /// Only its opacity follows that pace; where it lies moves with the
-    /// card. While it is gone it takes no touch and is hidden from VoiceOver.
-    func glancePart(shown isShown: Bool) -> some View {
-        animation(CardPace.glance(returning: isShown)) { part in
-            part.opacity(isShown ? 1 : 0)
+    /// Shows a part of a card at its pace (`CardPart`). Only its opacity
+    /// follows that pace; where it lies moves with the card. While it is
+    /// gone it takes no touch and is hidden from VoiceOver.
+    func cardPart(_ part: CardPart, shown isShown: Bool) -> some View {
+        animation(part == .page ? CardPace.page(arriving: isShown) : CardPace.glance(returning: isShown)) { view in
+            view.opacity(isShown ? 1 : 0)
         }
         .allowsHitTesting(isShown)
         .accessibilityHidden(!isShown)
@@ -429,7 +509,7 @@ private struct Dimming: ViewModifier {
             .overlay {
                 Color.black
                     .animation(reduceMotion ? CardPace.fade : CardPace.movement(opening: isDimmed)) { dim in
-                        dim.opacity(isDimmed ? 0.12 : 0)
+                        dim.opacity(isDimmed ? CardPace.dimming : 0)
                     }
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -467,12 +547,15 @@ private nonisolated struct CardShape: Shape {
 private struct SheetClearance: ViewModifier {
     /// The chosen number, while the evidence is a sheet; nil otherwise.
     let choice: Metric?
-    /// How much of the page's visible part the sheet covers.
-    let covered: CGFloat
+    /// Where the sheet begins in the window, and where the page's visible
+    /// part ends, above the tab bar.
+    let sheetTop: CGFloat
+    let pageBottom: CGFloat
     /// The safe area below the card's page: the tab bar.
     let bottom: CGFloat
 
     func body(content: Content) -> some View {
+        let covered = choice == nil ? 0 : max(0, pageBottom - sheetTop)
         ScrollViewReader { reader in
             content
                 // The canvas has no safe area of its own: the card keeps
@@ -506,6 +589,13 @@ private struct SheetClearance: ViewModifier {
     private static let air: CGFloat = 16
 }
 
+extension Text {
+    /// The name of the way back from a card's page.
+    fileprivate static var back: Text {
+        Text("Back", comment: "The button that goes back from a test's page to what it opened from: the Test screen, or History's list.")
+    }
+}
+
 #if os(macOS)
 /// The way back from a card's page on the Mac: the toolbar's back button,
 /// with Command-[, and Escape. While a page of readings is open in the
@@ -518,7 +608,7 @@ private struct BackButton: View {
     var body: some View {
         Button(action: close) {
             Label {
-                Text("Back", comment: "The button that goes back from a test's page to what it opened from: the Test screen, or History's list.")
+                Text.back
             } icon: {
                 Image(systemName: "chevron.backward")
             }
@@ -555,7 +645,7 @@ private struct CardHeader: View {
         HStack(spacing: 8) {
             Button(action: close) {
                 Label {
-                    Text("Back", comment: "The button that goes back from a test's page to what it opened from: the Test screen, or History's list.")
+                    Text.back
                 } icon: {
                     Image(systemName: "chevron.backward")
                         .fontWeight(.semibold)

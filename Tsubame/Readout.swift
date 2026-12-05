@@ -225,23 +225,6 @@ struct Readout: View, Animatable {
         self.showsCaption = showsCaption
     }
 
-    /// A readout at rest after a test, with the direction's speed and its
-    /// line from the result.
-    init(result: TestResult, direction: TestDirection, scale: CGFloat, caption: Measured?, opening: ReadoutOpening?, isChosen: Bool = false) {
-        self.init(
-            direction: direction,
-            emphasis: .middle,
-            scale: scale,
-            speed: result.metrics[direction.speed]?.value,
-            record: SpeedRecord(result.metrics[direction.speed], ended: result.duration),
-            clock: nil,
-            glints: nil,
-            caption: caption,
-            opening: opening,
-            isChosen: isChosen
-        )
-    }
-
     var animatableData: Double {
         get { position }
         set { position = newValue }
@@ -263,7 +246,7 @@ struct Readout: View, Animatable {
                         .opacity(sizes.drop)
                     ReadoutCaption(caption: caption, growth: sizes.growth)
                         .opacity(sizes.captionShare)
-                        .glancePart(shown: showsCaption)
+                        .cardPart(.glance, shown: showsCaption)
                 }
                 .id(reduceMotion ? emphasis : .middle)
                 .transition(.opacity)

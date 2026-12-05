@@ -31,20 +31,32 @@ struct TestScreen: View {
     @State private var isOpen = false
     /// The evidence open on the result's page.
     @State private var evidence = PageEvidence()
+    /// The width of the Test place when the page opened, while the page is
+    /// open or still going back: the instrument sizes itself from no more
+    /// than that, so that the page's speeds keep their size when the Mac's
+    /// window widens for their evidence.
+    @State private var widthWhenOpened: CGFloat?
     /// The Servers sheet, while it is open, and where it opened.
     @State private var serversSheet: ServersSheet.Opening?
     /// The height of the note below the readouts, as it is laid out.
     @State private var noteHeight: CGFloat = 0
+    /// How many times the person has tapped the Test tab while on Test,
+    /// which goes back from the page.
+    @Environment(\.placeReturns) private var returns
 
     var body: some View {
         let phase = runner.state.phase
-        // The width of the Test place: the instrument keeps its size while
-        // the evidence of the result's page stands beside the page.
-        GeometryReader { place in
-            TestLayout(placeWidth: place.size.width) { fit in
+        CardHost(InstrumentPlace.self, isOpen: isOpen, evidence: $evidence, result: runner.state.result) { width in
+            // The width of the whole Test place, beside the evidence too, so
+            // that the instrument keeps its size where the evidence stands
+            // beside the page.
+            TestLayout(placeWidth: min(width, widthWhenOpened ?? width)) { fit in
                 // The instrument's place. The instrument itself is drawn
-                // above the controls, in the card of the result's page.
+                // above the controls, in the card of the result's page. A
+                // touch here while the card goes back turns it round.
                 Color.clear
+                    .contentShape(.rect)
+                    .onTapGesture(perform: openPage)
                     .anchorPreference(key: InstrumentPlace.self, value: .bounds) { bounds in
                         InstrumentPlace.Place(bounds: bounds, fit: fit)
                     }
@@ -52,42 +64,38 @@ struct TestScreen: View {
                 TestControls(server: server, growth: fit.growth) { opening in
                     serversSheet = opening
                 }
-                // Behind the card of the result's page the screen recedes
-                // and dims.
+                // Behind the card of the result's page the screen recedes.
                 .recedes(behindCard: isOpen, isPart: true)
             }
-            .dims(behindCard: isOpen)
             // The labels follow the text size through the standard sizes;
             // the numbers keep their size (issue 59).
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .overlayPreferenceValue(InstrumentPlace.self) { instrument in
-                GeometryReader { canvas in
-                    if let instrument {
-                        Instrument(
-                            state: runner.state,
-                            slot: canvas[instrument.bounds],
-                            fit: instrument.fit,
-                            canvas: canvas,
-                            insets: place.safeAreaInsets,
-                            noteHeight: $noteHeight,
-                            isOpen: isOpen,
-                            evidence: $evidence,
-                            pageTextSize: min(textSize, .accessibility3),
-                            open: openPage,
-                            close: closePage
-                        ) { opening in
-                            serversSheet = opening
-                        }
-                        // The instrument's labels follow the text size
-                        // through the standard sizes, as the controls' do.
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    }
+            .onChange(of: isOpen) { _, isOpen in
+                if isOpen {
+                    widthWhenOpened = width
                 }
-                // Under the bars at the top and the bottom, and beside the evidence
-                // where it stands beside the page.
-                .ignoresSafeArea(edges: .vertical)
             }
-            .pageEvidence($evidence, of: isOpen ? runner.state.result : nil)
+        } card: { instrument, canvas, insets in
+            if let instrument {
+                Instrument(
+                    state: runner.state,
+                    slot: canvas[instrument.bounds],
+                    fit: instrument.fit,
+                    canvas: canvas,
+                    insets: insets,
+                    noteHeight: $noteHeight,
+                    isOpen: isOpen,
+                    evidence: $evidence,
+                    pageTextSize: min(textSize, .accessibility3),
+                    open: openPage,
+                    close: closePage
+                ) { opening in
+                    serversSheet = opening
+                }
+                // The instrument's labels follow the text size through the
+                // standard sizes, as the controls' do.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
         }
         // One spring carries every change of state. It does not bounce, and
         // a change that comes during it takes it over.
@@ -109,6 +117,9 @@ struct TestScreen: View {
                 closePage()
             }
         }
+        .onChange(of: returns) {
+            closePage()
+        }
         #if DEBUG
         .task {
             if SampleTest.startsAtLaunch() {
@@ -126,21 +137,26 @@ struct TestScreen: View {
         #endif
     }
 
-    /// Opens the page of the result that the instrument shows, with nothing
-    /// of an earlier page's evidence. A page on its way back turns round.
+    /// Opens the page of the result that the instrument shows. A page on its
+    /// way back turns round.
     private func openPage() {
         guard runner.state.result != nil, !isOpen else { return }
-        evidence = PageEvidence()
         isOpen = true
     }
 
-    /// Closes the page, and its evidence with it.
+    /// Closes the page. Once it lies on the instrument again, the instrument
+    /// takes the width of its place as it is now, which the Mac's window may
+    /// have widened for the evidence meanwhile.
     private func closePage() {
         guard isOpen else { return }
         withAnimation(reduceMotion ? CardPace.fade : CardPace.close) {
-            evidence.isShown = false
+            isOpen = false
+        } completion: {
+            guard !isOpen else { return }
+            withAnimation(.smooth) {
+                widthWhenOpened = nil
+            }
         }
-        isOpen = false
     }
 
     /// Tells VoiceOver when a direction begins and when the test ends.
@@ -326,7 +342,7 @@ private struct Instrument: View {
         let result = state.result
         ResultCard(
             isOpen: isOpen,
-            rest: instrument.insetBy(dx: -Self.cardMargin, dy: -Self.cardMargin),
+            restShape: instrument.insetBy(dx: -Self.cardMargin, dy: -Self.cardMargin),
             restFrame: slot,
             canvas: canvas,
             insets: insets,
@@ -339,23 +355,35 @@ private struct Instrument: View {
             // The page's column is the instrument's, within the room that
             // the open card has, which the evidence narrows where it stands
             // beside the page.
-            let width = min(instrument.width, space.pageWidth.width)
-            let x = min(max(instrument.minX, space.pageWidth.minX), space.pageWidth.maxX - width)
-            // The readouts move up together to the page's top. With Reduce
-            // Motion nothing travels: they stay where they are while the
-            // page fades in around them.
-            let y = reduceMotion ? instrument.minY : space.blend(instrument.minY, space.pageTop)
-            content(scale: scale)
-                .frame(width: width, alignment: .leading)
-                .padding(.leading, space.blend(instrument.minX, x) - space.frame.minX)
-                .padding(.top, y - space.frame.minY)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            let width = min(instrument.width, space.pageRoom.width)
+            let x = min(max(instrument.minX, space.pageRoom.minX), space.pageRoom.maxX - width)
+            if reduceMotion {
+                // Nothing travels: the readouts stay where they are while the
+                // page fades in around them, unless the page's header would
+                // cover them. They then fade out and back in below it.
+                let top = max(instrument.minY, space.pageTop)
+                let isPast = space.progress >= 0.5
+                space.place(
+                    content(scale: scale, readoutsOpacity: top > instrument.minY ? abs(1 - 2 * space.progress) : 1, space: space),
+                    x: isPast ? x : instrument.minX,
+                    y: isPast ? top : instrument.minY,
+                    width: width
+                )
+            } else {
+                // The readouts move up together to the page's top.
+                space.place(
+                    content(scale: scale, readoutsOpacity: 1, space: space),
+                    x: space.blend(instrument.minX, x),
+                    y: space.blend(instrument.minY, space.pageTop),
+                    width: width
+                )
+            }
         }
     }
 
     /// The readouts and what follows them: the note on the instrument, the
     /// page's sections in the open card, in the same place.
-    private func content(scale: CGFloat) -> some View {
+    private func content(scale: CGFloat, readoutsOpacity: Double, space: CardSpace) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             #if os(macOS)
             // The Mac's window shows no title, so the page shows its own,
@@ -367,14 +395,15 @@ private struct Instrument: View {
                     .padding(.bottom, PageTitle.gap)
                     .frame(height: isOpen ? nil : 0, alignment: .top)
                     .clipped()
-                    .arrives(isOpen)
+                    .cardPart(.page, shown: isOpen)
                     .dynamicTypeSize(pageTextSize)
             }
             #endif
             VStack(spacing: ReadoutSizes.gap * scale) {
-                readout(.download, scale: scale)
-                readout(.upload, scale: scale)
+                readout(.download, scale: scale, hasArrived: space.hasArrived)
+                readout(.upload, scale: scale, hasArrived: space.hasArrived)
             }
+            .opacity(readoutsOpacity)
             ZStack(alignment: .topLeading) {
                 TestNote(state: state, isShown: !isOpen, growth: max(1, scale), opens: open, openServers: openServers)
                     .onGeometryChange(for: CGFloat.self) { proxy in
@@ -385,14 +414,17 @@ private struct Instrument: View {
                 if case .finished(let result, let connection) = state {
                     PageSections(result: result, connection: connection, evidence: $evidence)
                         .dynamicTypeSize(pageTextSize)
-                        .arrives(isOpen)
+                        .cardPart(.page, shown: isOpen)
+                        // The page's numbers open their evidence once the
+                        // page has arrived.
+                        .allowsHitTesting(space.hasArrived)
                 }
             }
             .padding(.top, ReadoutSizes.gap * scale)
         }
     }
 
-    private func readout(_ direction: TestDirection, scale: CGFloat) -> some View {
+    private func readout(_ direction: TestDirection, scale: CGFloat, hasArrived: Bool) -> some View {
         let phase = state.phase
         var speed: Double?
         var record: SpeedRecord?
@@ -412,7 +444,7 @@ private struct Instrument: View {
             record = SpeedRecord(result.metrics[direction.speed], ended: result.duration)
             speed = result.metrics[direction.speed]?.value
             caption = direction.other(in: result)
-            opening = isOpen ? ReadoutOpening(page: direction.speed, evidence: $evidence) : ReadoutOpening(action: open, hint: Readout.opensHint)
+            opening = isOpen ? ReadoutOpening(page: direction.speed, evidence: $evidence, hasArrived: hasArrived) : ReadoutOpening(action: open, hint: Readout.opensHint)
         }
         return Readout(
             direction: direction,
@@ -553,7 +585,7 @@ private struct TestNote: View {
                     Spacer(minLength: 0)
                     details
                 }
-                .glancePart(shown: isShown)
+                .cardPart(.glance, shown: isShown)
                 .transition(.arriving)
             case .failed(let failure, let server):
                 VStack(alignment: .leading, spacing: 6) {

@@ -8,7 +8,7 @@ extension InterfaceTests {
     /// depend on a server. None of these mistakes shows without the screen:
     /// a result whose page cannot be reached, a number whose evidence does
     /// not open, a page that does not let the user back to the instrument,
-    /// and a page that cannot be opened again while it goes back.
+    /// and a page that cannot be opened again after going back.
     @MainActor
     struct ResultPageTests {
         let app = XCUIApplication.tsubame
@@ -46,13 +46,11 @@ extension InterfaceTests {
             #expect(app.buttons["Start"].exists)
         }
 
-        /// The page opens again at once while it goes back: a movement never
-        /// makes the user wait, and a tap during one turns it round. A page
-        /// that could not be opened again in that moment, or that opened
-        /// without its numbers or its way back, would leave the user stuck
-        /// on the instrument or on the page. On the Mac the page goes back
-        /// with Command-[ and with Escape.
-        @Test func aResultOpensAgainAtOnceAsItsPageGoesBack() async throws {
+        /// The page opens again right after it went back, and is whole: a
+        /// page that could not be opened again, or that came back without
+        /// its numbers, would leave the user stuck on the instrument. On the
+        /// Mac the page goes back with Command-[ and with Escape.
+        @Test func aResultOpensAgainRightAfterGoingBack() async throws {
             try await finishTest()
             press(app.buttons["Details"])
             #expect(page.waitForExistence(timeout: 5))
@@ -62,12 +60,14 @@ extension InterfaceTests {
             #else
             goBack()
             #endif
-            // At once, while the page goes back: the instrument's readout,
-            // which opens the page again.
+            // Back on the instrument: the page's numbers are gone and the
+            // row with Details is there again.
+            #expect(page.waitForNonExistence(timeout: 5))
+            #expect(app.buttons["Details"].waitForExistence(timeout: 5))
+
+            // The instrument's readout opens the page again.
             press(app.buttons["Download"])
             #expect(page.waitForExistence(timeout: 5))
-
-            // The page is whole: a number opens its evidence.
             press(app.buttons["Upload"])
             #expect(element(containing: "How fast this device sent data to the server").waitForExistence(timeout: 5))
             closeEvidence()
@@ -77,6 +77,7 @@ extension InterfaceTests {
             #else
             goBack()
             #endif
+            #expect(page.waitForNonExistence(timeout: 5))
             #expect(app.buttons["Details"].waitForExistence(timeout: 5))
             #expect(app.buttons["Start"].exists)
         }

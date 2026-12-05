@@ -135,12 +135,10 @@ struct InspectorButton: View {
     @Binding var evidence: PageEvidence
     let result: TestResult
 
-    #if !os(macOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
+    @Environment(\.evidenceIsSheet) private var evidenceIsSheet
 
     var body: some View {
-        if !isSheet {
+        if !evidenceIsSheet {
             Button {
                 if evidence.chosen == nil {
                     evidence.chosen = result.firstMetric
@@ -155,12 +153,16 @@ struct InspectorButton: View {
             }
         }
     }
+}
 
-    private var isSheet: Bool {
+extension EnvironmentValues {
+    /// Whether a page's evidence is a sheet over the page, where the window
+    /// is narrow, rather than a column beside it.
+    var evidenceIsSheet: Bool {
         #if os(macOS)
         false
         #else
-        sizeClass == .compact
+        horizontalSizeClass == .compact
         #endif
     }
 }
@@ -168,8 +170,8 @@ struct InspectorButton: View {
 extension View {
     /// Presents the evidence of a result's page: the system's inspector beside
     /// the page where the window is wide, a sheet over it where it is narrow.
-    /// A card presents it from its host, outside the card, so that the card
-    /// can go at any moment while its evidence closes.
+    /// A card's host presents it outside the card, so that the card can go
+    /// at any moment while its evidence closes.
     func pageEvidence(_ evidence: Binding<PageEvidence>, of result: TestResult?) -> some View {
         modifier(EvidencePresentation(evidence: evidence, result: result))
     }
@@ -182,13 +184,7 @@ private struct EvidencePresentation: ViewModifier {
     /// Whether the host has room beside the page for the evidence as a
     /// column. A host that takes the room away closes the evidence.
     @Environment(\.roomForEvidence) private var roomForEvidence
-
-    #if os(macOS)
-    private let isSheet = false
-    #else
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isSheet: Bool { sizeClass == .compact }
-    #endif
+    @Environment(\.evidenceIsSheet) private var isSheet
 
     func body(content: Content) -> some View {
         content
@@ -434,16 +430,23 @@ struct PageTitle: View {
 struct PageSpeeds: View {
     let result: TestResult
     @Binding var evidence: PageEvidence
+    /// Whether the page has arrived, in a card that opens: its speeds open
+    /// their evidence only then.
+    var hasArrived = true
 
     var body: some View {
         VStack(spacing: ReadoutSizes.gap) {
             ForEach([TestDirection.download, .upload], id: \.self) { direction in
                 Readout(
-                    result: result,
                     direction: direction,
+                    emphasis: .middle,
                     scale: 1,
+                    speed: result.metrics[direction.speed]?.value,
+                    record: SpeedRecord(result.metrics[direction.speed], ended: result.duration),
+                    clock: nil,
+                    glints: nil,
                     caption: nil,
-                    opening: ReadoutOpening(page: direction.speed, evidence: $evidence),
+                    opening: ReadoutOpening(page: direction.speed, evidence: $evidence, hasArrived: hasArrived),
                     isChosen: evidence.shownChoice == direction.speed
                 )
                 // Where the page scrolls a chosen number into sight.
@@ -455,9 +458,10 @@ struct PageSpeeds: View {
 }
 
 extension ReadoutOpening {
-    /// A speed on a result's page, which opens its evidence.
-    @MainActor init(page speed: Metric, evidence: Binding<PageEvidence>) {
-        self.init(action: { evidence.choose(speed) }, hint: PageReadout.hint, isMarked: true)
+    /// A speed on a result's page, which opens its evidence once the page
+    /// has arrived: a second tap that opened the page does not open it too.
+    @MainActor init(page speed: Metric, evidence: Binding<PageEvidence>, hasArrived: Bool) {
+        self.init(action: { if hasArrived { evidence.choose(speed) } }, hint: PageReadout.hint, isMarked: true)
     }
 }
 

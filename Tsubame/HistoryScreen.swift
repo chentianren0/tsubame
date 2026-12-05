@@ -63,6 +63,8 @@ struct HistoryScreen: View {
     @State private var cardedResult: TestResult?
     /// The evidence open on the page of the card.
     @State private var evidence = PageEvidence()
+    /// How many times the person has tapped History's tab while in History.
+    @Environment(\.placeReturns) private var returns
     /// Whether the split view shows the list: History's choice when the list
     /// starts or stops fitting, the person's with the sidebar button.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -85,7 +87,7 @@ struct HistoryScreen: View {
     #else
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Whether the window is narrow: the list then stands alone, and a
-    /// test's page is pushed over it.
+    /// test's page opens over it as a card.
     private var isNarrow: Bool { sizeClass == .compact }
     #endif
 
@@ -101,22 +103,13 @@ struct HistoryScreen: View {
                         }
                 }
             } else if isNarrow {
-                // The safe area of History, which the card's canvas ignores.
-                GeometryReader { place in
+                CardHost(RowPlaces.self, isOpen: chosen != nil, evidence: $evidence, result: cardedResult) { _ in
                     NavigationStack {
                         list(tests)
                     }
                     .recedes(behindCard: chosen != nil)
-                    .dims(behindCard: chosen != nil)
-                    .overlayPreferenceValue(RowPlaces.self) { rows in
-                        GeometryReader { canvas in
-                            card(for: listed(carded, in: tests), from: rows, canvas: canvas, insets: place.safeAreaInsets)
-                        }
-                        // Under the bars at the top and the bottom, and beside the evidence
-                        // where it stands beside the page.
-                        .ignoresSafeArea(edges: .vertical)
-                    }
-                    .pageEvidence($evidence, of: chosen == nil ? nil : cardedResult)
+                } card: { rows, canvas, insets in
+                    card(for: listed(carded, in: tests), from: rows, canvas: canvas, insets: insets)
                 }
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
@@ -147,6 +140,12 @@ struct HistoryScreen: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onChange(of: tests.map(\.id), initial: true) { old, new in
             keepChoice(among: new, after: old)
+        }
+        // A tap on History's tab while in History goes back from a page.
+        .onChange(of: returns) {
+            if isNarrow {
+                closeCard()
+            }
         }
         .onChange(of: isNarrow) {
             let ids = tests.map(\.id)
@@ -247,10 +246,8 @@ struct HistoryScreen: View {
         }
     }
 
-    /// Opens a test's page out of its row, with nothing of an earlier page's
-    /// evidence.
+    /// Opens a test's page out of its row.
     private func open(_ test: KeptTest) {
-        evidence = PageEvidence()
         if carded != test.id {
             carded = test.id
             cardedResult = test.testResult
@@ -258,11 +255,8 @@ struct HistoryScreen: View {
         chosen = test.id
     }
 
-    /// Closes the page of the card, and its evidence with it.
+    /// Closes the page of the card.
     private func closeCard() {
-        withAnimation(.smooth(duration: 0.3)) {
-            evidence.isShown = false
-        }
         chosen = nil
     }
 
@@ -275,7 +269,7 @@ struct HistoryScreen: View {
         let row = test.flatMap { rows[$0.id] }.map { canvas[$0] } ?? CGRect(x: canvas.size.width / 2, y: canvas.size.height / 2, width: 0, height: 0)
         ResultCard(
             isOpen: isOpen,
-            rest: row.insetBy(dx: -Self.cardMargin, dy: -Self.cardMargin / 2),
+            restShape: row.insetBy(dx: -Self.cardMargin, dy: -Self.cardMargin / 2),
             restFrame: row,
             canvas: canvas,
             insets: insets,
@@ -287,29 +281,33 @@ struct HistoryScreen: View {
             close: closeCard
         ) { space in
             // The page's own column, in the middle of a wider window.
-            let width = min(Column.width, space.pageWidth.width)
-            Group {
-                switch test {
-                case .result(let stored):
-                    if let result = cardedResult {
-                        VStack(alignment: .leading, spacing: 0) {
-                            PageSpeeds(result: result, evidence: $evidence)
-                            PageSections(result: result, connection: stored.connection, evidence: $evidence)
-                                .padding(.top, ReadoutSizes.gap)
+            let width = min(Column.width, space.pageRoom.width)
+            space.place(
+                Group {
+                    switch test {
+                    case .result(let stored):
+                        if let result = cardedResult {
+                            VStack(alignment: .leading, spacing: 0) {
+                                PageSpeeds(result: result, evidence: $evidence, hasArrived: space.hasArrived)
+                                PageSections(result: result, connection: stored.connection, evidence: $evidence)
+                                    .padding(.top, ReadoutSizes.gap)
+                            }
                         }
+                    case .failure(let failure):
+                        FailureSections(failure: failure)
+                    case nil:
+                        EmptyView()
                     }
-                case .failure(let failure):
-                    FailureSections(failure: failure)
-                case nil:
-                    EmptyView()
                 }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            .arrives(isOpen)
-            .frame(width: width, alignment: .leading)
-            .padding(.leading, space.pageWidth.midX - width / 2 - space.frame.minX)
-            .padding(.top, space.pageTop - space.frame.minY)
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                .cardPart(.page, shown: isOpen)
+                // The page's numbers open their evidence once the page has
+                // arrived.
+                .allowsHitTesting(space.hasArrived),
+                x: space.pageRoom.midX - width / 2,
+                y: space.pageTop,
+                width: width
+            )
         }
         // The card takes touches while it is open; going back, a tap on a
         // row reaches the list at once.
