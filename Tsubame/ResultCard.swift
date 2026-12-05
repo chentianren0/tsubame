@@ -582,6 +582,9 @@ private struct CardHeader: View {
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
+            // A date and a time are long: at the larger text sizes they
+            // narrow a little rather than lose their end.
+            .minimumScaleFactor(0.75)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.horizontal, 56 + max(leading, 16))
             .accessibilityElement(children: .combine)
