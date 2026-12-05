@@ -15,6 +15,17 @@ struct TsubameApp: App {
     #endif
 
     init() {
+        // The store on the device is a file of the app's own, `Tsubame.store`,
+        // in a folder named for the app's bundle identifier in Application
+        // Support, where an app keeps the files it needs that the user does
+        // not handle; SwiftData makes the folder. Inside the sandbox, on every
+        // system, Application Support is in the app's container. Outside it,
+        // on the Mac, it is the user's, shared by every program, and
+        // SwiftData's default store there, `default.store`, is one file for
+        // each program that names none of its own: opening it would migrate
+        // it to the app's models and drop the other programs' tables.
+        let file = URL.applicationSupportDirectory
+            .appending(components: Bundle.main.bundleIdentifier!, "Tsubame.store")
         // The debug build can open a store of its own in memory instead
         // (`SampleStore`).
         #if DEBUG
@@ -24,7 +35,10 @@ struct TsubameApp: App {
         let inMemory = false
         #endif
         do {
-            store = try ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
+            let configuration = inMemory
+                ? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+                : ModelConfiguration(url: file, cloudKitDatabase: .none)
+            store = try ModelContainer(for: .app, configurations: configuration)
             #if DEBUG
             if sampleStore == .samples {
                 try store.mainContext.keepSampleResults()
