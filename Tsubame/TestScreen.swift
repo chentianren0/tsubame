@@ -52,11 +52,8 @@ struct TestScreen: View {
             // beside the page.
             TestLayout(placeWidth: min(width, widthWhenOpened ?? width)) { fit in
                 // The instrument's place. The instrument itself is drawn
-                // above the controls, in the card of the result's page. A
-                // touch here while the card goes back turns it round.
+                // above the controls, in the card of the result's page.
                 Color.clear
-                    .contentShape(.rect)
-                    .onTapGesture(perform: openPage)
                     .anchorPreference(key: InstrumentPlace.self, value: .bounds) { bounds in
                         InstrumentPlace.Place(bounds: bounds, fit: fit)
                     }
@@ -71,7 +68,9 @@ struct TestScreen: View {
             // the numbers keep their size (issue 59).
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .onChange(of: isOpen) { _, isOpen in
-                if isOpen {
+                // A page that turns round on its way back keeps the width it
+                // opened with, which the Mac's window may have outgrown.
+                if isOpen && widthWhenOpened == nil {
                     widthWhenOpened = width
                 }
             }
@@ -350,6 +349,7 @@ private struct Instrument: View {
             subtitle: result.map { Text.testSubtitle($0.server, state.connection) } ?? Text(verbatim: ""),
             result: result,
             evidence: $evidence,
+            reopen: open,
             close: close
         ) { space in
             // The page's column is the instrument's, within the room that

@@ -285,6 +285,7 @@ struct HistoryScreen: View {
             result: cardedResult,
             evidence: $evidence,
             coversGlance: true,
+            reopen: { if let test { open(test) } },
             close: closeCard
         ) { space in
             // The page's own column, in the middle of a wider window.

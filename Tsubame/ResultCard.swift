@@ -48,6 +48,8 @@ struct ResultCard<Content: View>: View {
     /// instrument. Its ground then fades as the card lands, so that the
     /// glance shows through it.
     var coversGlance = false
+    /// Opens the card again, from a tap on it while it goes back.
+    let reopen: () -> Void
     let close: () -> Void
     /// The card's content, given where the card's scroll view lies, where
     /// the page begins and how far the card is open.
@@ -147,12 +149,25 @@ private struct CardBody<Content: View>: View, Animatable {
             // behind, which turns the card round where the glance is.
             .allowsHitTesting(isOpen || reach == 0)
 
+            // While the card goes back, a tap on it turns it round, rather
+            // than reach what it still covers, such as the Start button.
+            if !isOpen && reach > 0 {
+                Color.clear
+                    .contentShape(CardShape(rect: shape, radius: radius))
+                    .onTapGesture(perform: card.reopen)
+                    .accessibilityHidden(true)
+            }
+
             #if !os(macOS)
-            // Only while the card is open, so that nothing of it is there to
-            // VoiceOver on the screen behind.
-            if isOpen {
+            // Only while the card is open or moving, so that nothing of it is
+            // there to VoiceOver on the screen behind. It shows once the card
+            // has grown most of its way, and leaves as soon as it goes back:
+            // its strength follows how far the card is open.
+            if isOpen || reach > 0 {
                 CardHeader(title: card.title, subtitle: card.subtitle, result: card.result, evidence: card.$evidence, canvas: card.canvas, insets: card.insets, close: card.close)
-                    .transition(PageArrival())
+                    .opacity(Double(min(max((reach - 0.7) / 0.25, 0), 1)))
+                    .allowsHitTesting(isOpen)
+                    .accessibilityHidden(!isOpen)
             }
             #endif
         }
@@ -438,16 +453,6 @@ nonisolated enum CardPace {
     }
 
     private static let glanceReturn = Animation.easeOut(duration: 0.25).delay(0.15)
-}
-
-/// How a part of a card's page that is there only while the card is open,
-/// such as its header, comes and goes, at the pace of the page's parts.
-private struct PageArrival: Transition {
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content
-            .opacity(phase.isIdentity ? 1 : 0)
-            .animation(CardPace.page(arriving: phase.isIdentity), value: phase)
-    }
 }
 
 /// A part of a card that shows only while the card is closed or only while it
