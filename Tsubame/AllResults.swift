@@ -140,6 +140,8 @@ private struct AllResultsHost: ViewModifier {
             #else
             .sheet(item: $requests.written, onDismiss: ResultsFile.remove) { file in
                 ShareSheet(file: file)
+                    .ignoresSafeArea()
+                    .presentationDetents([.medium, .large])
             }
             #endif
             .alert(Text("Couldn't Export Results", comment: "The title of the alert shown when the file of exported results cannot be written."), isPresented: $requests.exportFailed) {
