@@ -1,17 +1,22 @@
 import SwiftData
 import SwiftUI
 
-/// History (spec 3.5 and 3.6, issue 71): the results that were kept, each as
-/// a glance, and the way into one.
+/// History (spec 3.5 and 3.6, issues 71 and 90): the tests that were kept,
+/// each as a glance, and the way into one. A test that finished kept its
+/// result, and one that failed kept why.
 ///
-/// The results are listed by day, newest first, under the day as the system
-/// writes it. A row is a result's glance (`ResultGlance`), and opens the
-/// result's page, the same page as after a test. Where the window is wide,
+/// The tests are listed by day, newest first, under the day as the system
+/// writes it. A result's row is its glance (`ResultGlance`), and opens the
+/// result's page, the same page as after a test. A failed test's row is a
+/// quieter glance (`FailureGlance`), with the reason where the speeds would
+/// be, and opens a page that says what the Test screen said (`FailurePage`).
+/// The failed tests are shown until the user turns off Show Failed Tests in
+/// History's menu, which is remembered. Where the window is wide,
 /// the list and the page are a split view: the list stands at the leading
-/// side and the chosen result beside it, with its evidence as a third column
-/// when it is open, and a result is always chosen, the newest when History
-/// opens. Where the window is narrow, as on iPhone, they are a stack, and a
-/// result's page grows out of its row and closes back into it. A split view
+/// side and the chosen test's page beside it, with a result's evidence as a
+/// third column when it is open, and a test is always chosen, the newest when
+/// History opens. Where the window is narrow, as on iPhone, they are a stack,
+/// and a test's page grows out of its row and closes back into it. A split view
 /// that collapses into a stack pushes its page without the system's zoom, so
 /// History holds the stack itself, as the Test screen does.
 ///
@@ -24,25 +29,28 @@ import SwiftUI
 /// beside a page, and the evidence asks for its own room, as on the Test
 /// screen.
 ///
-/// A result is deleted by a swipe, by its context menu, or on the Mac with
-/// the Delete key. A shown result that is deleted leaves the screen: in a
-/// wide window the result that takes its place in the list is chosen, and
-/// where the list stands alone its page closes. With no result, History is
-/// the system's empty state. The toolbar's menu holds Export Results… and
-/// Delete All Results…, which the window holds (`AllResults`).
+/// A test is deleted by a swipe, by its context menu, or on the Mac with the
+/// Delete key. A shown test that is deleted, or hidden, leaves the screen: in
+/// a wide window the test that takes its place in the list is chosen, and
+/// where the list stands alone its page closes. With nothing to list, History
+/// is the system's empty state. The toolbar's menu holds Show Failed Tests,
+/// and Export Results… and Clear History…, which the window holds
+/// (`AllResults`).
 ///
 /// The list reads only what `StoredResult` keeps for it, never a result's
 /// readings: only the page of the shown result reads them.
 struct HistoryScreen: View {
-    /// A result that is kept or deleted takes or leaves its place in the
-    /// list with the list's own movement.
+    /// A test that is kept or deleted takes or leaves its place in the list
+    /// with the list's own movement.
     @Query(sort: \StoredResult.date, order: .reverse, animation: .default) private var results: [StoredResult]
+    @Query(sort: \StoredFailure.date, order: .reverse, animation: .default) private var failures: [StoredFailure]
+    @AppStorage(HistoryScreen.showsFailuresKey) private var showsFailures = true
     @Environment(\.modelContext) private var store
-    /// The result whose page is shown, or nil while none is: in a wide window
+    /// The test whose page is shown, or nil while none is: in a wide window
     /// the one chosen in the list, in a narrow one the one whose page is
     /// open.
     @State private var chosen: PersistentIdentifier?
-    /// Where a result's page grows out of its row, and returns into it.
+    /// Where a test's page grows out of its row, and returns into it.
     @Namespace private var zoom
     /// Whether the split view shows the list: History's choice when the list
     /// starts or stops fitting, the person's with the sidebar button.
@@ -50,7 +58,7 @@ struct HistoryScreen: View {
     /// Whether the list gave way because it stopped fitting, and so comes
     /// back when it fits again. A list the person hid stays hidden.
     @State private var listGaveWay = false
-    /// The width of History, of the list beside the result in a wide window,
+    /// The width of History, of the list beside the page in a wide window,
     /// and the least width that the shown page asks for: more while its
     /// evidence stands beside it.
     @State private var width = CGFloat.infinity
@@ -66,13 +74,14 @@ struct HistoryScreen: View {
     #else
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Whether the window is narrow: the list then stands alone, and a
-    /// result's page is pushed over it.
+    /// test's page is pushed over it.
     private var isNarrow: Bool { sizeClass == .compact }
     #endif
 
     var body: some View {
+        let tests = self.tests
         Group {
-            if results.isEmpty {
+            if tests.isEmpty {
                 NavigationStack {
                     NoResults()
                         .navigationTitle(Text(Place.history.title))
@@ -82,9 +91,9 @@ struct HistoryScreen: View {
                 }
             } else if isNarrow {
                 NavigationStack(path: path) {
-                    list
+                    list(tests)
                         .navigationDestination(for: PersistentIdentifier.self) { id in
-                            page(id)
+                            page(listed(id, in: tests))
                                 #if !os(macOS)
                                 .navigationTransition(.zoom(sourceID: id, in: zoom))
                                 #endif
@@ -92,9 +101,9 @@ struct HistoryScreen: View {
                 }
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
-                    list
+                    list(tests)
                 } detail: {
-                    page(chosen)
+                    page(listed(chosen, in: tests))
                         .environment(\.roomForEvidence, !listCrowdsEvidence)
                         .onPreferenceChange(LeastWidth.self) { least in
                             withAnimation {
@@ -102,7 +111,7 @@ struct HistoryScreen: View {
                             }
                         }
                 }
-                // The list and the result each keep their own width.
+                // The list and the page each keep their own width.
                 .navigationSplitViewStyle(.balanced)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.width
@@ -117,11 +126,11 @@ struct HistoryScreen: View {
         // History is read: it follows the text size up to the third
         // accessibility size (spec 3.6).
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .onChange(of: results.map(\.persistentModelID), initial: true) { old, new in
+        .onChange(of: tests.map(\.id), initial: true) { old, new in
             keepChoice(among: new, after: old)
         }
         .onChange(of: isNarrow) {
-            let ids = results.map(\.persistentModelID)
+            let ids = tests.map(\.id)
             keepChoice(among: ids, after: ids)
         }
         .task {
@@ -134,22 +143,22 @@ struct HistoryScreen: View {
         }
     }
 
-    private var list: some View {
+    private func list(_ tests: [KeptTest]) -> some View {
         // Where the list stands alone, a row opens its page and stays
         // unchosen.
         List(selection: isNarrow ? nil : choice) {
-            ForEach(days, id: \.start) { day in
+            ForEach(Self.days(of: tests), id: \.start) { day in
                 Section {
-                    ForEach(day.results) { result in
-                        NavigationLink(value: result.persistentModelID) {
-                            ResultGlance(result: result)
-                                .matchedTransitionSource(id: result.persistentModelID, in: zoom)
+                    ForEach(day.tests) { test in
+                        NavigationLink(value: test.id) {
+                            glance(test)
+                                .matchedTransitionSource(id: test.id, in: zoom)
                         }
                         .swipeActions(edge: .trailing) {
-                            deleteButton(result)
+                            deleteButton(test)
                         }
                         .contextMenu {
-                            deleteButton(result)
+                            deleteButton(test)
                         }
                     }
                 } header: {
@@ -175,20 +184,33 @@ struct HistoryScreen: View {
         #if os(macOS)
         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
         .onDeleteCommand {
-            if let result = kept(chosen) {
-                delete(result)
+            if let test = listed(chosen, in: tests) {
+                delete(test)
             }
         }
         #endif
     }
 
-    /// The page of a result, if it is still kept. Each result has a page of
-    /// its own, so that the number chosen on one, and the readings open in its
-    /// evidence, do not carry over to the next.
-    @ViewBuilder private func page(_ id: PersistentIdentifier?) -> some View {
-        if let result = kept(id) {
+    @ViewBuilder private func glance(_ test: KeptTest) -> some View {
+        switch test {
+        case .result(let result): ResultGlance(result: result)
+        case .failure(let failure): FailureGlance(failure: failure)
+        }
+    }
+
+    /// The page of a test that is kept. Each test has a page of its own, so
+    /// that the number chosen on a result's page, and the readings open in
+    /// its evidence, do not carry over to the next.
+    @ViewBuilder private func page(_ test: KeptTest?) -> some View {
+        switch test {
+        case .result(let result):
             ResultPage(result: result.result, connection: result.connection)
                 .id(result.persistentModelID)
+        case .failure(let failure):
+            FailurePage(failure: failure)
+                .id(failure.persistentModelID)
+        case nil:
+            EmptyView()
         }
     }
 
@@ -222,8 +244,8 @@ struct HistoryScreen: View {
         columns != .detailOnly && !listFits
     }
 
-    /// The choice of the list, in a wide window. A result stays chosen: a
-    /// click beside the rows leaves the page as it is.
+    /// The choice of the list, in a wide window. A test stays chosen: a click
+    /// beside the rows leaves the page as it is.
     private var choice: Binding<PersistentIdentifier?> {
         Binding {
             chosen
@@ -234,8 +256,8 @@ struct HistoryScreen: View {
         }
     }
 
-    /// The stack of a narrow window: the list, and the page of the chosen
-    /// result over it.
+    /// The stack of a narrow window: the list, and the page of the chosen test
+    /// over it.
     private var path: Binding<[PersistentIdentifier]> {
         Binding {
             chosen.map { [$0] } ?? []
@@ -244,16 +266,27 @@ struct HistoryScreen: View {
         }
     }
 
-    /// A result, if it is still kept.
-    private func kept(_ id: PersistentIdentifier?) -> StoredResult? {
-        guard let id else { return nil }
-        return results.first { $0.persistentModelID == id }
+    /// The tests the list shows, newest first: the results, and the failed
+    /// tests while they are shown.
+    private var tests: [KeptTest] {
+        let kept = results.map(KeptTest.result)
+        guard showsFailures, !failures.isEmpty else { return kept }
+        return (kept + failures.map(KeptTest.failure)).sorted { $0.date > $1.date }
     }
 
-    /// Keeps the choice on a result that is kept. In a wide window a result is
-    /// always chosen: the newest when History opens, and the one that takes
-    /// the place of a chosen result that is deleted. Where the list stands
-    /// alone, the page of a deleted result closes.
+    /// A test, if the list shows it.
+    private func listed(_ id: PersistentIdentifier?, in tests: [KeptTest]) -> KeptTest? {
+        guard let id else { return nil }
+        return tests.first { $0.id == id }
+    }
+
+    /// Keeps the choice on a test that the list shows. In a wide window a test
+    /// is always chosen: the newest when History opens, and when the chosen
+    /// test leaves the list, deleted or hidden, the first test below it that
+    /// the list still shows, or the last one where none is. Hiding the failed
+    /// tests takes those above the chosen one too, so its old place in the
+    /// list is no guide. Where the list stands alone, the page of a test that
+    /// leaves closes.
     private func keepChoice(among ids: [PersistentIdentifier], after old: [PersistentIdentifier]) {
         if let chosen, ids.contains(chosen) {
             return
@@ -262,49 +295,60 @@ struct HistoryScreen: View {
             chosen = nil
             return
         }
-        let place = chosen.flatMap { old.firstIndex(of: $0) } ?? 0
-        chosen = ids[min(place, ids.count - 1)]
+        guard let place = chosen.flatMap({ old.firstIndex(of: $0) }) else {
+            chosen = ids.first
+            return
+        }
+        let shown = Set(ids)
+        chosen = old[place...].first(where: shown.contains) ?? ids.last
     }
 
-    private func deleteButton(_ result: StoredResult) -> some View {
+    private func deleteButton(_ test: KeptTest) -> some View {
         Button(role: .destructive) {
-            delete(result)
+            delete(test)
         } label: {
             Label {
-                Text("Delete", comment: "Deletes one result in History: the button of a row's swipe and the item of its context menu.")
+                Text("Delete", comment: "Deletes one result or failed test in History: the button of a row's swipe and the item of its context menu.")
             } icon: {
                 Image(systemName: "trash")
             }
         }
     }
 
-    private func delete(_ result: StoredResult) {
-        // A result that cannot be deleted stays, and so does its row: what
-        // the list shows is what is kept.
-        try? store.deleteResult(result)
+    private func delete(_ test: KeptTest) {
+        // A test that cannot be deleted stays, and so does its row: what the
+        // list shows is what is kept.
+        try? store.deleteTest(test)
     }
 
-    /// The results by the day of their test, newest first, as the device's
-    /// calendar counts days.
-    private var days: [Day] {
+    /// The tests by the day they ran, newest first, as the device's calendar
+    /// counts days.
+    private static func days(of tests: [KeptTest]) -> [Day] {
         var days: [Day] = []
-        for result in results {
-            let start = Calendar.current.startOfDay(for: result.date)
+        for test in tests {
+            let start = Calendar.current.startOfDay(for: test.date)
             if days.last?.start == start {
-                days[days.count - 1].results.append(result)
+                days[days.count - 1].tests.append(test)
             } else {
-                days.append(Day(start: start, results: [result]))
+                days.append(Day(start: start, tests: [test]))
             }
         }
         return days
     }
 }
 
-/// The results of one day.
+extension HistoryScreen {
+    /// The user default that remembers whether History shows the failed
+    /// tests: Show Failed Tests in History's menu, on until the user turns it
+    /// off.
+    static let showsFailuresKey = "showsFailedTests"
+}
+
+/// The tests of one day.
 private struct Day {
     /// The day's first moment.
     let start: Date
-    var results: [StoredResult]
+    var tests: [KeptTest]
 
     /// The day as the system writes it: "Today", "Yesterday", then the date.
     var title: String {
@@ -320,12 +364,14 @@ private struct Day {
     }()
 }
 
-/// History with no result: the system's empty state.
+/// History with nothing to list: the system's empty state. While Show Failed
+/// Tests is off, failed tests may be kept behind it; the menu's checkmark
+/// says so.
 private struct NoResults: View {
     var body: some View {
         ContentUnavailableView {
             Label {
-                Text("No Results", comment: "The title of History while it holds no result.")
+                Text("No Results", comment: "The title of History while it lists nothing.")
             } icon: {
                 Image(systemName: Place.history.symbol)
             }
@@ -335,29 +381,38 @@ private struct NoResults: View {
     }
 }
 
-/// The menu of History's toolbar: Export Results… and Delete All Results…,
-/// which the window holds (`AllResults`), and in the debug build the sample
-/// results.
+/// The menu of History's toolbar: Show Failed Tests, then Export Results… and
+/// Clear History…, which the window holds (`AllResults`), and in the
+/// debug build the sample results.
 private struct HistoryMenu: View {
     @Environment(\.allResults) private var all
+    @AppStorage(HistoryScreen.showsFailuresKey) private var showsFailures = true
     #if DEBUG
     @Environment(\.modelContext) private var store
     #endif
 
     var body: some View {
         Menu {
+            Toggle(isOn: $showsFailures) {
+                Label {
+                    Text("Show Failed Tests", comment: "Shows the failed tests in History among the results, or hides them when it is turned off: an item with a checkmark in the menu of History's toolbar, on until the user turns it off.")
+                } icon: {
+                    Image(systemName: FailureGlance.symbol)
+                }
+            }
+            Divider()
             export
-                .disabled(all?.hasResults != true)
+                .disabled(all?.keepsAny != true)
             Button(role: .destructive) {
-                all?.deleteAll()
+                all?.clearHistory()
             } label: {
                 Label {
-                    Text(AllResults.deleteAllTitle)
+                    Text(AllResults.clearHistoryTitle)
                 } icon: {
                     Image(systemName: "trash")
                 }
             }
-            .disabled(all?.hasResults != true)
+            .disabled(all?.keepsAny != true)
             #if DEBUG
             Divider()
             Button {
@@ -373,7 +428,7 @@ private struct HistoryMenu: View {
             #endif
         } label: {
             Label {
-                Text("More", comment: "The menu in History's toolbar, which holds Export Results… and Delete All Results…: what VoiceOver says of its button.")
+                Text("More", comment: "The menu in History's toolbar, which holds Show Failed Tests, Export Results… and Clear History…: what VoiceOver says of its button.")
             } icon: {
                 Image(systemName: "ellipsis")
             }
@@ -417,15 +472,15 @@ extension View {
 
 #if DEBUG
 #Preview("Sample results") {
-    let store = try! ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let store = try! ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     try! store.mainContext.keepSampleResults()
     return HistoryScreen()
         .offersAllResults()
         .modelContainer(store)
 }
 
-#Preview("No result") {
-    let store = try! ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+#Preview("Nothing kept") {
+    let store = try! ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     HistoryScreen()
         .offersAllResults()
         .modelContainer(store)

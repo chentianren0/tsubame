@@ -2,9 +2,12 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What is done with every result kept (spec 3.5): Export Results…, which
-/// gives them as the export's file, and Delete All Results…, which asks first.
-/// Both are dimmed while there is no result.
+/// What is done with every test kept (spec 3.5), the results and the failed
+/// tests: Export Results…, which gives them as the export's file, and Clear
+/// History…, which asks first. Both take the failed tests also while
+/// History hides them, because the file is the whole record and Clear History
+/// leaves nothing behind; the question says how many of each go. Both are
+/// dimmed while nothing is kept.
 ///
 /// The window holds them, as it holds the test's alerts, so that they work in
 /// every place: History's toolbar menu shows them, and on the Mac so do the
@@ -12,22 +15,26 @@ import UniformTypeIdentifiers
 /// system's share sheet on iPhone and iPad, which History's menu presents
 /// itself, and through a save panel on the Mac.
 struct AllResults: Equatable {
-    /// Whether any result is kept.
-    let hasResults: Bool
+    /// Whether any test is kept: a result or a failed test.
+    let keepsAny: Bool
     /// The store that keeps the results.
     let store: ModelContainer
     fileprivate let requests: Requests
 
-    /// Every result kept, as the export's file.
+    /// Every test kept, as the export's file.
     var file: ResultsFile {
         ResultsFile(store: store)
     }
 
-    /// Asks before every result is deleted, saying how many there are. The
-    /// results it counts are the ones that go: a test that ends while the
-    /// question is open keeps its result.
-    func deleteAll() {
-        requests.deletion = (try? store.mainContext.fetchIdentifiers(FetchDescriptor<StoredResult>())).map(Set.init) ?? []
+    /// Asks before every test kept is deleted, saying how many results and
+    /// failed tests there are. The tests it counts are the ones that go: a
+    /// test that ends while the question is open keeps what it ended with.
+    func clearHistory() {
+        let store = store.mainContext
+        requests.deletion = Counted(
+            results: (try? store.fetchIdentifiers(FetchDescriptor<StoredResult>())).map(Set.init) ?? [],
+            failedTests: (try? store.fetchIdentifiers(FetchDescriptor<StoredFailure>())).map(Set.init) ?? []
+        )
     }
 
     #if os(macOS)
@@ -38,29 +45,35 @@ struct AllResults: Equatable {
     #endif
 
     static func == (a: AllResults, b: AllResults) -> Bool {
-        a.hasResults == b.hasResults && a.requests === b.requests && a.store === b.store
+        a.keepsAny == b.keepsAny && a.requests === b.requests && a.store === b.store
+    }
+
+    /// The tests that the question before Clear History counts, by kind.
+    fileprivate struct Counted {
+        let results: Set<PersistentIdentifier>
+        let failedTests: Set<PersistentIdentifier>
     }
 
     /// What the window has been asked to present.
     @Observable fileprivate final class Requests {
-        /// The results that the question before Delete All counts, while it
-        /// is asked.
-        var deletion: Set<PersistentIdentifier>?
+        /// The tests that the question before Clear History counts, while it is
+        /// asked.
+        var deletion: Counted?
         var exports = false
         var exportFailed = false
     }
 
-    static let exportTitle = LocalizedStringResource("Export Results…", comment: "Gives every result kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu.")
-    static let deleteAllTitle = LocalizedStringResource("Delete All Results…", comment: "Deletes every result kept, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu.")
+    static let exportTitle = LocalizedStringResource("Export Results…", comment: "Gives every result and failed test kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu.")
+    static let clearHistoryTitle = LocalizedStringResource("Clear History…", comment: "Deletes every result and failed test kept in History, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu.")
 }
 
 extension EnvironmentValues {
-    /// Export Results… and Delete All Results…, for the window's views.
+    /// Export Results… and Clear History…, for the window's views.
     @Entry var allResults: AllResults?
 }
 
 extension View {
-    /// Holds Export Results… and Delete All Results… for the window, and
+    /// Holds Export Results… and Clear History… for the window, and
     /// offers them to its views and, on the Mac, to the menus.
     func offersAllResults() -> some View {
         modifier(AllResultsHost())
@@ -69,25 +82,26 @@ extension View {
 
 private struct AllResultsHost: ViewModifier {
     @Environment(\.modelContext) private var store
-    /// One result at most: whether there is any.
-    @Query(FetchDescriptor.anyResult) private var anyResult: [StoredResult]
+    /// One result and one failed test at most: whether there is any.
+    @Query(FetchDescriptor<StoredResult>.first) private var anyResult: [StoredResult]
+    @Query(FetchDescriptor<StoredFailure>.first) private var anyFailure: [StoredFailure]
     @State private var requests = AllResults.Requests()
 
     func body(content: Content) -> some View {
         @Bindable var requests = requests
-        let actions = AllResults(hasResults: !anyResult.isEmpty, store: store.container, requests: requests)
+        let actions = AllResults(keepsAny: !anyResult.isEmpty || !anyFailure.isEmpty, store: store.container, requests: requests)
         content
             .environment(\.allResults, actions)
-            .alert(Text("Delete All Results?", comment: "The title of the question before every result kept is deleted."), isPresented: isAsking, presenting: requests.deletion) { counted in
+            .alert(Text("Clear History?", comment: "The title of the question before every result and failed test kept in History is deleted."), isPresented: isAsking, presenting: requests.deletion) { counted in
                 Button(role: .destructive) {
-                    // A result that cannot be deleted stays, and so does its
+                    // A test that cannot be deleted stays, and so does its
                     // row: what the list shows is what is kept.
-                    try? store.deleteResults(counted)
+                    try? store.deleteTests(counted.results.union(counted.failedTests))
                 } label: {
-                    Text("Delete All Results", comment: "The button in the question before every result kept is deleted, which deletes them.")
+                    Text("Clear History", comment: "The button in the question before every result and failed test kept in History is deleted, which deletes them.")
                 }
             } message: { counted in
-                Text("\(counted.count) results on this device will be deleted, and can't be brought back.", comment: "The message of the question before every result kept is deleted. The number is how many results there are.")
+                Self.message(counted)
             }
             #if os(macOS)
             .focusedSceneValue(\.allResults, actions)
@@ -103,7 +117,21 @@ private struct AllResultsHost: ViewModifier {
             #endif
     }
 
-    /// Whether the question before Delete All is asked.
+    /// What the question before Clear History says: how many results and how
+    /// many failed tests go.
+    private static func message(_ counted: AllResults.Counted) -> Text {
+        let results = counted.results.count
+        let failedTests = counted.failedTests.count
+        if failedTests == 0 {
+            return Text("\(results) results on this device will be deleted, and can't be brought back.", comment: "The message of the question before every result kept is deleted, when no failed test is kept. The number is how many results there are.")
+        } else if results == 0 {
+            return Text("\(failedTests) failed tests on this device will be deleted, and can't be brought back.", comment: "The message of the question before every test kept is deleted, when only failed tests are kept, shown in History or hidden. The number is how many failed tests there are.")
+        } else {
+            return Text("\(results) results and \(failedTests) failed tests on this device will be deleted, and can't be brought back.", comment: "The message of the question before every result and failed test kept is deleted. The first number is how many results there are, the second how many failed tests, shown in History or hidden.")
+        }
+    }
+
+    /// Whether the question before Clear History is asked.
     private var isAsking: Binding<Bool> {
         Binding {
             requests.deletion != nil
@@ -115,9 +143,9 @@ private struct AllResultsHost: ViewModifier {
     }
 }
 
-extension FetchDescriptor<StoredResult> {
-    /// One result at most: whether any is kept.
-    fileprivate static var anyResult: Self {
+extension FetchDescriptor {
+    /// One model at most: whether any is kept.
+    fileprivate static var first: Self {
         var descriptor = Self()
         descriptor.fetchLimit = 1
         return descriptor
@@ -125,7 +153,7 @@ extension FetchDescriptor<StoredResult> {
 }
 
 #if os(macOS)
-/// Export Results… in the File menu and Delete All Results… in the Edit menu
+/// Export Results… in the File menu and Clear History… in the Edit menu
 /// (issue 71), for the focused window, in whichever place it shows.
 struct ResultsCommands: Commands {
     @FocusedValue(\.allResults) private var all
@@ -137,22 +165,22 @@ struct ResultsCommands: Commands {
             } label: {
                 Text(AllResults.exportTitle)
             }
-            .disabled(all?.hasResults != true)
+            .disabled(all?.keepsAny != true)
         }
         CommandGroup(after: .pasteboard) {
             Divider()
             Button {
-                all?.deleteAll()
+                all?.clearHistory()
             } label: {
-                Text(AllResults.deleteAllTitle)
+                Text(AllResults.clearHistoryTitle)
             }
-            .disabled(all?.hasResults != true)
+            .disabled(all?.keepsAny != true)
         }
     }
 }
 
 extension FocusedValues {
-    /// Export Results… and Delete All Results…, in the focused window.
+    /// Export Results… and Clear History…, in the focused window.
     @Entry var allResults: AllResults?
 }
 #endif

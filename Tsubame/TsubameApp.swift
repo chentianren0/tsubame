@@ -3,8 +3,8 @@ import SwiftUI
 
 @main
 struct TsubameApp: App {
-    /// The app's store, on the device only (spec 4): the results and the
-    /// servers the user added.
+    /// The app's store, on the device only (spec 4): the results, the failed
+    /// tests and the servers the user added.
     private let store: ModelContainer
     /// The test the app runs, one at a time for the whole app. It saves its
     /// results to the store.
@@ -24,7 +24,7 @@ struct TsubameApp: App {
         let inMemory = false
         #endif
         do {
-            store = try ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
+            store = try ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
             #if DEBUG
             if sampleStore == .samples {
                 try store.mainContext.keepSampleResults()
@@ -103,5 +103,13 @@ struct TsubameApp: App {
             }
         }
         #endif
+    }
+}
+
+extension Schema {
+    /// The models of the app's store: the results with what they measured,
+    /// the failed tests, and the servers the user added.
+    static var app: Schema {
+        Schema([StoredResult.self, StoredFailure.self, StoredServer.self])
     }
 }

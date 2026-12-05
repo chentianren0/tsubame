@@ -75,6 +75,29 @@
         }
       }
     },
+    "%lld failed tests on this device will be deleted, and can't be brought back." : {
+      "comment" : "The message of the question before every test kept is deleted, when only failed tests are kept, shown in History or hidden. The number is how many failed tests there are.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld failed test on this device will be deleted, and can't be brought back."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld failed tests on this device will be deleted, and can't be brought back."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld readings" : {
       "comment" : "How many readings a number or a time behind it has, in its evidence, as in 494 readings · 22 to 81 ms.",
       "localizations" : {
@@ -121,8 +144,61 @@
         }
       }
     },
+    "%lld results and %lld failed tests on this device will be deleted, and can't be brought back." : {
+      "comment" : "The message of the question before every result and failed test kept is deleted. The first number is how many results there are, the second how many failed tests, shown in History or hidden.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@results@ and %#@failedTests@ on this device will be deleted, and can't be brought back."
+          },
+          "substitutions" : {
+            "failedTests" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg failed test"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg failed tests"
+                    }
+                  }
+                }
+              }
+            },
+            "results" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg result"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg results"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld results on this device will be deleted, and can't be brought back." : {
-      "comment" : "The message of the question before every result kept is deleted. The number is how many results there are.",
+      "comment" : "The message of the question before every result kept is deleted, when no failed test is kept. The number is how many results there are.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -148,7 +224,7 @@
       "comment" : "Below the settings address on the page that adds or edits a server, when the address of a server in Apple's format does not use HTTPS."
     },
     "A server on your local network can use plain HTTP when you give it by its IP address." : {
-      "comment" : "Shown when the system refused plain HTTP for a server's address, in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "Shown when the system refused plain HTTP for a server's address, in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "A test can use hundreds of megabytes, and more than a gigabyte on a very fast line." : {
       "comment" : "The message of the question before a test on mobile data, and the first sentence below its switch in Settings."
@@ -187,31 +263,40 @@
       "comment" : "What VoiceOver reads of the button at the top of the list of readings in the evidence of a number, which shows the number's name and leads back to its evidence. The placeholder is the number's name, such as Responsiveness."
     },
     "Can't Verify the Server's Certificate" : {
-      "comment" : "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, and on the Test screen when a test fails."
+      "comment" : "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, on the Test screen when a test fails, and in History for a failed test."
     },
     "Certificate" : {
-      "comment" : "A row on a result's page: whether the server's certificate was checked."
+      "comment" : "A row on a result's page and on a failed test's page: whether the server's certificate was checked."
     },
     "Certificate Refused" : {
-      "comment" : "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "Chart" : {
       "comment" : "What VoiceOver calls the chart of a number's readings in its evidence. Its value is a summary in words."
     },
     "Check that you are connected, then try again." : {
-      "comment" : "On the Test screen, when a test against Apple's servers failed because they could not be reached: the device may have no connection."
+      "comment" : "On the Test screen and in History, when a test against Apple's servers failed because they could not be reached: the device may have no connection."
     },
     "Check the address, that the server is running and that you are connected, then try again." : {
-      "comment" : "Shown when a server the user added could not be reached, in the alert of the page that adds or edits it, when it tries the server and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection."
+      "comment" : "Shown when a server the user added could not be reached, in the alert of the page that adds or edits it, when it tries the server, on the Test screen when a test fails and in History for a failed test: the address may be wrong, the server may be down, or the device may have no connection."
     },
     "Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again." : {
-      "comment" : "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network."
+      "comment" : "On the Test screen and in History, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network."
     },
     "Choose Another Server" : {
       "comment" : "The button below the message of a failed test on the Test screen, when there is another server to choose: it opens the Servers sheet."
     },
     "Chooses the server to test against." : {
       "comment" : "What VoiceOver says of the status line on the Test screen at rest, a button that opens the Servers sheet."
+    },
+    "Clear History" : {
+      "comment" : "The button in the question before every result and failed test kept in History is deleted, which deletes them."
+    },
+    "Clear History?" : {
+      "comment" : "The title of the question before every result and failed test kept in History is deleted."
+    },
+    "Clear History…" : {
+      "comment" : "Deletes every result and failed test kept in History, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu."
     },
     "Close" : {
       "comment" : "The button that closes the evidence of a number, where it is a sheet over a result's page."
@@ -223,7 +308,7 @@
       "comment" : "The status line on the Test screen from Start until the download begins, while the app reaches the server."
     },
     "Connection" : {
-      "comment" : "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi."
+      "comment" : "A row on a result's page and on a failed test's page: the kind of connection the test ran on, such as Wi-Fi."
     },
     "Continue" : {
       "comment" : "The button at the bottom of the welcome on the app's first launch, which closes it and leads to the Test screen."
@@ -232,7 +317,7 @@
       "comment" : "The title of the alert shown on the Mac when the file of exported results cannot be written."
     },
     "Couldn't Reach the Server" : {
-      "comment" : "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "Couldn't Remove Server" : {
       "comment" : "The title of the alert shown when a server cannot be removed."
@@ -247,16 +332,7 @@
       "comment" : "A row on a result's page: all the data the test sent and received."
     },
     "Delete" : {
-      "comment" : "Deletes one result in History: the button of a row's swipe and the item of its context menu."
-    },
-    "Delete All Results" : {
-      "comment" : "The button in the question before every result kept is deleted, which deletes them."
-    },
-    "Delete All Results?" : {
-      "comment" : "The title of the question before every result kept is deleted."
-    },
-    "Delete All Results…" : {
-      "comment" : "Deletes every result kept, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu."
+      "comment" : "Deletes one result or failed test in History: the button of a row's swipe and the item of its context menu."
     },
     "Details" : {
       "comment" : "The button on the Test screen, after a test, that opens the full result: every number, the server, the connection and the data used."
@@ -274,7 +350,7 @@
       "comment" : "A row on the page of the download speed: the data the test received."
     },
     "Duration" : {
-      "comment" : "A row on a result's page: how long the test took."
+      "comment" : "A row on a result's page and on a failed test's page: how long the test ran."
     },
     "Each number opens to the readings behind it." : {
       "comment" : "The sentence of the second point of the welcome: each number of a result opens its evidence, the raw readings it was worked out from."
@@ -289,7 +365,29 @@
       "comment" : "Below an address on the page that adds or edits a server, when the address is not a web address with a host."
     },
     "Export Results…" : {
-      "comment" : "Gives every result kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu."
+      "comment" : "Gives every result and failed test kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu."
+    },
+    "Failed Test, %@, %@, %@" : {
+      "comment" : "What VoiceOver reads of a failed test in History, without a kind of connection: why it failed, the time and the server's short name, such as Failed Test, Couldn't Reach the Server, 21:04, nas.local.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Failed Test, %1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Failed Test, %@, %@, %@, %@" : {
+      "comment" : "What VoiceOver reads of a failed test in History: why it failed, the time, the server's short name and the kind of connection, such as Failed Test, Couldn't Reach the Server, 21:04, Apple, Wi-Fi.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Failed Test, %1$@, %2$@, %3$@, %4$@"
+          }
+        }
+      }
     },
     "GNU General Public License, version 3 or later" : {
       "comment" : "What VoiceOver reads for the app's licence in About, in place of its short name, GNU GPL 3.0 or later."
@@ -370,19 +468,19 @@
       "comment" : "The kind of connection, mobile data, in the status line on the Test screen, as in Apple · Mobile, and in a result."
     },
     "More" : {
-      "comment" : "The menu in History's toolbar, which holds Export Results… and Delete All Results…: what VoiceOver says of its button."
+      "comment" : "The menu in History's toolbar, which holds Show Failed Tests, Export Results… and Clear History…: what VoiceOver says of its button."
     },
     "ms" : {
       "comment" : "The unit of a time, milliseconds, beside the axis of a chart."
     },
     "No Results" : {
-      "comment" : "The title of History while it holds no result."
+      "comment" : "The title of History while it lists nothing."
     },
     "No Value" : {
       "comment" : "In place of a number that a test measured but that has no value, on the Test screen and in a result."
     },
     "Not Checked" : {
-      "comment" : "The value of the Certificate row on a result's page: the user chose not to check the server's certificate."
+      "comment" : "The value of the Certificate row on a result's page and on a failed test's page: the user chose not to check the server's certificate."
     },
     "OpenSpeedTest" : {
       "comment" : "A kind of server: an OpenSpeedTest server. A product name. Shown on the page of a result's server, in the list of servers below a server's name, and as a choice of type on the page that adds a server."
@@ -433,7 +531,7 @@
       "comment" : "The title of the second point of the welcome, on the evidence behind each number of a result."
     },
     "Server" : {
-      "comment" : "A row on a result's page: the kind of server the test ran against, such as LibreSpeed."
+      "comment" : "A row on a result's page and on a failed test's page: the kind of server the test ran against, such as LibreSpeed."
     },
     "Servers" : {
       "comment" : "The title of the list of servers, in which the user chooses the server to test against, and adds, edits and removes servers: in the sheet that the Test screen's status line opens, and as a page of Settings on iPhone and iPad. Also the label of the row in Settings that leads to it."
@@ -444,6 +542,9 @@
     "Settings Address" : {
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and on the page that adds or edits a server."
     },
+    "Show Failed Tests" : {
+      "comment" : "Shows the failed tests in History among the results, or hides them when it is turned off: an item with a checkmark in the menu of History's toolbar, on until the user turns it off."
+    },
     "Shows the full result." : {
       "comment" : "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result."
     },
@@ -451,7 +552,7 @@
       "comment" : "What VoiceOver says of a number on a result's page: choosing it shows its evidence beside the page."
     },
     "Sign in to the network if it asks you to, or use another network, then try again." : {
-      "comment" : "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers."
+      "comment" : "On the Test screen and in History, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers."
     },
     "Source Code" : {
       "comment" : "In About on iPhone and iPad: the label of the address of the app's source code."
@@ -496,10 +597,10 @@
       "comment" : "The sentence of History while it holds no result: the results are kept on the device only (spec 4)."
     },
     "The server answered, but not as a server of this type does. Check the address and the type." : {
-      "comment" : "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits it, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits it, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address." : {
-      "comment" : "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "The test measured this number but got no reading of it." : {
       "comment" : "In the evidence of a number that a test measured but that has no value and no readings, such as a loaded ping whose requests all went unanswered."
@@ -520,7 +621,7 @@
       "comment" : "Above the chart in the evidence of the jitter, which has no readings of its own: the chart shows the readings of the ping, and the line below it opens them."
     },
     "This Address Needs HTTPS" : {
-      "comment" : "The title shown when the system refused plain HTTP for a server's address: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "The title shown when the system refused plain HTTP for a server's address: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "Time Since the Test Started" : {
       "comment" : "The title of the time axis of a chart of readings: each reading's time is counted from the start of the test."
@@ -561,7 +662,7 @@
       }
     },
     "Unexpected Answer" : {
-      "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
+      "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test."
     },
     "Upload" : {
       "comment" : "The upload direction of a test: the label of its readout on the Test screen, what VoiceOver says when the upload begins, and the heading of its numbers in a result."

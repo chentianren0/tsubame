@@ -47,18 +47,7 @@ struct ResultPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.sectionGap) {
                 #if os(macOS)
-                // The Mac's window shows its tabs in the toolbar and no
-                // title, so the page shows its own.
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(result.dateTitle)
-                        .font(.title3.weight(.semibold))
-                    subtitle
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, -12)
+                PageTitle(date: result.date, subtitle: subtitle)
                 #endif
                 ForEach(MetricGroup.allCases, id: \.self) { group in
                     let metrics = result.mainMetrics(of: group)
@@ -66,7 +55,7 @@ struct ResultPage: View {
                         GroupNumbers(group: group, metrics: metrics, result: result, chosen: shownChoice, choose: choose)
                     }
                 }
-                TestFacts(result: result, connection: connection)
+                TestFacts(server: result.server, connection: connection, duration: result.duration, dataUsed: result.dataUsed, note: http2Note)
             }
             .padding(.horizontal, Column.margin)
             .padding(.top, 8)
@@ -84,7 +73,7 @@ struct ResultPage: View {
             }
         }
         #endif
-        .navigationTitle(Text(result.dateTitle))
+        .navigationTitle(Text(result.date.testTitle))
         .navigationSubtitle(subtitle)
         #if !os(macOS)
         // Inline, with its subtitle: a date and a time are too long for a
@@ -155,7 +144,16 @@ struct ResultPage: View {
 
     /// The server and the kind of connection, below the title.
     private var subtitle: Text {
-        .dotted(Text(result.server.shortName), connection.map { Text($0.name) })
+        .testSubtitle(result.server, connection)
+    }
+
+    /// The sentence below the facts of a classic result from a server in
+    /// Apple's format, or nil. The test knows only that the connection did
+    /// not use HTTP/2: Apple's servers offer it, and something on the way,
+    /// such as a proxy, may have ended the connection on HTTP/1.1.
+    private var http2Note: Text? {
+        guard result.isClassicInPlaceOfResponsiveness else { return nil }
+        return Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
     }
 
     private var evidence: some View {
@@ -191,8 +189,9 @@ struct ResultPage: View {
         }
     }
 
-    /// The space between the groups of numbers, and above the test's facts.
-    private static let sectionGap: CGFloat = 36
+    /// The space between the groups of numbers, and above the test's facts:
+    /// on a failed test's page too.
+    static let sectionGap: CGFloat = 36
     /// The width of the inspector beside the page, where it is a column.
     private static let inspectorWidth: CGFloat = 340
     /// The least width of the page, beside the inspector too: that of the
@@ -367,16 +366,6 @@ extension TestResult {
         group.metrics.filter { metrics[$0] != nil }
     }
 
-    /// The date and the time of the test, as the system writes them, such as
-    /// "Today at 21:04": the title of its page.
-    var dateTitle: String {
-        let format = DateFormatter()
-        format.dateStyle = .medium
-        format.timeStyle = .short
-        format.doesRelativeDateFormatting = true
-        return format.string(from: date)
-    }
-
     /// All the data the test moved: what it sent and what it received.
     var dataUsed: Int64 {
         bytesSent + bytesReceived
@@ -388,7 +377,49 @@ extension Text {
     static func dotted(_ first: Text, _ second: Text?) -> Text {
         second.map { dotted(first, $0) } ?? first
     }
+
+    /// The server and the kind of connection of a test, below the title of
+    /// its page.
+    static func testSubtitle(_ server: Server, _ connection: ConnectionKind?) -> Text {
+        .dotted(Text(server.shortName), connection.map { Text($0.name) })
+    }
 }
+
+extension Date {
+    /// The date and the time of a test that started at this moment, as the
+    /// system writes them, such as "Today at 21:04": the title of its page.
+    var testTitle: String {
+        let format = DateFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = .short
+        format.doesRelativeDateFormatting = true
+        return format.string(from: self)
+    }
+}
+
+#if os(macOS)
+/// The title of a test's page on the Mac, whose window shows its tabs in the
+/// toolbar and no title, so the page shows its own: the date and the time of
+/// the test, and below them the server and the kind of connection, which
+/// iPhone and iPad show in the page's bar.
+struct PageTitle: View {
+    let date: Date
+    let subtitle: Text
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(date.testTitle)
+                .font(.title3.weight(.semibold))
+            subtitle
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .padding(.bottom, -12)
+    }
+}
+#endif
 
 // MARK: - The numbers
 
@@ -543,18 +574,26 @@ struct ReadoutButtonStyle: ButtonStyle {
 // MARK: - The test
 
 /// What the test was: the server, the connection, the duration and the data
-/// used, as rows of a label and a value.
-private struct TestFacts: View {
-    let result: TestResult
+/// used, as rows of a label and a value, and a note below them where there is
+/// one. A failed test's page shows them too, without the data used, which the
+/// engine gives only with a result.
+struct TestFacts: View {
+    let server: Server
     let connection: ConnectionKind?
+    /// How long the test ran, in seconds.
+    let duration: TimeInterval
+    /// All the data the test moved, or nil when it is not known.
+    let dataUsed: Int64?
+    /// A sentence below the facts, or nil.
+    var note: Text? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            FactRow(Text("Server", comment: "A row on a result's page: the kind of server the test ran against, such as LibreSpeed.")) {
-                Text(result.server.kindName)
+            FactRow(Text("Server", comment: "A row on a result's page and on a failed test's page: the kind of server the test ran against, such as LibreSpeed.")) {
+                Text(server.kindName)
             }
             // By position: a server may give the same address twice.
-            ForEach(Array(result.server.addresses.enumerated()), id: \.offset) { _, address in
+            ForEach(Array(server.addresses.enumerated()), id: \.offset) { _, address in
                 // The address goes under its label, so that a long one has
                 // the row's full width.
                 VStack(alignment: .leading, spacing: 2) {
@@ -565,33 +604,40 @@ private struct TestFacts: View {
                 }
                 .font(.subheadline)
             }
-            if result.server.skipsCertificateCheck {
-                FactRow(Text("Certificate", comment: "A row on a result's page: whether the server's certificate was checked.")) {
-                    Text("Not Checked", comment: "The value of the Certificate row on a result's page: the user chose not to check the server's certificate.")
+            if server.skipsCertificateCheck {
+                FactRow(Text("Certificate", comment: "A row on a result's page and on a failed test's page: whether the server's certificate was checked.")) {
+                    Text("Not Checked", comment: "The value of the Certificate row on a result's page and on a failed test's page: the user chose not to check the server's certificate.")
                 }
             }
             if let connection {
-                FactRow(Text("Connection", comment: "A row on a result's page: the kind of connection the test ran on, such as Wi-Fi.")) {
+                FactRow(Text("Connection", comment: "A row on a result's page and on a failed test's page: the kind of connection the test ran on, such as Wi-Fi.")) {
                     Text(connection.name)
                 }
             }
-            FactRow(Text("Duration", comment: "A row on a result's page: how long the test took.")) {
-                Text(Duration.seconds(result.duration), format: .units(allowed: [.minutes, .seconds], width: .abbreviated))
+            FactRow(Text("Duration", comment: "A row on a result's page and on a failed test's page: how long the test ran.")) {
+                Text(Duration.seconds(duration), format: .units(allowed: durationUnits, width: .abbreviated))
             }
-            FactRow(Text("Data Used", comment: "A row on a result's page: all the data the test sent and received.")) {
-                Text(result.dataUsed, format: .byteCount(style: .file))
+            if let dataUsed {
+                FactRow(Text("Data Used", comment: "A row on a result's page: all the data the test sent and received.")) {
+                    Text(dataUsed, format: .byteCount(style: .file))
+                }
             }
-            if result.isClassicInPlaceOfResponsiveness {
-                // The test knows only that the connection did not use
-                // HTTP/2: Apple's servers offer it, and something on the way,
-                // such as a proxy, may have ended the connection on HTTP/1.1.
-                Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
+            if let note {
+                note
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension TestFacts {
+    /// The units of the duration. A test that failed at once ran for less
+    /// than a second, which reads in milliseconds rather than as 0 seconds.
+    private var durationUnits: Set<Duration.UnitsFormatStyle.Unit> {
+        duration < 1 ? [.milliseconds] : [.minutes, .seconds]
     }
 }
 

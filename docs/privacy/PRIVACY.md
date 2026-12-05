@@ -4,9 +4,9 @@ Tsubame collects no data. It has no account, no analytics and no advertising, an
 
 ## Your results
 
-Your results stay on your device. Each result records the date and time, the server you tested against and its address, the test, the kind of connection (Wi-Fi, mobile or wired), the measurements, the data used and the duration. Tsubame does not record the name of your Wi-Fi network, because reading it needs access to your location, and Tsubame does not ask for that.
+Your results stay on your device. Each result records the date and time, the server you tested against and its address, the test, the kind of connection (Wi-Fi, mobile or wired), the measurements, the data used and the duration. A test that fails is recorded on your device too, with the date and time, the server and its address, the kind of connection, why the test failed and how long it ran. Tsubame does not record the name of your Wi-Fi network, because reading it needs access to your location, and Tsubame does not ask for that.
 
-Tsubame does not sync your results to iCloud, but they are included in your device's backups, like the data of other apps. You can delete one result or all of them in History. When you export your results, the file goes where you choose.
+Tsubame does not sync your results to iCloud, but they are included in your device's backups, like the data of other apps. You can delete one result or failed test, or all of them, in History. When you export your results, the file goes where you choose.
 
 ## Test servers
 
@@ -28,4 +28,4 @@ If you have a question about this policy, open an issue in Tsubame's repository 
 
 github.com/chentianren0/tsubame/issues
 
-Last updated 27 November 2026.
+Last updated 4 December 2026.

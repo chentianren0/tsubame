@@ -10,9 +10,10 @@ import UIKit
 /// app: on iPad, every window shows the same test.
 ///
 /// It holds the test, not the Test screen, so that the test goes on while the
-/// user looks elsewhere, and so that its result is saved wherever the user is
-/// when it ends. A test that ends with a result saves it to History; one that
-/// is stopped saves nothing, and neither does one that fails.
+/// user looks elsewhere, and so that what it ends with is saved wherever the
+/// user is. A test that ends with a result saves it to History, and one that
+/// fails saves why (issue 90); one that is stopped saves nothing: the user
+/// ended it.
 @Observable
 final class TestRunner {
     enum State: Equatable {
@@ -129,14 +130,15 @@ final class TestRunner {
     }
 
     /// Plays a sample test (spec 4) through the path of a real one, without
-    /// the network. Its result is not saved.
+    /// the network. Neither its result nor its failure is saved.
     private func play(_ sample: SampleTest) {
         run({ sample.updates() }, against: sample.server, on: sample.connection, saves: false)
     }
     #endif
 
     /// Runs a test from its updates, which begin when they are asked for, to
-    /// its result or its failure.
+    /// its result or its failure. The kept failure starts when the test
+    /// begins, as the engine's result does.
     private func run(
         _ updates: @escaping () -> AsyncThrowingStream<TestUpdate, any Error>,
         against server: Server,
@@ -166,29 +168,39 @@ final class TestRunner {
                             state = .running(running)
                         }
                     case .finished(let result):
-                        if saves {
-                            save(result, connection: connection)
+                        // A result that cannot be saved is still shown, and
+                        // the user is told.
+                        if saves, !keep(StoredResult(result, connection: connection)) {
+                            saveFailed = true
                         }
                         state = .finished(result, connection)
                     }
                 }
             } catch {
+                // A stopped test keeps nothing, and its state is already left.
                 guard !Task.isCancelled else { return }
                 // The engine ends a test only with a `TestFailure`.
-                state = .failed(error as? TestFailure ?? .unreachable, server)
+                let failure = error as? TestFailure ?? .unreachable
+                if saves {
+                    // A failure that cannot be saved is still shown, and the
+                    // user is not told: the Test screen says that the test
+                    // failed and why, and the alert speaks of a result.
+                    _ = keep(StoredFailure(failure, server: server, date: begins, duration: Date.now.timeIntervalSince(begins), connection: connection))
+                }
+                state = .failed(failure, server)
             }
         }
     }
 
-    /// Saves a result to History. If it cannot be saved, the result is still
-    /// shown, and the user is told.
-    private func save(_ result: TestResult, connection: ConnectionKind?) {
-        store.insert(StoredResult(result, connection: connection))
+    /// Saves a test to History, and says whether it could be saved.
+    private func keep(_ test: some PersistentModel) -> Bool {
+        store.insert(test)
         do {
             try store.save()
+            return true
         } catch {
             store.rollback()
-            saveFailed = true
+            return false
         }
     }
 
