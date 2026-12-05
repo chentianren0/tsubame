@@ -2,7 +2,18 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ · %@" : {
-      "comment" : "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms."
+      "comment" : "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms; how many readings a number has and between which values, such as 494 readings · 22 to 81 ms."
+    },
+    "%@ · %@ %@" : {
+      "comment" : "The line below the chart of a number's readings, or of a time behind it, in its evidence, which opens the list of the readings: their count, from the lowest to the highest value, and a chevron, as in 494 readings · 22 to 81 ms ›. The space before the chevron is a no-break space, which keeps the chevron with the last word when the line wraps.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ %3$@"
+          }
+        }
+      }
     },
     "%@ · Certificate not checked" : {
       "comment" : "The second line of a server in the list of servers, when the user chose to use the server without checking its certificate: the server's kind, such as LibreSpeed, then this mark."
@@ -24,6 +35,17 @@
     },
     "%@ RPM" : {
       "comment" : "Responsiveness in round trips per minute, such as 1,250 RPM."
+    },
+    "%@ to %@" : {
+      "comment" : "The range of a number's readings, from the lowest to the highest, below its chart in the evidence, as in 494 readings · 22 to 81 ms. The first placeholder is the lowest value without its unit, the second the highest with its unit. As VoiceOver reads it, both have their unit, in words.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
     },
     "%@, %@" : {
       "comment" : "What VoiceOver reads as the value of a readout on the Test screen after a test: the speed, then the direction's other number with its name, such as 412.3 megabits per second, Responsiveness 1,250 round trips per minute."
@@ -49,6 +71,29 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, %2$@, %3$@, %4$@, %5$@"
+          }
+        }
+      }
+    },
+    "%lld readings" : {
+      "comment" : "How many readings a number or a time behind it has, in its evidence, as in 494 readings · 22 to 81 ms.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reading"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld readings"
+                }
+              }
+            }
           }
         }
       }
@@ -137,6 +182,9 @@
     },
     "Ask Before Testing on Mobile Data" : {
       "comment" : "The switch in Settings for the question before each test on mobile data, which includes an iPhone's Personal Hotspot."
+    },
+    "Back to %@" : {
+      "comment" : "What VoiceOver reads of the button at the top of the list of readings in the evidence of a number, which shows the number's name and leads back to its evidence. The placeholder is the number's name, such as Responsiveness."
     },
     "Can't Verify the Server's Certificate" : {
       "comment" : "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, and on the Test screen when a test fails."
@@ -231,6 +279,9 @@
     "Each number opens to the readings behind it." : {
       "comment" : "The sentence of the second point of the welcome: each number of a result opens its evidence, the raw readings it was worked out from."
     },
+    "Each reading with its time since the test started, oldest first." : {
+      "comment" : "At the top of the list of a number's readings, or of a time's, on its own page in the evidence."
+    },
     "Edit Server" : {
       "comment" : "The title of the page that edits or removes a server the user added, and what VoiceOver says of the info button that opens it."
     },
@@ -245,9 +296,6 @@
     },
     "GNU GPL 3.0 or later" : {
       "comment" : "In About: the app's licence, the GNU General Public License, version 3 or any later version, by its short name."
-    },
-    "Hide Readings" : {
-      "comment" : "The row, below the chart of a time behind a number, that closes the list of its readings that it opened."
     },
     "High" : {
       "comment" : "How sure a speed or a responsiveness is, on its page: the measurement settled."
@@ -300,6 +348,9 @@
     "Licence" : {
       "comment" : "In About on iPhone and iPad: the label of the app's licence."
     },
+    "Lists each reading with its time." : {
+      "comment" : "What VoiceOver says of the line below a chart of readings in the evidence of a number: it opens the list of the readings, each with its time since the test started."
+    },
     "Loaded Ping" : {
       "comment" : "The name of a number of a result, for download or for upload: the ping while the test loads the connection. On the Test screen it stands before the number below a readout, as in Loaded Ping 23.4 ms."
     },
@@ -344,9 +395,6 @@
     },
     "Privacy Policy" : {
       "comment" : "Opens the privacy policy: a row in About on iPhone and iPad, a link on the welcome, and on the Mac a button in the About window and an item in the Help menu. The policy itself is shown in English."
-    },
-    "Readings" : {
-      "comment" : "The heading, in the evidence of a number, of the list of its readings, each with its time and its value."
     },
     "Remove “%@”?" : {
       "comment" : "The question before a server is removed, from its page. The name is the server's short name, such as nas.local:8989."
@@ -395,55 +443,6 @@
     },
     "Settings Address" : {
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and on the page that adds or edits a server."
-    },
-    "Show %lld More" : {
-      "comment" : "The row at the end of the first readings of a number that opens the rest of them in place. The number is how many more there are.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Show %lld More"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Show %lld More"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Show %lld Readings" : {
-      "comment" : "The row, below the chart of a time behind a number, that opens the list of all its readings in place. The number is their count.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Show %lld Reading"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Show %lld Readings"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Show Fewer" : {
-      "comment" : "The row at the end of all the readings of a number, opened in place, that closes them again to the first ones."
     },
     "Shows the full result." : {
       "comment" : "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result."
@@ -518,7 +517,7 @@
       "comment" : "The sentence on the request on a loaded connection, a time behind responsiveness, in the evidence: for a reader who is not a network engineer."
     },
     "These are the readings of the ping, from which the jitter is worked out." : {
-      "comment" : "Below the chart in the evidence of the jitter, which has no readings of its own: the chart shows the readings of the ping."
+      "comment" : "Above the chart in the evidence of the jitter, which has no readings of its own: the chart shows the readings of the ping, and the line below it opens them."
     },
     "This Address Needs HTTPS" : {
       "comment" : "The title shown when the system refused plain HTTP for a server's address: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."
@@ -549,6 +548,17 @@
     },
     "Under %@" : {
       "comment" : "A reading of a TCP or TLS handshake that was shorter than 1 ms, which the system times in whole milliseconds: in its list, and as VoiceOver reads it. The placeholder is 1 ms, or 1 millisecond in words."
+    },
+    "under %@ to %@" : {
+      "comment" : "The range of the readings of a TCP or TLS handshake whose shortest was under 1 ms, which the system times in whole milliseconds, below its chart in the evidence, as in 8 readings · under 1 to 3 ms. The first placeholder is the number 1, without its unit, the second the longest reading with its unit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "under %1$@ to %2$@"
+          }
+        }
+      }
     },
     "Unexpected Answer" : {
       "comment" : "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails."

@@ -219,8 +219,50 @@ extension Metric {
             let one = Text(Measurement(value: 1, unit: UnitDuration.milliseconds), format: .measurement(width: width))
             return Text("Under \(one)", comment: "A reading of a TCP or TLS handshake that was shorter than 1 ms, which the system times in whole milliseconds: in its list, and as VoiceOver reads it. The placeholder is 1 ms, or 1 millisecond in words.")
         }
-        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
-        return Text(Measurement(value: value, unit: UnitDuration.milliseconds), format: .measurement(width: width, usage: .asProvided, numberFormatStyle: number))
+        return Text(Measurement(value: value, unit: UnitDuration.milliseconds), format: .measurement(width: width, usage: .asProvided, numberFormatStyle: readingNumberFormat(value)))
+    }
+
+    /// The range of the metric's readings, from the lowest to the highest, as
+    /// their list writes them but with the unit once, such as "22 to 81 ms",
+    /// or one value where they are all the same.
+    func rangeText(_ range: ClosedRange<Double>) -> Text {
+        let high = readingText(range.upperBound)
+        guard range.lowerBound < range.upperBound else { return high }
+        if isHandshake, range.lowerBound <= 0 {
+            return Text("under \(Text(1, format: .number)) to \(high)", comment: "The range of the readings of a TCP or TLS handshake whose shortest was under 1 ms, which the system times in whole milliseconds, below its chart in the evidence, as in 8 readings · under 1 to 3 ms. The first placeholder is the number 1, without its unit, the second the longest reading with its unit.")
+        }
+        return Self.range(Text(range.lowerBound, format: readingNumberFormat(range.lowerBound)), high)
+    }
+
+    /// The range of the metric's readings as VoiceOver reads it, each value
+    /// with its unit in words.
+    func spokenRangeText(_ range: ClosedRange<Double>) -> Text {
+        let high = spokenReadingText(range.upperBound)
+        guard range.lowerBound < range.upperBound else { return high }
+        return Self.range(spokenReadingText(range.lowerBound), high)
+    }
+
+    private static func range(_ low: Text, _ high: Text) -> Text {
+        Text("\(low) to \(high)", comment: "The range of a number's readings, from the lowest to the highest, below its chart in the evidence, as in 494 readings · 22 to 81 ms. The first placeholder is the lowest value without its unit, the second the highest with its unit. As VoiceOver reads it, both have their unit, in words.")
+    }
+
+    /// How the number of a value is written, without its unit: a speed as
+    /// `speedFormat` says, a responsiveness in whole round trips, a time to a
+    /// tenth of a millisecond.
+    private func numberFormat(_ value: Double) -> FloatingPointFormatStyle<Double> {
+        if isSpeed {
+            Self.speedFormat(value)
+        } else if isResponsiveness {
+            .number.precision(.fractionLength(0))
+        } else {
+            .number.precision(.fractionLength(1))
+        }
+    }
+
+    /// How the number of a reading is written: as the metric's value, but a
+    /// handshake's with no decimal it does not have.
+    private func readingNumberFormat(_ value: Double) -> FloatingPointFormatStyle<Double> {
+        isHandshake ? .number.precision(.fractionLength(0...1)) : numberFormat(value)
     }
 
     /// Whether the metric is a TCP or a TLS handshake.
@@ -253,12 +295,12 @@ extension Metric {
         }
         switch self {
         case .downloadSpeed, .uploadSpeed:
-            let number = number(Self.speedFormat(value))
+            let number = number(numberFormat(value))
             return spoken
                 ? Text("\(number) megabits per second", comment: "A speed as VoiceOver reads it, such as 412.3 megabits per second.")
                 : Text("\(number) Mbps", comment: "A speed in megabits per second, such as 412.3 Mbps.")
         case .downloadResponsiveness, .uploadResponsiveness:
-            let number = number(.number.precision(.fractionLength(0)))
+            let number = number(numberFormat(value))
             return spoken
                 ? Text("\(number) round trips per minute", comment: "Responsiveness as VoiceOver reads it, such as 1,250 round trips per minute.")
                 : Text("\(number) RPM", comment: "Responsiveness in round trips per minute, such as 1,250 RPM.")
@@ -267,7 +309,7 @@ extension Metric {
              .uploadTCPHandshake, .uploadTLSHandshake, .uploadNewConnectionRequest, .uploadLoadConnectionRequest,
              .idleDelay, .idleTCPHandshake, .idleTLSHandshake, .idleRequest:
             let measurement = Measurement(value: value, unit: UnitDuration.milliseconds)
-            let style = Measurement<UnitDuration>.FormatStyle(width: spoken ? .wide : .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1)))
+            let style = Measurement<UnitDuration>.FormatStyle(width: spoken ? .wide : .abbreviated, usage: .asProvided, numberFormatStyle: numberFormat(value))
             guard let numberFont else { return Text(measurement, format: style) }
             // The system writes the unit of a time, in each language. The
             // parts of its text say which is the number.
