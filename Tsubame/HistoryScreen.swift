@@ -143,7 +143,7 @@ struct HistoryScreen: View {
             }
         }
         // History is read: it follows the text size up to the third
-        // accessibility size (spec 3.6).
+        // accessibility size, as a result's page does.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onChange(of: tests.map(\.id), initial: true) { old, new in
             keepChoice(among: new, after: old)

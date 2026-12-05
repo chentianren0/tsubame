@@ -4,11 +4,11 @@ import XCUIAutomation
 extension InterfaceTests {
     /// A result's page and its evidence (issues 68 and 89), reached from the
     /// Test screen after the classic sample test of the debug build, which
-    /// takes 17 seconds and needs no network (spec 4). None of these mistakes
-    /// shows without the screen: a result whose page cannot be reached, a
-    /// number whose evidence does not open, a page that does not let the user
-    /// back to the instrument, and a page that cannot be opened again while
-    /// it goes back.
+    /// takes 17 seconds and needs no network, so that the test does not
+    /// depend on a server. None of these mistakes shows without the screen:
+    /// a result whose page cannot be reached, a number whose evidence does
+    /// not open, a page that does not let the user back to the instrument,
+    /// and a page that cannot be opened again while it goes back.
     @MainActor
     struct ResultPageTests {
         let app = XCUIApplication.tsubame

@@ -5,11 +5,11 @@ import XCUIAutomation
 extension InterfaceTests {
     /// History's tasks (issues 71 and 90), on the sample results and failed
     /// tests of the debug build in a store of the test's own, which leaves the
-    /// store on the device as it was (spec 4). None of these mistakes shows
-    /// without the screen: a result or a failed test whose page cannot be
-    /// reached from History, failed tests that can't be hidden or brought
-    /// back, a delete that takes another result or none, and a Clear History
-    /// that leaves results behind.
+    /// store on the device as it was. None of these mistakes shows without
+    /// the screen: a result or a failed test whose page cannot be reached
+    /// from History, failed tests that can't be hidden or brought back, a
+    /// delete that takes another result or none, and a Clear History that
+    /// leaves results behind.
     @MainActor
     struct HistoryTests {
         let app = XCUIApplication.tsubame

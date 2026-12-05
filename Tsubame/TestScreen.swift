@@ -296,8 +296,8 @@ private struct Instrument: View {
     let isOpen: Bool
     @Binding var evidence: PageEvidence
     /// The text size of the result's page, which is read: the reader's, up
-    /// to the third accessibility size (spec 3.6). The instrument itself
-    /// stops at the largest standard size.
+    /// to the third accessibility size, as on every page that is read. The
+    /// instrument itself stops at the largest standard size.
     let pageTextSize: DynamicTypeSize
     let open: () -> Void
     let close: () -> Void

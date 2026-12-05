@@ -3,10 +3,11 @@ import XCUIAutomation
 
 extension InterfaceTests {
     /// The Test screen's one task, on the sample test of the debug build: a
-    /// classic test of 17 seconds that needs no network (spec 4). None of
-    /// these mistakes shows without the screen: a test that never reaches its
-    /// result, a Stop that leaves a test's numbers behind, and a test that
-    /// stops when the user goes to another place.
+    /// classic test of 17 seconds that needs no network, so that the test
+    /// does not depend on a server. None of these mistakes shows without the
+    /// screen: a test that never reaches its result, a Stop that leaves a
+    /// test's numbers behind, and a test that stops when the user goes to
+    /// another place.
     @MainActor
     struct TestScreenTests {
         let app = XCUIApplication.tsubame

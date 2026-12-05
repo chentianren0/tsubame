@@ -61,7 +61,8 @@ struct ResultPage: View {
         }
         .pageEvidence($evidence, of: result)
         // The page is read: it follows the text size up to the third
-        // accessibility size (spec 3.6). The speeds keep the instrument's.
+        // accessibility size, the first at which body text is more than
+        // twice its default size. The speeds keep the instrument's.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 

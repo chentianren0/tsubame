@@ -33,7 +33,7 @@ struct FailurePage: View {
         .toolbarTitleDisplayMode(.inline)
         #endif
         // The page is read: it follows the text size up to the third
-        // accessibility size (spec 3.6).
+        // accessibility size, as a result's page does.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 }
