@@ -1,6 +1,6 @@
 # Tsubame specification
 
-Draft, 26 November 2026. This file records what has been decided for the first release. Where a decision has a reason, the reason is given beside it.
+This file records what has been decided for the first release. Where a decision has a reason, the reason is given beside it.
 
 ## 1. What Tsubame is
 
@@ -28,13 +28,13 @@ Tsubame is a network speed test app for iPhone, iPad and Mac. It is a native app
 **Apple's Responsiveness test.** The method is the IETF draft "Responsiveness under Working Conditions" (`draft-ietf-ippm-responsiveness`, version 09 at the time of writing), which Apple ships as the Mac's `networkQuality` tool. One run gives download speed, upload speed, idle delay, and responsiveness for each direction: how quickly the connection reacts while it is busy, in round trips per minute and in milliseconds.
 
 - We write our own implementation from the draft. Apple's is closed, and the open implementation nearest to Apple is nearly three years behind the draft.
-- It uses Apple's 1-second steps, combines the two delays as Apple's tool does, and like that tool stops adding connections once the speed is stable. Otherwise it follows the draft, except where URLSession (section 6) or Apple's own servers leave no choice. Its numbers will therefore not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. The difference is measured when the engine first runs.
+- It uses Apple's 1-second steps, combines the two delays as Apple's tool does, and like that tool stops adding connections once the speed is stable. Otherwise it follows the draft, except where URLSession (section 6) or Apple's own servers leave no choice. Its numbers will therefore not match Apple's tool exactly, even when that tool is run one direction at a time with `-s`. Pull requests 44 and 47 report the difference: the speeds and the delays on new connections agree, while responsiveness under load can differ widely.
 
 **The classic test.** For servers that do not speak Apple's format, the app runs a download and upload test with the same engine. It gives download speed, upload speed, ping, jitter, and ping while the line is busy.
 
 **How a test runs.** A test measures download first and then upload. Apple's tool measures both at once, which makes download read lower on a line where upload is much slower than download. A test stops after about 20 seconds for each direction. The draft's 5-second steps would make it last about a minute for each direction.
 
-**What the numbers mean.** Every number has one defined method, taken from a recognised standard where there is one, and the classic test uses it on every server. The definitions are in the issue for the engine.
+**What the numbers mean.** Every number has one defined method, taken from a recognised standard where there is one, and the classic test uses it on every server. The definitions are in issues 23 and 24, and in the engine's code.
 
 ### 3.2 Servers
 
@@ -56,7 +56,7 @@ A home server on HTTPS usually has a certificate it made for itself. When the us
 
 ### 3.3 First launch
 
-A welcome screen says what the app does. It carries one plain sentence on privacy (the server you test against sees your IP address) and a link to the full privacy page, then a Continue button. It is shown once. This follows Apple's guidance: no alert at launch and no "I agree" contract.
+A welcome screen says what the app does. It carries two plain sentences on privacy (your results stay on this device; the server you test against sees your IP address) and a link to the full privacy page, then a Continue button. It is shown once. This follows Apple's guidance: no alert at launch and no "I agree" contract.
 
 ### 3.4 Mobile data
 

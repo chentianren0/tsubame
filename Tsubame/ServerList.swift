@@ -117,7 +117,7 @@ struct ServersSheet: View {
                 }
         }
         // The sheet is read: it follows the text size up to the third
-        // accessibility size (spec 3.6).
+        // accessibility size (issue 59).
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         #if os(macOS)
         // A sheet on the Mac takes the size of its content, and a form has

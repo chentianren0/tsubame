@@ -122,15 +122,15 @@ final class TestRunner {
     }
 
     #if DEBUG
-    /// Shows a sample result (spec 4) as the result of the last test, without
-    /// running one. It is not saved.
+    /// Shows a sample result as the result of the last test, without running
+    /// one. It is not saved.
     func show(_ sample: ResultsExport.Entry) {
         guard !isRunning else { return }
         state = .finished(sample.test, sample.connection)
     }
 
-    /// Plays a sample test (spec 4) through the path of a real one, without
-    /// the network. Neither its result nor its failure is saved.
+    /// Plays a sample test (`SampleTest`) through the path of a real one,
+    /// without the network. Neither its result nor its failure is saved.
     private func play(_ sample: SampleTest) {
         run({ sample.updates() }, against: sample.server, on: sample.connection, saves: false)
     }

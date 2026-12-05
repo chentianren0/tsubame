@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// About the app (spec 3.7): its icon, its name and version, the address of
+/// About the app (issue 70): its icon, its name and version, the address of
 /// its source code, its licence and the way to the privacy policy. On iPhone
 /// and iPad it is the last block of the Settings page. On the Mac it is the
 /// app's own About window, which the app menu opens in place of the system's

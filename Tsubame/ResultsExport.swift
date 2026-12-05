@@ -107,8 +107,8 @@ nonisolated struct ResultsFile: Transferable {
 
 #if DEBUG
 extension ResultsExport {
-    /// Results for judging History and the result page without running a
-    /// test (spec 4), from a file that the release build leaves out.
+    /// Results for judging History and the result page without running a test,
+    /// from a file that the release build leaves out.
     ///
     /// Together they hold both tests with every number of each, thousands of
     /// timing readings, a number with no value, each level of confidence that
