@@ -1,19 +1,6 @@
 {
   "failedTests": [
     {
-      "date": "2026-11-18T09:12:33.904Z",
-      "duration": 0.318,
-      "reason": "plainHTTPRefused",
-      "server": {
-        "kind": {
-          "appleFormat": {
-            "settings": "https://nq.example.org/config"
-          }
-        },
-        "skipsCertificateCheck": false
-      }
-    },
-    {
       "connection": "wifi",
       "date": "2026-11-22T16:28:51.067Z",
       "duration": 1.236,

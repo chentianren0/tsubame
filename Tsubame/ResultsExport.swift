@@ -79,10 +79,9 @@ nonisolated struct ResultsExport: Codable {
 }
 
 /// Every test kept, as the file that History exports: what the share sheet
-/// and the save panel are given. It holds the failed tests also while History
-/// hides them: the file is the whole record. It is made only when it is
-/// shared or saved, because making it reads every result with its readings,
-/// which History's list never does.
+/// and the save panel are given. It is made only when it is shared or saved,
+/// because making it reads every result with its readings, which History's
+/// list never does.
 nonisolated struct ResultsFile: Transferable {
     let store: ModelContainer
 
@@ -115,8 +114,9 @@ extension ResultsExport {
     /// timing readings, a number with no value, each level of confidence that
     /// occurs, each kind of server, a server whose certificate is not checked,
     /// a classic result from a server in Apple's format, and each kind of
-    /// connection and none. Among them are failed tests, each kind of failure
-    /// once, each between results.
+    /// connection and none. Between the results are failed tests, one for each
+    /// reason a test can meet: the fourth, plain HTTP refused, can meet only a
+    /// server that is being added.
     static func samples() throws -> ResultsExport {
         guard let url = Bundle.main.url(forResource: "SampleResults", withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)

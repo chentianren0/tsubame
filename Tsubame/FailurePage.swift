@@ -16,12 +16,13 @@ struct FailurePage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 36) {
+            VStack(alignment: .leading, spacing: ResultPage.sectionGap) {
                 #if os(macOS)
                 PageTitle(date: failure.date, subtitle: subtitle)
                 #endif
                 reason
-                TestFacts(server: failure.server, connection: failure.connection, duration: failure.duration)
+                // The engine gives the data used only with a result.
+                TestFacts(server: failure.server, connection: failure.connection, duration: failure.duration, dataUsed: nil)
             }
             .padding(.horizontal, Column.margin)
             .padding(.top, 8)

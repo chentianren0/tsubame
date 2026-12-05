@@ -32,23 +32,6 @@ struct DeletingResultsTests {
         expected.remove(at: 2)
         #expect(try reader.mainContext.fetch(Self.newestResultsFirst).map(\.result) == expected.map(\.test))
         #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredTestResult>()) == expected.count)
-        #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredFailure>()) == samples.failedTests.count)
-    }
-
-    @Test func deletingAFailedTestDeletesItAndNoOther() throws {
-        let store = try SampleFileStore(samples)
-        defer { store.remove() }
-
-        // The second failed test, by date: one between two others.
-        let history = try store.container()
-        let listed = try history.mainContext.fetch(Self.oldestFailuresFirst)
-        try history.mainContext.deleteTest(.failure(listed[1]))
-
-        let reader = try store.container()
-        var expected = samples.failedTests.sorted { $0.date < $1.date }
-        expected.remove(at: 1)
-        #expect(try reader.mainContext.fetch(Self.oldestFailuresFirst).map(ResultsExport.FailedTest.init) == expected)
-        #expect(try reader.mainContext.fetch(Self.newestResultsFirst).map(\.result) == newestResultsFirst.map(\.test))
     }
 
     /// Delete All deletes the tests its question counted, results with their

@@ -189,8 +189,9 @@ struct ResultPage: View {
         }
     }
 
-    /// The space between the groups of numbers, and above the test's facts.
-    private static let sectionGap: CGFloat = 36
+    /// The space between the groups of numbers, and above the test's facts:
+    /// on a failed test's page too.
+    static let sectionGap: CGFloat = 36
     /// The width of the inspector beside the page, where it is a column.
     private static let inspectorWidth: CGFloat = 340
     /// The least width of the page, beside the inspector too: that of the
@@ -582,7 +583,7 @@ struct TestFacts: View {
     /// How long the test ran, in seconds.
     let duration: TimeInterval
     /// All the data the test moved, or nil when it is not known.
-    var dataUsed: Int64? = nil
+    let dataUsed: Int64?
     /// A sentence below the facts, or nil.
     var note: Text? = nil
 

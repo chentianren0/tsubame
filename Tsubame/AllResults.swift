@@ -118,7 +118,7 @@ private struct AllResultsHost: ViewModifier {
     }
 
     /// What the question before Delete All says: how many results and how
-    /// many failed tests go, the failed tests also while History hides them.
+    /// many failed tests go.
     private static func message(_ counted: AllResults.Counted) -> Text {
         let results = counted.results.count
         let failedTests = counted.failedTests.count

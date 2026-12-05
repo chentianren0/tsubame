@@ -35,7 +35,7 @@ import SwiftUI
 /// where the list stands alone its page closes. With nothing to list, History
 /// is the system's empty state. The toolbar's menu holds Show Failed Tests,
 /// and Export Results… and Delete All Results…, which the window holds
-/// (`AllResults`) and which take the failed tests too, shown or not.
+/// (`AllResults`).
 ///
 /// The list reads only what `StoredResult` keeps for it, never a result's
 /// readings: only the page of the shown result reads them.
@@ -83,19 +83,17 @@ struct HistoryScreen: View {
         Group {
             if tests.isEmpty {
                 NavigationStack {
-                    NoResults(hiddenFailures: showsFailures ? 0 : failures.count) {
-                        showsFailures = true
-                    }
-                    .navigationTitle(Text(Place.history.title))
-                    .toolbar {
-                        HistoryMenu()
-                    }
+                    NoResults()
+                        .navigationTitle(Text(Place.history.title))
+                        .toolbar {
+                            HistoryMenu()
+                        }
                 }
             } else if isNarrow {
                 NavigationStack(path: path) {
                     list(tests)
                         .navigationDestination(for: PersistentIdentifier.self) { id in
-                            page(kept(id, in: tests))
+                            page(listed(id, in: tests))
                                 #if !os(macOS)
                                 .navigationTransition(.zoom(sourceID: id, in: zoom))
                                 #endif
@@ -105,7 +103,7 @@ struct HistoryScreen: View {
                 NavigationSplitView(columnVisibility: $columns) {
                     list(tests)
                 } detail: {
-                    page(kept(chosen, in: tests))
+                    page(listed(chosen, in: tests))
                         .environment(\.roomForEvidence, !listCrowdsEvidence)
                         .onPreferenceChange(LeastWidth.self) { least in
                             withAnimation {
@@ -186,7 +184,7 @@ struct HistoryScreen: View {
         #if os(macOS)
         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
         .onDeleteCommand {
-            if let test = kept(chosen, in: tests) {
+            if let test = listed(chosen, in: tests) {
                 delete(test)
             }
         }
@@ -277,7 +275,7 @@ struct HistoryScreen: View {
     }
 
     /// A test, if the list shows it.
-    private func kept(_ id: PersistentIdentifier?, in tests: [KeptTest]) -> KeptTest? {
+    private func listed(_ id: PersistentIdentifier?, in tests: [KeptTest]) -> KeptTest? {
         guard let id else { return nil }
         return tests.first { $0.id == id }
     }
@@ -342,7 +340,7 @@ struct HistoryScreen: View {
 extension HistoryScreen {
     /// The user default that remembers whether History shows the failed
     /// tests: Show Failed Tests in History's menu, on until the user turns it
-    /// off. It is History's own: the export and Delete All don't read it.
+    /// off.
     static let showsFailuresKey = "showsFailedTests"
 }
 
@@ -366,34 +364,19 @@ private struct Day {
     }()
 }
 
-/// History with nothing to list: the system's empty state. When the only
-/// tests kept are failed tests that History hides, it says how many and
-/// offers to show them, so that History never looks empty while it keeps
-/// something that Export and Delete All would take.
+/// History with nothing to list: the system's empty state. While Show Failed
+/// Tests is off, failed tests may be kept behind it; the menu's checkmark
+/// says so.
 private struct NoResults: View {
-    /// How many failed tests are kept and hidden.
-    let hiddenFailures: Int
-    let showFailures: () -> Void
-
     var body: some View {
         ContentUnavailableView {
             Label {
-                Text("No Results", comment: "The title of History while it holds no result, or only failed tests that it hides.")
+                Text("No Results", comment: "The title of History while it lists nothing.")
             } icon: {
                 Image(systemName: Place.history.symbol)
             }
         } description: {
-            if hiddenFailures > 0 {
-                Text("\(hiddenFailures) failed tests are hidden.", comment: "The sentence of History while it holds only failed tests, and hides them: the user turned off Show Failed Tests in History's menu. The number is how many there are.")
-            } else {
-                Text("The results of your tests are kept here, on this device.", comment: "The sentence of History while it holds no result: the results are kept on the device only (spec 4).")
-            }
-        } actions: {
-            if hiddenFailures > 0 {
-                Button(action: showFailures) {
-                    Text(HistoryMenu.showFailuresTitle)
-                }
-            }
+            Text("The results of your tests are kept here, on this device.", comment: "The sentence of History while it holds no result: the results are kept on the device only (spec 4).")
         }
     }
 }
@@ -408,13 +391,11 @@ private struct HistoryMenu: View {
     @Environment(\.modelContext) private var store
     #endif
 
-    static let showFailuresTitle = LocalizedStringResource("Show Failed Tests", comment: "Shows the failed tests in History among the results, or hides them when it is turned off: an item with a checkmark in the menu of History's toolbar, on until the user turns it off. Also the button of History's empty state when it holds only failed tests and hides them.")
-
     var body: some View {
         Menu {
             Toggle(isOn: $showsFailures) {
                 Label {
-                    Text(Self.showFailuresTitle)
+                    Text("Show Failed Tests", comment: "Shows the failed tests in History among the results, or hides them when it is turned off: an item with a checkmark in the menu of History's toolbar, on until the user turns it off.")
                 } icon: {
                     Image(systemName: FailureGlance.symbol)
                 }

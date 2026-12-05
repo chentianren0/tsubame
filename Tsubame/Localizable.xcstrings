@@ -75,29 +75,6 @@
         }
       }
     },
-    "%lld failed tests are hidden." : {
-      "comment" : "The sentence of History while it holds only failed tests, and hides them: the user turned off Show Failed Tests in History's menu. The number is how many there are.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld failed test is hidden."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld failed tests are hidden."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld failed tests on this device will be deleted, and can't be brought back." : {
       "comment" : "The message of the question before every test kept is deleted, when only failed tests are kept, shown in History or hidden. The number is how many failed tests there are.",
       "localizations" : {
@@ -497,7 +474,7 @@
       "comment" : "The unit of a time, milliseconds, beside the axis of a chart."
     },
     "No Results" : {
-      "comment" : "The title of History while it holds no result, or only failed tests that it hides."
+      "comment" : "The title of History while it lists nothing."
     },
     "No Value" : {
       "comment" : "In place of a number that a test measured but that has no value, on the Test screen and in a result."
@@ -566,7 +543,7 @@
       "comment" : "The address of the settings file of a server in Apple's format: a label on the page of a result's server and on the page that adds or edits a server."
     },
     "Show Failed Tests" : {
-      "comment" : "Shows the failed tests in History among the results, or hides them when it is turned off: an item with a checkmark in the menu of History's toolbar, on until the user turns it off. Also the button of History's empty state when it holds only failed tests and hides them."
+      "comment" : "Shows the failed tests in History among the results, or hides them when it is turned off: an item with a checkmark in the menu of History's toolbar, on until the user turns it off."
     },
     "Shows the full result." : {
       "comment" : "What VoiceOver says of the Details button and of the readouts on the Test screen after a test: they open the full result."
