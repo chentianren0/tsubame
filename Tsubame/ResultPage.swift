@@ -237,6 +237,8 @@ private struct EvidencePresentation: ViewModifier {
     @ViewBuilder private var shown: some View {
         if evidence.isShown, let result {
             Evidence(metric: evidence.chosen ?? result.firstMetric, result: result, openReadings: $evidence.readings, close: isSheet ? { evidence.isShown = false } : nil)
+                // Read as the page is: up to the third accessibility size.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         }
     }
 

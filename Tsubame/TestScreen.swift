@@ -23,6 +23,9 @@ import TsubameEngine
 struct TestScreen: View {
     @Environment(TestRunner.self) private var runner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The reader's text size: the instrument stops at the largest standard
+    /// size, the result's page follows it further.
+    @Environment(\.dynamicTypeSize) private var textSize
     @ChosenServer private var server
     /// Whether the result's page is open over the instrument.
     @State private var isOpen = false
@@ -69,11 +72,15 @@ struct TestScreen: View {
                             noteHeight: $noteHeight,
                             isOpen: isOpen,
                             evidence: $evidence,
+                            pageTextSize: min(textSize, .accessibility3),
                             open: openPage,
                             close: closePage
                         ) { opening in
                             serversSheet = opening
                         }
+                        // The instrument's labels follow the text size
+                        // through the standard sizes, as the controls' do.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                 }
                 // Under the bars at the top and the bottom, and beside the evidence
@@ -288,6 +295,10 @@ private struct Instrument: View {
     /// Whether the result's page is open.
     let isOpen: Bool
     @Binding var evidence: PageEvidence
+    /// The text size of the result's page, which is read: the reader's, up
+    /// to the third accessibility size (spec 3.6). The instrument itself
+    /// stops at the largest standard size.
+    let pageTextSize: DynamicTypeSize
     let open: () -> Void
     let close: () -> Void
     /// Opens the Servers sheet, from the button after a failed test.
@@ -348,14 +359,16 @@ private struct Instrument: View {
         VStack(alignment: .leading, spacing: 0) {
             #if os(macOS)
             // The Mac's window shows no title, so the page shows its own,
-            // above the speeds, where the instrument has none.
+            // above the speeds, where the instrument has none. With Reduce
+            // Motion the speeds stay where they are, just below the toolbar,
+            // and the page leaves the title out: there is no room for it.
             if let result = state.result, !reduceMotion {
                 PageTitle(date: result.date, subtitle: .testSubtitle(result.server, state.connection))
                     .padding(.bottom, PageTitle.gap)
                     .frame(height: isOpen ? nil : 0, alignment: .top)
                     .clipped()
                     .arrives(isOpen)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    .dynamicTypeSize(pageTextSize)
             }
             #endif
             VStack(spacing: ReadoutSizes.gap * scale) {
@@ -371,7 +384,7 @@ private struct Instrument: View {
                     }
                 if case .finished(let result, let connection) = state {
                     PageSections(result: result, connection: connection, evidence: $evidence)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                        .dynamicTypeSize(pageTextSize)
                         .arrives(isOpen)
                 }
             }

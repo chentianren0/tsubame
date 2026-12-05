@@ -166,6 +166,9 @@ private struct CardBody<Content: View>: View, Animatable {
             if !isOpen {
                 returnToTop()
             }
+            // The page covers the screen, or the screen behind is back:
+            // VoiceOver moves to it, as when a page is pushed.
+            AccessibilityNotification.ScreenChanged(nil).post()
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.frame(in: .global).maxY
