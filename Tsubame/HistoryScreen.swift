@@ -379,9 +379,7 @@ private struct HistoryMenu: View {
         }
         #else
         if let all {
-            // The file's preview has the symbol of a document: without one,
-            // the share sheet draws an empty grid.
-            ShareLink(item: all.file, preview: SharePreview(ResultsFile.name, icon: Image(systemName: "doc.text"))) {
+            ShareLink(item: all.file, preview: SharePreview(ResultsFile.name)) {
                 label
             }
         }
