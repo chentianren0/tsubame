@@ -92,12 +92,11 @@ struct ResultPage: View {
             evidence
                 .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 440)
         }
-        #if os(macOS)
-        // While the evidence stands beside the page, the Mac's window is wide
-        // enough for both. The system's inspector would take its column from
-        // the page instead, and leave the window as it is.
-        .preference(key: LeastWindowWidth.self, value: showsEvidence ? Self.leastWidth + Self.inspectorWidth : 0)
-        #endif
+        // While the evidence stands beside the page, the page needs room for
+        // both: the Mac's window grows to it, and History's list gives way to
+        // it in a window too narrow for all three. The system's inspector
+        // would take its column from the page instead.
+        .preference(key: LeastWidth.self, value: showsEvidence && !isSheet ? Self.leastWidth + Self.inspectorWidth : 0)
         #if !os(macOS)
         // Where the window is narrow the system's inspector is a sheet. The
         // page presents that sheet itself: in iOS 27.3 an inspector's sheet
@@ -186,15 +185,15 @@ struct ResultPage: View {
     private static let sectionGap: CGFloat = 36
     /// The width of the inspector beside the page, where it is a column.
     private static let inspectorWidth: CGFloat = 340
-    /// The least width of the page beside the inspector on the Mac: that of
-    /// the main window at its narrowest.
+    /// The least width of the page beside the inspector: that of the Mac's
+    /// main window at its narrowest.
     private static let leastWidth: CGFloat = 340
 }
 
-#if os(macOS)
-/// The least width that a view in the Mac's main window needs, such as a
-/// result's page with its evidence beside it. The window keeps to it.
-struct LeastWindowWidth: PreferenceKey {
+/// The least width that a view needs, such as a result's page with its
+/// evidence beside it. The Mac's main window keeps to it, and History's list
+/// gives way to it in a window too narrow for both.
+struct LeastWidth: PreferenceKey {
     static let defaultValue: CGFloat = 0
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -202,9 +201,10 @@ struct LeastWindowWidth: PreferenceKey {
     }
 }
 
+#if os(macOS)
 extension View {
     /// Keeps the window at least this wide, and as wide as its views need
-    /// (`LeastWindowWidth`): the window keeps to its content's least size, and
+    /// (`LeastWidth`): the window keeps to its content's least size, and
     /// grows when that grows.
     func windowWidth(atLeast width: CGFloat) -> some View {
         modifier(WindowWidth(least: width))
@@ -217,7 +217,7 @@ private struct WindowWidth: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onPreferenceChange(LeastWindowWidth.self) { width in
+            .onPreferenceChange(LeastWidth.self) { width in
                 needed = width
             }
             .frame(minWidth: max(least, needed))

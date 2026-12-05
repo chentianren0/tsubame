@@ -74,13 +74,14 @@ extension InterfaceTests {
             app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
         }
 
-        /// The tab of a place: in the tab bar on iPhone and iPad, and in the
+        /// The tab of a place: in the tab bar on iPhone, in the floating tab
+        /// bar on iPad, whose items are cells and in no tab bar, and in the
         /// window's toolbar on the Mac.
         private func place(_ title: String) -> XCUIElement {
             #if os(macOS)
             app.tabs[title]
             #else
-            app.tabBars.buttons[title]
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
             #endif
         }
 

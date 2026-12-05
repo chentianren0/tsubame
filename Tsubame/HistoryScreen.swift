@@ -36,10 +36,12 @@ struct HistoryScreen: View {
     @State private var chosen: PersistentIdentifier?
     /// Where a result's page grows out of its row, and returns into it.
     @Namespace private var zoom
-    #if os(macOS)
-    /// The width of the list beside the result.
+    /// The width of History, of the list beside the result in a wide window,
+    /// and the least width that the shown page needs: more while its evidence
+    /// stands beside it.
+    @State private var width: CGFloat = 0
     @State private var listWidth: CGFloat = 300
-    #endif
+    @State private var pageWidth: CGFloat = 0
 
     #if os(macOS)
     private let isNarrow = false
@@ -71,13 +73,23 @@ struct HistoryScreen: View {
                         }
                 }
             } else {
-                NavigationSplitView(columnVisibility: .constant(.all)) {
+                NavigationSplitView(columnVisibility: .constant(listGivesWay ? .detailOnly : .all)) {
                     list
                 } detail: {
                     page(chosen)
+                        .onPreferenceChange(LeastWidth.self) { least in
+                            withAnimation {
+                                pageWidth = least
+                            }
+                        }
                 }
                 // The list and the result each keep their own width.
                 .navigationSplitViewStyle(.balanced)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { width in
+                    self.width = width
+                }
                 #if os(macOS)
                 .keepsWindowWide(besideList: listWidth)
                 #endif
@@ -119,25 +131,27 @@ struct HistoryScreen: View {
             }
         }
         .navigationTitle(Text(Place.history.title))
-        // The list always stands beside the result in a wide window.
+        // In a wide window the list stands beside the result, and gives way
+        // only to the result's evidence.
         .toolbar(removing: .sidebarToggle)
         .toolbar {
             HistoryMenu()
         }
-        #if os(macOS)
-        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
-            listWidth = width
+            // A list that has given way keeps the width it had.
+            if width > 0 {
+                listWidth = width
+            }
         }
+        #if os(macOS)
+        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
         .onDeleteCommand {
             if let result = kept(chosen) {
                 delete(result)
             }
         }
-        #else
-        .listStyle(.insetGrouped)
         #endif
     }
 
@@ -149,6 +163,17 @@ struct HistoryScreen: View {
             ResultPage(result: result.result, connection: result.connection)
                 .id(result.persistentModelID)
         }
+    }
+
+    /// Whether the list gives way to the shown result: while its evidence is
+    /// open, in a window too narrow for the list beside the page and the
+    /// evidence, as an iPad's upright. The Mac's window grows instead.
+    private var listGivesWay: Bool {
+        #if os(macOS)
+        false
+        #else
+        width < listWidth + pageWidth
+        #endif
     }
 
     /// The choice of the list, in a wide window. A result stays chosen: a
@@ -235,15 +260,14 @@ private struct Day {
     let start: Date
     var results: [StoredResult]
 
-    /// The day as the system writes it: "Today", "Yesterday", then the date
-    /// with its weekday.
+    /// The day as the system writes it: "Today", "Yesterday", then the date.
     var title: String {
         Self.format.string(from: start)
     }
 
     private static let format: DateFormatter = {
         let format = DateFormatter()
-        format.dateStyle = .full
+        format.dateStyle = .long
         format.timeStyle = .none
         format.doesRelativeDateFormatting = true
         return format
@@ -339,7 +363,7 @@ extension View {
     /// the Mac's split view does not become a stack in a narrow window. What
     /// the result's page needs, it needs beside the list.
     fileprivate func keepsWindowWide(besideList listWidth: CGFloat) -> some View {
-        transformPreference(LeastWindowWidth.self) { width in
+        transformPreference(LeastWidth.self) { width in
             width = max(HistoryScreen.wideWidth, listWidth + width)
         }
     }
