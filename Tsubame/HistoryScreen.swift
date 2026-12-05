@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TsubameEngine
 
 /// History (spec 3.5 and 3.6, issues 71 and 90): the tests that were kept,
 /// each as a glance, and the way into one. A test that finished kept its
@@ -15,10 +16,12 @@ import SwiftUI
 /// the list and the page are a split view: the list stands at the leading
 /// side and the chosen test's page beside it, with a result's evidence as a
 /// third column when it is open, and a test is always chosen, the newest when
-/// History opens. Where the window is narrow, as on iPhone, they are a stack,
-/// and a test's page grows out of its row and closes back into it. A split view
-/// that collapses into a stack pushes its page without the system's zoom, so
-/// History holds the stack itself, as the Test screen does.
+/// History opens. Where the window is narrow, as on iPhone, a test's page
+/// opens out of its row as the card that rises from the Test screen
+/// (`ResultCard`, issue 89), and goes back onto the row. A row's numbers are
+/// smaller than the page's, so they don't travel: the card covers the row as
+/// it lifts, and the page arrives in it once it has grown, so that no number
+/// is on the screen twice.
 ///
 /// In the split view the list is the system's sidebar, and the system's
 /// sidebar button is always there. The list stands beside the page where the
@@ -50,8 +53,16 @@ struct HistoryScreen: View {
     /// the one chosen in the list, in a narrow one the one whose page is
     /// open.
     @State private var chosen: PersistentIdentifier?
-    /// Where a test's page grows out of its row, and returns into it.
-    @Namespace private var zoom
+    /// Where the window is narrow, the test whose page the card holds: the
+    /// open one, or the one whose page closed last, which the card goes back
+    /// onto.
+    @State private var carded: PersistentIdentifier?
+    /// The result of that test, read from the store once as the card opens:
+    /// the card is drawn at each moment of its movement, and a result holds
+    /// thousands of readings. Nil for a failed test.
+    @State private var cardedResult: TestResult?
+    /// The evidence open on the page of the card.
+    @State private var evidence = PageEvidence()
     /// Whether the split view shows the list: History's choice when the list
     /// starts or stops fitting, the person's with the sidebar button.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -90,14 +101,22 @@ struct HistoryScreen: View {
                         }
                 }
             } else if isNarrow {
-                NavigationStack(path: path) {
-                    list(tests)
-                        .navigationDestination(for: PersistentIdentifier.self) { id in
-                            page(listed(id, in: tests))
-                                #if !os(macOS)
-                                .navigationTransition(.zoom(sourceID: id, in: zoom))
-                                #endif
+                // The safe area of History, which the card's canvas ignores.
+                GeometryReader { place in
+                    NavigationStack {
+                        list(tests)
+                    }
+                    .recedes(behindCard: chosen != nil)
+                    .dims(behindCard: chosen != nil)
+                    .overlayPreferenceValue(RowPlaces.self) { rows in
+                        GeometryReader { canvas in
+                            card(for: listed(carded, in: tests), from: rows, canvas: canvas, insets: place.safeAreaInsets)
                         }
+                        // Under the bars at the top and the bottom, and beside the evidence
+                        // where it stands beside the page.
+                        .ignoresSafeArea(edges: .vertical)
+                    }
+                    .pageEvidence($evidence, of: chosen == nil ? nil : cardedResult)
                 }
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
@@ -132,6 +151,11 @@ struct HistoryScreen: View {
         .onChange(of: isNarrow) {
             let ids = tests.map(\.id)
             keepChoice(among: ids, after: ids)
+            // A test chosen beside the list stays open in the card.
+            if let test = listed(chosen, in: tests) {
+                carded = test.id
+                cardedResult = test.testResult
+            }
         }
         .task {
             // The task ends while another place is shown, and the day may
@@ -150,10 +174,7 @@ struct HistoryScreen: View {
             ForEach(Self.days(of: tests), id: \.start) { day in
                 Section {
                     ForEach(day.tests) { test in
-                        NavigationLink(value: test.id) {
-                            glance(test)
-                                .matchedTransitionSource(id: test.id, in: zoom)
-                        }
+                        row(test)
                         .swipeActions(edge: .trailing) {
                             deleteButton(test)
                         }
@@ -191,11 +212,109 @@ struct HistoryScreen: View {
         #endif
     }
 
+    /// A test's row: in a wide window a link that chooses it, in a narrow
+    /// one a button that opens its page as a card, which grows out of the
+    /// row and goes back onto it.
+    @ViewBuilder private func row(_ test: KeptTest) -> some View {
+        if isNarrow {
+            Button {
+                open(test)
+            } label: {
+                HStack(spacing: 8) {
+                    glance(test)
+                    Spacer(minLength: 0)
+                    // The system's sign of a row that opens a page.
+                    Image(systemName: "chevron.forward")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+                .anchorPreference(key: RowPlaces.self, value: .bounds) { [test.id: $0] }
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: test.id) {
+                glance(test)
+            }
+        }
+    }
+
     @ViewBuilder private func glance(_ test: KeptTest) -> some View {
         switch test {
         case .result(let result): ResultGlance(result: result)
         case .failure(let failure): FailureGlance(failure: failure)
         }
+    }
+
+    /// Opens a test's page out of its row, with nothing of an earlier page's
+    /// evidence.
+    private func open(_ test: KeptTest) {
+        evidence = PageEvidence()
+        if carded != test.id {
+            carded = test.id
+            cardedResult = test.testResult
+        }
+        chosen = test.id
+    }
+
+    /// Closes the page of the card, and its evidence with it.
+    private func closeCard() {
+        withAnimation(.smooth(duration: 0.3)) {
+            evidence.isShown = false
+        }
+        chosen = nil
+    }
+
+    /// The card of a narrow window, which holds the page of a test: open
+    /// while the test is chosen, and otherwise lying unseen on the test's
+    /// row, where it went back. With no row to go back onto, as when the
+    /// test was deleted, it goes back where it is.
+    @ViewBuilder private func card(for test: KeptTest?, from rows: [PersistentIdentifier: Anchor<CGRect>], canvas: GeometryProxy, insets: EdgeInsets) -> some View {
+        let isOpen = test != nil && chosen == test?.id
+        let row = test.flatMap { rows[$0.id] }.map { canvas[$0] } ?? CGRect(x: canvas.size.width / 2, y: canvas.size.height / 2, width: 0, height: 0)
+        ResultCard(
+            isOpen: isOpen,
+            rest: row.insetBy(dx: -Self.cardMargin, dy: -Self.cardMargin / 2),
+            restFrame: row,
+            canvas: canvas,
+            insets: insets,
+            title: Text(test?.date.testTitle ?? ""),
+            subtitle: test.map(\.subtitle) ?? Text(verbatim: ""),
+            result: cardedResult,
+            evidence: $evidence,
+            coversGlance: true,
+            close: closeCard
+        ) { space in
+            // The page's own column, in the middle of a wider window.
+            let width = min(Column.width, space.pageWidth.width)
+            Group {
+                switch test {
+                case .result(let stored):
+                    if let result = cardedResult {
+                        VStack(alignment: .leading, spacing: 0) {
+                            PageSpeeds(result: result, evidence: $evidence)
+                            PageSections(result: result, connection: stored.connection, evidence: $evidence)
+                                .padding(.top, ReadoutSizes.gap)
+                        }
+                    }
+                case .failure(let failure):
+                    FailureSections(failure: failure)
+                case nil:
+                    EmptyView()
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            .arrives(isOpen)
+            .frame(width: width, alignment: .leading)
+            .padding(.leading, space.pageWidth.midX - width / 2 - space.frame.minX)
+            .padding(.top, space.pageTop - space.frame.minY)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // The card takes touches while it is open; going back, a tap on a
+        // row reaches the list at once.
+        .allowsHitTesting(isOpen)
+        .accessibilityHidden(!isOpen)
     }
 
     /// The page of a test that is kept. Each test has a page of its own, so
@@ -256,15 +375,6 @@ struct HistoryScreen: View {
         }
     }
 
-    /// The stack of a narrow window: the list, and the page of the chosen test
-    /// over it.
-    private var path: Binding<[PersistentIdentifier]> {
-        Binding {
-            chosen.map { [$0] } ?? []
-        } set: { ids in
-            chosen = ids.last
-        }
-    }
 
     /// The tests the list shows, newest first: the results, and the failed
     /// tests while they are shown.
@@ -342,6 +452,35 @@ extension HistoryScreen {
     /// tests: Show Failed Tests in History's menu, on until the user turns it
     /// off.
     static let showsFailuresKey = "showsFailedTests"
+
+    /// The room the card leaves around a row while it lies on it.
+    private static let cardMargin: CGFloat = 12
+}
+
+extension KeptTest {
+    /// The result of a test that finished, or nil for a failed test.
+    fileprivate var testResult: TestResult? {
+        if case .result(let result) = self { result.result } else { nil }
+    }
+
+    /// The server and the kind of connection of the test, below the title of
+    /// its page.
+    fileprivate var subtitle: Text {
+        switch self {
+        case .result(let result): .testSubtitle(result.server, result.connection)
+        case .failure(let failure): .testSubtitle(failure.server, failure.connection)
+        }
+    }
+}
+
+/// Where the rows of a narrow window's list lie, for the card that grows out
+/// of one of them.
+private struct RowPlaces: PreferenceKey {
+    static let defaultValue: [PersistentIdentifier: Anchor<CGRect>] = [:]
+
+    static func reduce(value: inout [PersistentIdentifier: Anchor<CGRect>], nextValue: () -> [PersistentIdentifier: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
+    }
 }
 
 /// The tests of one day.

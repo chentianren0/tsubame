@@ -140,6 +140,9 @@ nonisolated struct ReadoutSizes {
 
     /// The space between the label and the number below it.
     static let labelGap: CGFloat = 0
+    /// The space between the instrument's two readouts, and between them and
+    /// what follows, at its first size: on a result's page too.
+    static let gap: CGFloat = 32
     /// The height of a line of the number's font, as a share of its size.
     static let numberLineHeight: CGFloat = 1.2
 
@@ -162,7 +165,8 @@ nonisolated struct ReadoutSizes {
 /// A readout of the instrument (issue 61): a direction's label, its speed,
 /// the line of its speed over time and, after a test, its other main number.
 /// It is the same view in every state of the screen: a state changes its
-/// emphasis and its content.
+/// emphasis and its content. After a test the same two readouts lead the
+/// result's page (issue 89), where each opens its speed's evidence.
 struct Readout: View, Animatable {
     let direction: TestDirection
     /// The size the readout has, or is moving to.
@@ -184,8 +188,13 @@ struct Readout: View, Animatable {
     let glints: Date?
     /// The direction's other main number, after a test.
     let caption: Measured?
-    /// Opens the result's page, once there is a result, or nil.
-    let opens: (() -> Void)?
+    /// What a tap on the readout opens, or nil while it opens nothing.
+    let opening: ReadoutOpening?
+    /// Whether the evidence of the readout's speed is open beside its page.
+    let isChosen: Bool
+    /// Whether the caption shows: not while the result's page, which shows
+    /// the caption's number in its own place, is open.
+    let showsCaption: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -198,7 +207,9 @@ struct Readout: View, Animatable {
         clock: Date?,
         glints: Date?,
         caption: Measured?,
-        opens: (() -> Void)? = nil
+        opening: ReadoutOpening? = nil,
+        isChosen: Bool = false,
+        showsCaption: Bool = true
     ) {
         self.direction = direction
         self.emphasis = emphasis
@@ -209,7 +220,26 @@ struct Readout: View, Animatable {
         self.clock = clock
         self.glints = glints
         self.caption = caption
-        self.opens = opens
+        self.opening = opening
+        self.isChosen = isChosen
+        self.showsCaption = showsCaption
+    }
+
+    /// A readout at rest after a test, with the direction's speed and its
+    /// line from the result.
+    init(result: TestResult, direction: TestDirection, scale: CGFloat, caption: Measured?, opening: ReadoutOpening?, isChosen: Bool = false) {
+        self.init(
+            direction: direction,
+            emphasis: .middle,
+            scale: scale,
+            speed: result.metrics[direction.speed]?.value,
+            record: SpeedRecord(result.metrics[direction.speed], ended: result.duration),
+            clock: nil,
+            glints: nil,
+            caption: caption,
+            opening: opening,
+            isChosen: isChosen
+        )
     }
 
     var animatableData: Double {
@@ -222,29 +252,37 @@ struct Readout: View, Animatable {
         // two sizes: its parts are replaced, not moved. The readout itself
         // stays, and VoiceOver's place with it.
         let sizes = ReadoutSizes(emphasis: reduceMotion ? emphasis.rawValue : position, scale: scale)
-        ZStack(alignment: .topLeading) {
-            ReadoutLayout(sizes: sizes) {
-                ReadoutLabel(direction: direction, hasData: speed != nil || clock != nil, growth: sizes.growth)
-                SpeedNumber(value: speed, sizes: sizes)
-                SpeedLine(record: record, clock: clock, glints: glints, color: direction.color, growth: sizes.growth)
-                    .opacity(sizes.drop)
-                ReadoutCaption(caption: caption, growth: sizes.growth)
-                    .opacity(sizes.captionShare)
+        Button {
+            opening?.action()
+        } label: {
+            ZStack(alignment: .topLeading) {
+                ReadoutLayout(sizes: sizes) {
+                    ReadoutLabel(direction: direction, hasData: speed != nil || clock != nil, opens: opening?.isMarked ?? false, growth: sizes.growth)
+                    SpeedNumber(value: speed, sizes: sizes)
+                    SpeedLine(record: record, clock: clock, glints: glints, color: direction.color, growth: sizes.growth)
+                        .opacity(sizes.drop)
+                    ReadoutCaption(caption: caption, growth: sizes.growth)
+                        .opacity(sizes.captionShare)
+                        .glancePart(shown: showsCaption)
+                }
+                .id(reduceMotion ? emphasis : .middle)
+                .transition(.opacity)
             }
-            .id(reduceMotion ? emphasis : .middle)
-            .transition(.opacity)
+            .contentShape(.rect)
         }
+        .buttonStyle(ReadoutButtonStyle(isChosen: isChosen))
+        .disabled(opening == nil)
         // To VoiceOver the readout is one element: a button while it opens
-        // the result, which a press opens, as a tap does; otherwise its
-        // label and its value. Only what VoiceOver reads changes with it,
-        // not the readout, which keeps its movement.
+        // something, which a press opens, as a tap does; otherwise its label
+        // and its value. Only what VoiceOver reads changes with it, not the
+        // readout, which keeps its movement.
         .accessibilityRepresentation {
-            if let opens {
-                Button(action: opens) {
+            if let opening {
+                Button(action: opening.action) {
                     Text(direction.title)
                 }
                 .accessibilityValue(accessibilityValue)
-                .accessibilityHint(Self.opensHint)
+                .accessibilityHint(opening.hint)
             } else {
                 Text(direction.title)
                     .accessibilityValue(accessibilityValue)
@@ -264,9 +302,20 @@ struct Readout: View, Animatable {
     private var accessibilityValue: Text {
         guard let speed else { return Text(verbatim: "") }
         let spoken = direction.speed.spokenText(speed)
-        guard let caption else { return spoken }
+        guard let caption, showsCaption else { return spoken }
         return Text("\(spoken), \(caption.spokenText)", comment: "What VoiceOver reads as the value of a readout on the Test screen after a test: the speed, then the direction's other number with its name, such as 412.3 megabits per second, Responsiveness 1,250 round trips per minute.")
     }
+}
+
+/// What a tap on a readout opens: the result's page, from the instrument
+/// after a test, or the evidence of its speed, on the page.
+struct ReadoutOpening {
+    let action: () -> Void
+    /// What VoiceOver says the readout opens.
+    let hint: Text
+    /// Whether the label ends with a chevron, as each number on a result's
+    /// page does.
+    var isMarked = false
 }
 
 /// The label of a readout: the direction's arrow and name, or the name of a
@@ -303,12 +352,17 @@ struct ReadoutLabel: View {
                     .foregroundStyle(hasData ? AnyShapeStyle(direction.color) : AnyShapeStyle(.tertiary))
             }
             Text(title)
-            if opens {
-                Image(systemName: "chevron.forward")
-                    .fontWeight(.semibold)
-                    .imageScale(.small)
-                    .foregroundStyle(.tertiary)
-            }
+            // Always there, so that a readout of the instrument shows it and
+            // hides it in place, with the rest of the result's page, also
+            // while the page moves.
+            Image(systemName: "chevron.forward")
+                .fontWeight(.semibold)
+                .imageScale(.small)
+                .foregroundStyle(.tertiary)
+                .animation(CardPace.page(arriving: opens)) { chevron in
+                    chevron.opacity(opens ? 1 : 0)
+                }
+                .accessibilityHidden(true)
         }
         .font(.subheadline.weight(.medium).scaled(by: growth))
         .foregroundStyle(.secondary)
@@ -460,8 +514,8 @@ extension Transition where Self == Arriving {
 /// caption. In a row the number trails on the label's baseline. From the
 /// middle size on it leads on its own line, with the line and the caption
 /// below it. Every part lies within the readout, so that a container that
-/// draws only what lies within it, as the source of the zoom into a result's
-/// page does, shows the readout whole.
+/// draws only what lies within it, as the card of a result's page does at
+/// rest, shows the readout whole.
 private struct ReadoutLayout: Layout {
     let sizes: ReadoutSizes
 

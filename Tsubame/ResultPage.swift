@@ -1,37 +1,183 @@
 import SwiftUI
 import TsubameEngine
 
-/// The full result of a test (issue 68): every main number with the line of
-/// its readings, then the server, the connection, the duration and the data
-/// used. It speaks the instrument's language: a number leads, with its unit
-/// small beside it, a label names it, and the line of its readings lies under
-/// it.
+/// The full result of a test (issues 68 and 89): both speeds first, as the
+/// Test screen shows them, then under a heading each the download's other
+/// numbers, the upload's and the idle numbers, and last what the test was:
+/// the server, the connection, the duration and the data used. It speaks the
+/// instrument's language: a number leads, with its unit small beside it, a
+/// label names it, and the line of its readings lies under it.
 ///
-/// Each number opens its evidence in the system's inspector, beside the page:
-/// a trailing column in a wide window, a sheet where the window is narrow.
-/// Choosing another number changes what the inspector shows, so the reader
+/// The page is the same wherever it is shown, made of the same two parts:
+/// `PageSpeeds`, the instrument's two readouts at its middle size, and
+/// `PageSections`, the rest. After a test it opens out of the Test screen's
+/// instrument as a card (`ResultCard`), whose two speeds are the instrument's
+/// own readouts. In History it opens out of a result's row as the same card
+/// where the window is narrow, and stands beside the list where the window is
+/// wide: there it is this view, with a title and a scroll view of its own.
+///
+/// Each number opens its evidence (`PageEvidence`): in the system's inspector
+/// beside the page where the window is wide, in a sheet where it is narrow.
+/// Choosing another number changes what the evidence shows, so the reader
 /// never goes back and forth. A number chosen while the evidence shows a page
 /// of readings brings back that number's evidence.
 ///
-/// The page shows one result and knows nothing of where it comes from: the
-/// Test screen after a test, and History, where it is the detail of a split
-/// view and its inspector the third column. What the page keeps, the chosen
-/// number and the open readings, belongs to its result, so a host that shows
-/// another result gives it a page of its own, with an identity of its own.
+/// The page shows one result and knows nothing of where it comes from. What
+/// it keeps, the chosen number and the open readings, belongs to its result,
+/// so a host that shows another result gives it a page of its own, with an
+/// identity of its own.
 struct ResultPage: View {
     let result: TestResult
     /// The kind of connection the test ran on, or nil when it was none of
     /// the three.
     let connection: ConnectionKind?
 
-    /// The number whose evidence the inspector shows, or last showed.
-    @State private var chosen: Metric?
-    @State private var showsEvidence = false
+    @State private var evidence = PageEvidence()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                #if os(macOS)
+                PageTitle(date: result.date, subtitle: .testSubtitle(result.server, connection))
+                    .padding(.bottom, PageTitle.gap)
+                #endif
+                PageSpeeds(result: result, evidence: $evidence)
+                PageSections(result: result, connection: connection, evidence: $evidence)
+                    .padding(.top, ReadoutSizes.gap)
+            }
+            .pageColumn()
+        }
+        .navigationTitle(Text(result.date.testTitle))
+        .navigationSubtitle(Text.testSubtitle(result.server, connection))
+        #if !os(macOS)
+        // Inline, with its subtitle: a date and a time are too long for a
+        // large title.
+        .toolbarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem {
+                InspectorButton(evidence: $evidence, result: result)
+            }
+        }
+        .pageEvidence($evidence, of: result)
+        // The page is read: it follows the text size up to the third
+        // accessibility size (spec 3.6). The speeds keep the instrument's.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    /// The space between the groups of numbers, and above the test's facts:
+    /// on a failed test's page too.
+    static let sectionGap: CGFloat = 36
+    /// The least width of the page, beside the inspector too: that of the
+    /// Mac's main window at its narrowest.
+    static let leastWidth: CGFloat = 340
+}
+
+extension View {
+    /// Lays out a page of a test in its column: the instrument's column in a
+    /// narrow window, and one in the middle of a wide one.
+    func pageColumn() -> some View {
+        padding(.horizontal, Column.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .frame(maxWidth: Column.width + 2 * Column.margin, alignment: .leading)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - The evidence
+
+/// The evidence that the reader has open on a result's page (issues 68 and
+/// 83): the number whose evidence shows, or showed last, whether it shows,
+/// and the series whose readings are open over it. Each page has its own: a
+/// page that opens begins with none.
+struct PageEvidence: Equatable {
+    /// The number whose evidence shows, or showed last.
+    var chosen: Metric?
+    var isShown = false
     /// The series whose readings the evidence shows on their own page, or
     /// nil for the chosen number's evidence.
-    @State private var openReadings: Metric?
-    /// Where the evidence's sheet begins in the window, where it is a sheet.
-    @State private var sheetTop: CGFloat = .infinity
+    var readings: Metric?
+    /// Where the evidence's sheet begins in the window, where it is a sheet,
+    /// so that the page keeps the chosen number above it.
+    var sheetTop: CGFloat = .infinity
+
+    /// The number whose readout shows that its evidence is open.
+    var shownChoice: Metric? {
+        isShown ? chosen : nil
+    }
+}
+
+extension Binding where Value == PageEvidence {
+    /// Shows a number's evidence, at its beginning.
+    @MainActor func choose(_ metric: Metric) {
+        withAnimation(.smooth(duration: 0.3)) {
+            wrappedValue.chosen = metric
+            wrappedValue.isShown = true
+            wrappedValue.readings = nil
+        }
+    }
+}
+
+extension TestResult {
+    /// The number the evidence shows when the reader opens it without
+    /// choosing one: the first on the page.
+    var firstMetric: Metric {
+        MetricGroup.allCases.lazy.flatMap { self.mainMetrics(of: $0) }.first ?? .downloadSpeed
+    }
+}
+
+/// The toolbar's button that shows or hides the evidence beside a page, where
+/// the window is wide. Where it is narrow the evidence is a sheet, which a
+/// number opens and which closes itself.
+struct InspectorButton: View {
+    @Binding var evidence: PageEvidence
+    let result: TestResult
+
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    var body: some View {
+        if !isSheet {
+            Button {
+                if evidence.chosen == nil {
+                    evidence.chosen = result.firstMetric
+                }
+                evidence.isShown.toggle()
+            } label: {
+                Label {
+                    Text("Inspector", comment: "The toolbar button on a result's page, where the window is wide, that shows or hides the inspector beside the page: the evidence behind the chosen number.")
+                } icon: {
+                    Image(systemName: "sidebar.trailing")
+                }
+            }
+        }
+    }
+
+    private var isSheet: Bool {
+        #if os(macOS)
+        false
+        #else
+        sizeClass == .compact
+        #endif
+    }
+}
+
+extension View {
+    /// Presents the evidence of a result's page: the system's inspector beside
+    /// the page where the window is wide, a sheet over it where it is narrow.
+    /// A card presents it from its host, outside the card, so that the card
+    /// can go at any moment while its evidence closes.
+    func pageEvidence(_ evidence: Binding<PageEvidence>, of result: TestResult?) -> some View {
+        modifier(EvidencePresentation(evidence: evidence, result: result))
+    }
+}
+
+private struct EvidencePresentation: ViewModifier {
+    @Binding var evidence: PageEvidence
+    let result: TestResult?
+
     /// Whether the host has room beside the page for the evidence as a
     /// column. A host that takes the room away closes the evidence.
     @Environment(\.roomForEvidence) private var roomForEvidence
@@ -43,160 +189,69 @@ struct ResultPage: View {
     private var isSheet: Bool { sizeClass == .compact }
     #endif
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Self.sectionGap) {
-                #if os(macOS)
-                PageTitle(date: result.date, subtitle: subtitle)
-                #endif
-                ForEach(MetricGroup.allCases, id: \.self) { group in
-                    let metrics = result.mainMetrics(of: group)
-                    if !metrics.isEmpty {
-                        GroupNumbers(group: group, metrics: metrics, result: result, chosen: shownChoice, choose: choose)
+    func body(content: Content) -> some View {
+        content
+            .inspector(isPresented: shows(asSheet: false)) {
+                shown
+                    .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 440)
+            }
+            // While the evidence stands beside the page, the page needs room
+            // for both: the Mac's window grows to it, and History's list
+            // gives way to it in a window too narrow for all three. The
+            // system's inspector would take its column from the page instead.
+            .preference(key: LeastWidth.self, value: evidence.isShown && !isSheet ? ResultPage.leastWidth + Self.inspectorWidth : 0)
+            #if !os(macOS)
+            // Where the window is narrow the system's inspector is a sheet.
+            // The page presents that sheet itself: in iOS 27.3 an inspector's
+            // sheet that the reader swipes away never comes back.
+            .sheet(isPresented: shows(asSheet: true)) {
+                shown
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationContentInteraction(.scrolls)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .global).minY
+                    } action: { top in
+                        evidence.sheetTop = top
                     }
-                }
-                TestFacts(server: result.server, connection: connection, duration: result.duration, dataUsed: result.dataUsed, note: http2Note)
+                    // A sheet that has closed covers nothing. Each opening
+                    // then makes room below the page once the sheet is laid
+                    // out, and the chosen number is scrolled into that room,
+                    // as on the first opening.
+                    .onDisappear {
+                        evidence.sheetTop = .infinity
+                    }
             }
-            .padding(.horizontal, Column.margin)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
-            .frame(maxWidth: Column.width + 2 * Column.margin, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .modifier(SheetClearance(choice: isSheet ? shownChoice : nil, sheetTop: sheetTop))
-        #if !os(macOS)
-        // At the sheet's half height, a swipe from the screen's edge starts
-        // here, beside the sheet.
-        .swipeBackFromReadings(isActive: isSheet && showsEvidence && openReadings != nil) {
-            withAnimation(Evidence.slide) {
-                openReadings = nil
-            }
-        }
-        #endif
-        .navigationTitle(Text(result.date.testTitle))
-        .navigationSubtitle(subtitle)
-        #if !os(macOS)
-        // Inline, with its subtitle: a date and a time are too long for a
-        // large title.
-        .toolbarTitleDisplayMode(.inline)
-        #endif
-        .inspector(isPresented: shows(asSheet: false)) {
-            evidence
-                .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 440)
-        }
-        // While the evidence stands beside the page, the page needs room for
-        // both: the Mac's window grows to it, and History's list gives way to
-        // it in a window too narrow for all three. The system's inspector
-        // would take its column from the page instead.
-        .preference(key: LeastWidth.self, value: showsEvidence && !isSheet ? Self.leastWidth + Self.inspectorWidth : 0)
-        #if !os(macOS)
-        // Where the window is narrow the system's inspector is a sheet. The
-        // page presents that sheet itself: in iOS 27.3 an inspector's sheet
-        // that the reader swipes away never comes back.
-        .sheet(isPresented: shows(asSheet: true)) {
-            evidence
-                .presentationDetents([.medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                .presentationContentInteraction(.scrolls)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.frame(in: .global).minY
-                } action: { top in
-                    sheetTop = top
-                }
-                // A sheet that has closed covers nothing. Each opening then
-                // makes room below the page once the sheet is laid out, and
-                // the chosen number is scrolled into that room, as on the
-                // first opening.
-                .onDisappear {
-                    sheetTop = .infinity
-                }
-        }
-        #endif
-        .toolbar {
-            if !isSheet {
-                ToolbarItem {
-                    Button {
-                        if chosen == nil {
-                            chosen = firstMetric
-                        }
-                        showsEvidence.toggle()
-                    } label: {
-                        Label {
-                            Text("Inspector", comment: "The toolbar button on a result's page, where the window is wide, that shows or hides the inspector beside the page: the evidence behind the chosen number.")
-                        } icon: {
-                            Image(systemName: "sidebar.trailing")
-                        }
+            #endif
+            .onChange(of: roomForEvidence) { _, hasRoom in
+                if !hasRoom && !isSheet {
+                    withAnimation(.smooth(duration: 0.3)) {
+                        evidence.isShown = false
                     }
                 }
             }
+    }
+
+    /// The evidence, built only while it shows: its charts can hold a
+    /// thousand readings.
+    @ViewBuilder private var shown: some View {
+        if evidence.isShown, let result {
+            Evidence(metric: evidence.chosen ?? result.firstMetric, result: result, openReadings: $evidence.readings, close: isSheet ? { evidence.isShown = false } : nil)
         }
-        .onChange(of: roomForEvidence) { _, hasRoom in
-            if !hasRoom && !isSheet {
-                withAnimation(.smooth(duration: 0.3)) {
-                    showsEvidence = false
-                }
-            }
-        }
-        // The page is read: it follows the text size up to the third
-        // accessibility size (spec 3.6). The speeds keep their size.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-    }
-
-    /// The server and the kind of connection, below the title.
-    private var subtitle: Text {
-        .testSubtitle(result.server, connection)
-    }
-
-    /// The sentence below the facts of a classic result from a server in
-    /// Apple's format, or nil. The test knows only that the connection did
-    /// not use HTTP/2: Apple's servers offer it, and something on the way,
-    /// such as a proxy, may have ended the connection on HTTP/1.1.
-    private var http2Note: Text? {
-        guard result.isClassicInPlaceOfResponsiveness else { return nil }
-        return Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
-    }
-
-    private var evidence: some View {
-        Evidence(metric: chosen ?? firstMetric, result: result, openReadings: $openReadings, close: isSheet ? { showsEvidence = false } : nil)
     }
 
     /// Whether the evidence shows in one of its two forms: a column beside
     /// the page where the window is wide, a sheet where it is narrow.
     private func shows(asSheet: Bool) -> Binding<Bool> {
         Binding {
-            showsEvidence && isSheet == asSheet
+            evidence.isShown && result != nil && isSheet == asSheet
         } set: { isShown in
-            showsEvidence = isShown
+            evidence.isShown = isShown
         }
     }
 
-    /// The number whose readout shows that its evidence is open.
-    private var shownChoice: Metric? {
-        showsEvidence ? chosen : nil
-    }
-
-    /// The number the inspector shows when the reader opens it without
-    /// choosing one: the first on the page.
-    private var firstMetric: Metric {
-        MetricGroup.allCases.lazy.flatMap { result.mainMetrics(of: $0) }.first ?? .downloadSpeed
-    }
-
-    private func choose(_ metric: Metric) {
-        withAnimation(.smooth(duration: 0.3)) {
-            chosen = metric
-            showsEvidence = true
-            openReadings = nil
-        }
-    }
-
-    /// The space between the groups of numbers, and above the test's facts:
-    /// on a failed test's page too.
-    static let sectionGap: CGFloat = 36
     /// The width of the inspector beside the page, where it is a column.
     private static let inspectorWidth: CGFloat = 340
-    /// The least width of the page, beside the inspector too: that of the
-    /// Mac's main window at its narrowest.
-    static let leastWidth: CGFloat = 340
 }
 
 extension EnvironmentValues {
@@ -300,64 +355,6 @@ private struct WindowReader: NSViewRepresentable {
 }
 #endif
 
-/// Keeps the chosen number of a page in sight above the evidence's sheet,
-/// which covers the lower part of the page. What the sheet covers is the
-/// page's safe area, so that every number can be scrolled above the sheet,
-/// and the system scrolls a chosen number that the sheet would hide, or that
-/// is under the page's bar, as little as it takes to show it whole.
-private struct SheetClearance: ViewModifier {
-    /// The chosen number, while the evidence is a sheet; nil otherwise.
-    let choice: Metric?
-    /// Where the sheet begins in the window.
-    let sheetTop: CGFloat
-
-    /// Where the page's visible part ends in the window, above the tab bar.
-    @State private var pageBottom: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        ScrollViewReader { reader in
-            content
-                .safeAreaPadding(.bottom, covered)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.frame(in: .global).maxY
-                } action: { bottom in
-                    pageBottom = bottom
-                }
-                // The number is scrolled once the scroll view has the room
-                // that the sheet covers, and when another is chosen. Asked
-                // before the scroll view has that room, the system finds
-                // the number in sight and does not scroll.
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentInsets.bottom
-                } action: { _, _ in
-                    reveal(with: reader)
-                }
-                .onChange(of: choice) {
-                    reveal(with: reader)
-                }
-        }
-    }
-
-    /// Scrolls the chosen number into sight, if the sheet or the bar hides
-    /// any of it.
-    private func reveal(with reader: ScrollViewProxy) {
-        guard let choice else { return }
-        withAnimation(.smooth(duration: 0.35)) {
-            reader.scrollTo(choice)
-        }
-    }
-
-    /// How much of the page's visible part the sheet covers, with the space
-    /// that a chosen number keeps from the sheet.
-    private var covered: CGFloat {
-        guard choice != nil, sheetTop < pageBottom else { return 0 }
-        return pageBottom - sheetTop + Self.air
-    }
-
-    /// The space a chosen number keeps from the sheet.
-    private static let air: CGFloat = 16
-}
-
 extension TestResult {
     /// The main numbers of a group that the result holds, in the engine's
     /// order: those a test measured, whether or not they have a value. A
@@ -397,11 +394,10 @@ extension Date {
     }
 }
 
-#if os(macOS)
-/// The title of a test's page on the Mac, whose window shows its tabs in the
-/// toolbar and no title, so the page shows its own: the date and the time of
-/// the test, and below them the server and the kind of connection, which
-/// iPhone and iPad show in the page's bar.
+/// The title of a test's page, where the page shows its own: on the Mac,
+/// whose window shows its tabs in the toolbar and no title. The date and the
+/// time of the test, and below them the server and the kind of connection,
+/// which iPhone and iPad show in the page's bar.
 struct PageTitle: View {
     let date: Date
     let subtitle: Text
@@ -414,43 +410,110 @@ struct PageTitle: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        .padding(.bottom, -12)
     }
+
+    /// The space between the title and what follows it.
+    static let gap: CGFloat = 24
 }
-#endif
 
 // MARK: - The numbers
 
-/// The numbers of one group. A direction is led by its speed at the
-/// instrument's middle size, with its other numbers smaller below it. The
-/// idle numbers are smaller readouts under a heading, in the neutral colour.
+/// The two speeds that lead a result's page, as the Test screen shows them:
+/// the instrument's two readouts at its middle size, Download above Upload,
+/// at the instrument's distance. Below each line is the place of the
+/// instrument's caption, empty: the direction's other number is in its
+/// section. Each speed opens its evidence. The instrument's numbers keep
+/// their size, and its labels stop growing at the largest standard size, as
+/// on the Test screen.
+struct PageSpeeds: View {
+    let result: TestResult
+    @Binding var evidence: PageEvidence
+
+    var body: some View {
+        VStack(spacing: ReadoutSizes.gap) {
+            ForEach([TestDirection.download, .upload], id: \.self) { direction in
+                Readout(
+                    result: result,
+                    direction: direction,
+                    scale: 1,
+                    caption: nil,
+                    opening: ReadoutOpening(page: direction.speed, evidence: $evidence),
+                    isChosen: evidence.shownChoice == direction.speed
+                )
+                // Where the page scrolls a chosen number into sight.
+                .id(direction.speed)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+extension ReadoutOpening {
+    /// A speed on a result's page, which opens its evidence.
+    @MainActor init(page speed: Metric, evidence: Binding<PageEvidence>) {
+        self.init(action: { evidence.choose(speed) }, hint: PageReadout.hint, isMarked: true)
+    }
+}
+
+/// The page below its two speeds: under a heading each, the download's other
+/// numbers, the upload's and the idle numbers, in the order of their
+/// importance, then what the test was. After Apple's test a direction has its
+/// responsiveness, after a classic test its loaded ping; the idle numbers are
+/// the idle delay, or the ping and the jitter.
+struct PageSections: View {
+    let result: TestResult
+    let connection: ConnectionKind?
+    @Binding var evidence: PageEvidence
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ResultPage.sectionGap) {
+            ForEach(MetricGroup.allCases, id: \.self) { group in
+                let metrics = result.mainMetrics(of: group).filter { !$0.isSpeed }
+                if !metrics.isEmpty {
+                    GroupNumbers(group: group, metrics: metrics, result: result, evidence: $evidence)
+                }
+            }
+            TestFacts(server: result.server, connection: connection, duration: result.duration, dataUsed: result.dataUsed, note: http2Note)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The sentence below the facts of a classic result from a server in
+    /// Apple's format, or nil. The test knows only that the connection did
+    /// not use HTTP/2: Apple's servers offer it, and something on the way,
+    /// such as a proxy, may have ended the connection on HTTP/1.1.
+    private var http2Note: Text? {
+        guard result.isClassicInPlaceOfResponsiveness else { return nil }
+        return Text("The connection to the server did not use HTTP/2, so responsiveness was not measured.", comment: "Below the facts of a classic result from Apple's servers or a server in Apple's format: the Responsiveness test needs HTTP/2, and the connection did not use it, because of the server or of something between the device and the server.")
+    }
+}
+
+/// The numbers of one group under its heading: smaller readouts, in the
+/// direction's colour or, for the idle numbers, in the neutral one.
 private struct GroupNumbers: View {
     let group: MetricGroup
     let metrics: [Metric]
     let result: TestResult
-    let chosen: Metric?
-    let choose: (Metric) -> Void
+    @Binding var evidence: PageEvidence
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if group.direction == nil {
-                Text(group.title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, -8)
-            }
+            Text(group.title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, -8)
             ForEach(metrics, id: \.self) { metric in
                 PageReadout(
                     metric: metric,
                     measured: result.metrics[metric],
-                    leads: metric.isSpeed,
                     line: line(of: metric),
-                    isChosen: chosen == metric
+                    isChosen: evidence.shownChoice == metric
                 ) {
-                    choose(metric)
+                    $evidence.choose(metric)
                 }
                 // Where the page scrolls a chosen number into sight.
                 .id(metric)
@@ -458,50 +521,44 @@ private struct GroupNumbers: View {
         }
     }
 
-    /// What the line of a number draws, or nil for none. A speed rises from
-    /// zero over the time of its direction; a ping's many timings span their
-    /// own time. A responsiveness has a handful of readings, one each second
-    /// from the second its direction's speed became stable: on the page they
-    /// would be a stub of a line, so they are in its evidence only.
+    /// What the line of a number draws, or nil for none: a ping's many
+    /// timings span their own time. A responsiveness has a handful of
+    /// readings, one each second from the second its direction's speed
+    /// became stable: on the page they would be a stub of a line, so they are
+    /// in its evidence only.
     private func line(of metric: Metric) -> SpeedRecord? {
-        if metric.isSpeed {
-            return SpeedRecord(result.metrics[metric], ended: result.duration)
-        }
         guard !metric.isResponsiveness, let readings = result.metrics[metric]?.readings, !readings.isEmpty else { return nil }
         return SpeedRecord(readings)
     }
 }
 
-/// One number on the page, in the instrument's language: its label, its
-/// number with its unit, and under them the line of its readings. A speed
-/// leads its direction at the instrument's middle size; the other numbers are
-/// smaller. It is a button that opens the number's evidence, with a chevron
-/// at the end of its label.
+/// One of the smaller numbers on the page, in the instrument's language: its
+/// label, its number with its unit, and under them the line of its readings
+/// where it has one. It is a button that opens the number's evidence, with a
+/// chevron at the end of its label.
 private struct PageReadout: View {
     let metric: Metric
     let measured: MetricResult?
-    /// Whether the number leads its direction: a speed.
-    let leads: Bool
     let line: SpeedRecord?
-    /// Whether the inspector shows the number's evidence.
+    /// Whether the evidence shows the number.
     let isChosen: Bool
     let choose: () -> Void
 
-    /// The sizes of a smaller readout's number and unit, which follow the
-    /// text size: the page is read. A speed keeps the instrument's size.
-    @ScaledMetric(relativeTo: .title) private var smallNumber: CGFloat = 28
-    @ScaledMetric(relativeTo: .subheadline) private var smallUnit: CGFloat = 15
+    /// The sizes of the number and its unit, which follow the text size: the
+    /// page is read.
+    @ScaledMetric(relativeTo: .title) private var numberSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .subheadline) private var unitSize: CGFloat = 15
 
     var body: some View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 0) {
-                label
+                ReadoutLabel(metric.name, opens: true)
                 number
-                    .padding(.top, leads ? ReadoutSizes.labelGap : 1)
+                    .padding(.top, 1)
                 if let line {
-                    SpeedLine(record: line, clock: nil, glints: nil, color: metric.color, growth: leads ? 1 : 0.8, risesFromZero: metric.isSpeed)
-                        .frame(height: leads ? Self.speed.line : Self.smallLine)
-                        .padding(.top, leads ? Self.speed.lineGap : 4)
+                    SpeedLine(record: line, clock: nil, glints: nil, color: metric.color, growth: 0.8, risesFromZero: false)
+                        .frame(height: Self.lineHeight)
+                        .padding(.top, 4)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -513,31 +570,27 @@ private struct PageReadout: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, choose)
-        .accessibilityLabel(Text(leads ? metric.group.title : metric.name))
+        .accessibilityLabel(Text(metric.name))
         .accessibilityValue(spokenValue)
-        .accessibilityHint(Text("Shows the readings behind this number.", comment: "What VoiceOver says of a number on a result's page: choosing it shows its evidence beside the page."))
+        .accessibilityHint(Self.hint)
     }
 
-    @ViewBuilder private var label: some View {
-        if leads, let direction = metric.group.direction {
-            ReadoutLabel(direction: direction, opens: true)
-        } else {
-            ReadoutLabel(metric.name, opens: true)
-        }
+    /// What VoiceOver says of a number on the page.
+    static var hint: Text {
+        Text("Shows the readings behind this number.", comment: "What VoiceOver says of a number on a result's page: choosing it shows its evidence beside the page.")
     }
 
     /// The number with its unit and, for a responsiveness, the time of one
     /// round trip beside it.
     private var number: some View {
-        let font = Font.readoutNumber(size: leads ? Self.speed.number : smallNumber, weight: Self.speed.weight)
+        let font = Font.readoutNumber(size: numberSize, weight: 0.3)
         let value: Text = measured?.value.map { metric.text($0, numberFont: font) } ?? .noValue
         return Text.dotted(value, metric.roundTripText(measured?.value))
-            .font(.readoutUnit(size: leads ? Self.speed.unit : smallUnit))
+            .font(.readoutUnit(size: unitSize))
             .foregroundStyle(.secondary)
-            .lineLimit(leads ? 1 : 2)
-            .minimumScaleFactor(leads ? 0.5 : 1)
+            .lineLimit(2)
             // A number without a value keeps the height of one with a value.
-            .frame(minHeight: (leads ? Self.speed.number : smallNumber) * ReadoutSizes.numberLineHeight, alignment: .bottomLeading)
+            .frame(minHeight: numberSize * ReadoutSizes.numberLineHeight, alignment: .bottomLeading)
     }
 
     private var spokenValue: Text {
@@ -546,13 +599,11 @@ private struct PageReadout: View {
         return Text("\(value), \(roundTrip) per round trip", comment: "What VoiceOver reads as the value of a responsiveness on a result's page: the responsiveness, then the time of one round trip, such as 1,153 round trips per minute, 52.0 milliseconds per round trip.")
     }
 
-    /// A speed's sizes: the instrument's middle size, at rest.
-    private static let speed = ReadoutSizes(emphasis: Emphasis.middle.rawValue, scale: 1)
-    private static let smallLine: CGFloat = 32
+    private static let lineHeight: CGFloat = 32
 }
 
 /// A readout as a button: it dims while it is pressed, and while the
-/// inspector shows its evidence it stands on a quiet ground. The line that
+/// evidence shows its number it stands on a quiet ground. The line that
 /// opens a number's readings in its evidence is pressed the same way.
 struct ReadoutButtonStyle: ButtonStyle {
     let isChosen: Bool

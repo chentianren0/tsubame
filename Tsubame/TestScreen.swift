@@ -8,6 +8,15 @@ import TsubameEngine
 /// never swaps one for another, so that each change of state is a movement of
 /// things already on the screen.
 ///
+/// After a test the result's page opens out of the instrument (issue 89) in
+/// the same way. The instrument lives in the card of the page
+/// (`ResultCard`), which lies on it unseen until the page opens: the card
+/// then lifts off and grows until it covers the screen, and the instrument's
+/// two readouts are the page's two speeds. The readouts' captions and the
+/// note below them leave as the page arrives, since the page shows their
+/// numbers in its sections, and come back as it goes. The status line and the
+/// button stay behind the card, which recedes and dims.
+///
 /// The test itself belongs to the app's `TestRunner`. The screen asks it to
 /// start and to stop, and shows its state. The server is chosen where it is
 /// named, in the status line, which opens the Servers sheet.
@@ -15,44 +24,67 @@ struct TestScreen: View {
     @Environment(TestRunner.self) private var runner
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ChosenServer private var server
-    /// The result whose page is open, or nil while the instrument shows.
-    @State private var page: ShownResult?
-    /// Where the page grows out of the instrument, and returns into it.
-    @Namespace private var zoom
+    /// Whether the result's page is open over the instrument.
+    @State private var isOpen = false
+    /// The evidence open on the result's page.
+    @State private var evidence = PageEvidence()
     /// The Servers sheet, while it is open, and where it opened.
     @State private var serversSheet: ServersSheet.Opening?
+    /// The height of the note below the readouts, as it is laid out.
+    @State private var noteHeight: CGFloat = 0
 
     var body: some View {
         let phase = runner.state.phase
-        NavigationStack {
-            TestLayout { fit in
-                Instrument(state: runner.state, fit: fit, zoom: zoom, opens: opensPage) { opening in
-                    serversSheet = opening
-                }
+        // The width of the Test place: the instrument keeps its size while
+        // the evidence of the result's page stands beside the page.
+        GeometryReader { place in
+            TestLayout(placeWidth: place.size.width) { fit in
+                // The instrument's place. The instrument itself is drawn
+                // above the controls, in the card of the result's page.
+                Color.clear
+                    .anchorPreference(key: InstrumentPlace.self, value: .bounds) { bounds in
+                        InstrumentPlace.Place(bounds: bounds, fit: fit)
+                    }
             } controls: { fit in
                 TestControls(server: server, growth: fit.growth) { opening in
                     serversSheet = opening
                 }
+                // Behind the card of the result's page the screen recedes
+                // and dims.
+                .recedes(behindCard: isOpen, isPart: true)
             }
-            // One spring carries every change of state. It does not bounce, and
-            // a change that comes during it takes it over.
-            .animation(reduceMotion ? .easeInOut(duration: 0.3) : phase.movement, value: phase)
-            // The labels follow the text size through the standard sizes; the
-            // numbers keep their size (issue 59).
+            .dims(behindCard: isOpen)
+            // The labels follow the text size through the standard sizes;
+            // the numbers keep their size (issue 59).
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            #if !os(macOS)
-            .toolbarVisibility(.hidden, for: .navigationBar)
-            #endif
-            // The page of the result that the instrument shows: it grows out
-            // of the instrument where the system has a zoom, and closes back
-            // into it.
-            .navigationDestination(item: $page) { shown in
-                ResultPage(result: shown.result, connection: shown.connection)
-                    #if !os(macOS)
-                    .navigationTransition(.zoom(sourceID: Instrument.zoomID, in: zoom))
-                    #endif
+            .overlayPreferenceValue(InstrumentPlace.self) { instrument in
+                GeometryReader { canvas in
+                    if let instrument {
+                        Instrument(
+                            state: runner.state,
+                            slot: canvas[instrument.bounds],
+                            fit: instrument.fit,
+                            canvas: canvas,
+                            insets: place.safeAreaInsets,
+                            noteHeight: $noteHeight,
+                            isOpen: isOpen,
+                            evidence: $evidence,
+                            open: openPage,
+                            close: closePage
+                        ) { opening in
+                            serversSheet = opening
+                        }
+                    }
+                }
+                // Under the bars at the top and the bottom, and beside the evidence
+                // where it stands beside the page.
+                .ignoresSafeArea(edges: .vertical)
             }
+            .pageEvidence($evidence, of: isOpen ? runner.state.result : nil)
         }
+        // One spring carries every change of state. It does not bounce, and
+        // a change that comes during it takes it over.
+        .animation(reduceMotion ? .easeInOut(duration: 0.3) : phase.movement, value: phase)
         // Outside the limit of the text size: the sheet is read, at the
         // user's text size.
         .sheet(item: $serversSheet) { opening in
@@ -67,7 +99,7 @@ struct TestScreen: View {
             // result that the instrument no longer shows. On the Mac, Start
             // in the Test menu does so while the page is open.
             if phase != .finished {
-                page = nil
+                closePage()
             }
         }
         #if DEBUG
@@ -76,19 +108,32 @@ struct TestScreen: View {
                 runner.start(server)
             } else if let sample = SampleTest.resultAtLaunch() {
                 runner.show(sample)
-                page = ShownResult(result: sample.test, connection: sample.connection)
+                // Open already, without the movement.
+                var opened = Transaction()
+                opened.disablesAnimations = true
+                withTransaction(opened) {
+                    isOpen = true
+                }
             }
         }
         #endif
     }
 
-    /// Opens the page of the result that the instrument shows, or nil while
-    /// it shows none. A stopped or a failed test has no result.
-    private var opensPage: (() -> Void)? {
-        guard case .finished(let result, let connection) = runner.state else { return nil }
-        return {
-            page = ShownResult(result: result, connection: connection)
+    /// Opens the page of the result that the instrument shows, with nothing
+    /// of an earlier page's evidence. A page on its way back turns round.
+    private func openPage() {
+        guard runner.state.result != nil, !isOpen else { return }
+        evidence = PageEvidence()
+        isOpen = true
+    }
+
+    /// Closes the page, and its evidence with it.
+    private func closePage() {
+        guard isOpen else { return }
+        withAnimation(reduceMotion ? CardPace.fade : CardPace.close) {
+            evidence.isShown = false
         }
+        isOpen = false
     }
 
     /// Tells VoiceOver when a direction begins and when the test ends.
@@ -106,11 +151,31 @@ struct TestScreen: View {
     }
 }
 
-/// The result whose page the Test screen opens. The page shows the result
-/// that the instrument shows, also when it could not be saved.
-private struct ShownResult: Hashable {
-    let result: TestResult
-    let connection: ConnectionKind?
+/// Where the instrument lies on the Test screen, and how it fits there: what
+/// the screen's layout tells the card that holds the instrument.
+private struct InstrumentPlace: PreferenceKey {
+    struct Place {
+        let bounds: Anchor<CGRect>
+        let fit: Fit
+    }
+
+    static let defaultValue: Place? = nil
+
+    static func reduce(value: inout Place?, nextValue: () -> Place?) {
+        value = nextValue() ?? value
+    }
+}
+
+extension TestRunner.State {
+    /// The result the state shows, once a test has finished.
+    var result: TestResult? {
+        if case .finished(let result, _) = self { result } else { nil }
+    }
+
+    /// The kind of connection of the result the state shows.
+    var connection: ConnectionKind? {
+        if case .finished(_, let connection) = self { connection } else { nil }
+    }
 }
 
 extension View {
@@ -200,73 +265,127 @@ extension TestRunner.State {
 // MARK: - The instrument
 
 /// The two readouts and, below them, what follows a test: the idle numbers
-/// of a result, or why the test failed. It fits the space it has: where the
-/// space is short, the sizes of its numbers and lines shrink in proportion.
+/// of a result, or why the test failed. It fits its place on the screen:
+/// where the place is short, the sizes of its numbers and lines shrink in
+/// proportion.
+///
+/// It lives in the card of the result's page, which lies on it unseen until
+/// the page opens. Open, its readouts lead the page, at the top of the
+/// page's column, which is the instrument's: the readouts move up together
+/// and keep their size, and the page's sections take the note's place below
+/// them.
 private struct Instrument: View {
     let state: TestRunner.State
+    /// The instrument's place on the screen, in the canvas.
+    let slot: CGRect
     let fit: Fit
-    let zoom: Namespace.ID
-    /// Opens the result's page, once there is a result.
-    let opens: (() -> Void)?
+    /// The screen behind the card, which the open card covers, and its safe
+    /// area.
+    let canvas: GeometryProxy
+    let insets: EdgeInsets
+    /// The height of the note below the readouts, as it is laid out.
+    @Binding var noteHeight: CGFloat
+    /// Whether the result's page is open.
+    let isOpen: Bool
+    @Binding var evidence: PageEvidence
+    let open: () -> Void
+    let close: () -> Void
     /// Opens the Servers sheet, from the button after a failed test.
     let openServers: (ServersSheet.Opening) -> Void
-
-    /// The source of the zoom into the result's page, where the system has a
-    /// zoom: not on the Mac.
-    static let zoomID = "instrument"
 
     /// The heights of a label and of a caption at the text size, for fitting
     /// the instrument to its space.
     @ScaledMetric(relativeTo: .subheadline) private var labelHeight = 20
     @ScaledMetric(relativeTo: .footnote) private var captionHeight = 18
-    /// The height of the note below the readouts, as it is laid out.
-    @State private var noteHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { proxy in
-            // The readouts begin below what covers the window's top there,
-            // such as the controls of an iPad window. Where they are clear
-            // of it already, nothing changes.
-            let placed = placement(in: proxy.size.height, clearing: Self.covered(in: proxy))
-            let scale = placed.scale
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(spacing: Self.gap * scale) {
-                    opening(readout(.download, scale: scale))
-                    opening(readout(.upload, scale: scale))
-                }
+        // The readouts begin below what covers the window's top there, such
+        // as the controls of an iPad window. Where they are clear of it
+        // already, nothing changes.
+        let placed = placement(in: slot.height, clearing: covered)
+        let scale = placed.scale
+        // The instrument at rest, in the canvas: the card lies around it.
+        let instrument = CGRect(
+            x: slot.minX + Column.margin,
+            y: slot.minY + placed.top,
+            width: max(0, slot.width - 2 * Column.margin),
+            height: atRest(scale)
+        )
+        let result = state.result
+        ResultCard(
+            isOpen: isOpen,
+            rest: instrument.insetBy(dx: -Self.cardMargin, dy: -Self.cardMargin),
+            restFrame: slot,
+            canvas: canvas,
+            insets: insets,
+            title: Text(result?.date.testTitle ?? ""),
+            subtitle: result.map { Text.testSubtitle($0.server, state.connection) } ?? Text(verbatim: ""),
+            result: result,
+            evidence: $evidence,
+            close: close
+        ) { space in
+            // The page's column is the instrument's, within the room that
+            // the open card has, which the evidence narrows where it stands
+            // beside the page.
+            let width = min(instrument.width, space.pageWidth.width)
+            let x = min(max(instrument.minX, space.pageWidth.minX), space.pageWidth.maxX - width)
+            // The readouts move up together to the page's top. With Reduce
+            // Motion nothing travels: they stay where they are while the
+            // page fades in around them.
+            let y = reduceMotion ? instrument.minY : space.blend(instrument.minY, space.pageTop)
+            content(scale: scale)
+                .frame(width: width, alignment: .leading)
+                .padding(.leading, space.blend(instrument.minX, x) - space.frame.minX)
+                .padding(.top, y - space.frame.minY)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 
-                TestNote(state: state, growth: max(1, scale), opens: opens, openServers: openServers)
+    /// The readouts and what follows them: the note on the instrument, the
+    /// page's sections in the open card, in the same place.
+    private func content(scale: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            #if os(macOS)
+            // The Mac's window shows no title, so the page shows its own,
+            // above the speeds, where the instrument has none.
+            if let result = state.result, !reduceMotion {
+                PageTitle(date: result.date, subtitle: .testSubtitle(result.server, state.connection))
+                    .padding(.bottom, PageTitle.gap)
+                    .frame(height: isOpen ? nil : 0, alignment: .top)
+                    .clipped()
+                    .arrives(isOpen)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            }
+            #endif
+            VStack(spacing: ReadoutSizes.gap * scale) {
+                readout(.download, scale: scale)
+                readout(.upload, scale: scale)
+            }
+            ZStack(alignment: .topLeading) {
+                TestNote(state: state, isShown: !isOpen, growth: max(1, scale), opens: open, openServers: openServers)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.height
                     } action: { height in
                         noteHeight = height
                     }
-                    .padding(.top, Self.gap * scale)
+                if case .finished(let result, let connection) = state {
+                    PageSections(result: result, connection: connection, evidence: $evidence)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                        .arrives(isOpen)
+                }
             }
-            #if !os(macOS)
-            .matchedTransitionSource(id: Self.zoomID, in: zoom)
-            #endif
-            .padding(.top, placed.top)
+            .padding(.top, ReadoutSizes.gap * scale)
         }
-        .padding(.horizontal, Column.margin)
     }
 
-    /// A readout that opens the result's page when it is tapped, once there
-    /// is a result.
-    private func opening(_ readout: Readout) -> some View {
-        readout
-            .contentShape(.rect)
-            .onTapGesture {
-                opens?()
-            }
-    }
-
-    private func readout(_ direction: TestDirection, scale: CGFloat) -> Readout {
+    private func readout(_ direction: TestDirection, scale: CGFloat) -> some View {
         let phase = state.phase
         var speed: Double?
         var record: SpeedRecord?
         var clock: Date?
         var caption: Measured?
+        var opening: ReadoutOpening?
         switch state {
         case .ready, .failed:
             break
@@ -280,6 +399,7 @@ private struct Instrument: View {
             record = SpeedRecord(result.metrics[direction.speed], ended: result.duration)
             speed = result.metrics[direction.speed]?.value
             caption = direction.other(in: result)
+            opening = isOpen ? ReadoutOpening(page: direction.speed, evidence: $evidence) : ReadoutOpening(action: open, hint: Readout.opensHint)
         }
         return Readout(
             direction: direction,
@@ -290,8 +410,13 @@ private struct Instrument: View {
             clock: clock,
             glints: phase == .reaching && direction == .download ? clockOfTest : nil,
             caption: caption,
-            opens: opens
+            opening: opening,
+            isChosen: isOpen && evidence.shownChoice == direction.speed,
+            // On the page the direction's other number is in its section.
+            showsCaption: !isOpen
         )
+        // Where the page scrolls a chosen number into sight.
+        .id(direction.speed)
     }
 
     /// The moment the running test started.
@@ -313,16 +438,16 @@ private struct Instrument: View {
         return free.top >= covered ? free : placement(below: covered)
     }
 
-    /// How far down from its top the instrument is covered by something of
-    /// the system's, such as the controls of an iPad window. The system
-    /// says where, with the space to keep around it. The first 27.0 systems
-    /// cannot say.
-    private static func covered(in proxy: GeometryProxy) -> CGFloat {
+    /// How far down from its top the instrument's place is covered by
+    /// something of the system's, such as the controls of an iPad window.
+    /// The system says where, with the space to keep around it. The first
+    /// 27.0 systems cannot say.
+    private var covered: CGFloat {
         guard #available(iOS 27.1, macOS 27.1, *) else { return 0 }
-        return proxy.reservedRegions(kind: .occlusion)
+        return canvas.reservedRegions(kind: .occlusion)
             .map(\.frame)
-            .filter { $0.minY < proxy.size.height / 2 && $0.maxX > 0 && $0.minX < proxy.size.width }
-            .map { $0.maxY + Self.clearance }
+            .filter { $0.minY < slot.midY && $0.maxX > slot.minX && $0.minX < slot.maxX }
+            .map { $0.maxY + Self.clearance - slot.minY }
             .max() ?? 0
     }
 
@@ -356,19 +481,20 @@ private struct Instrument: View {
     /// lines in every state, so that the readouts have one size whatever
     /// follows a test, and more where a long failure needs it.
     private func atRest(_ scale: CGFloat) -> CGFloat {
-        2 * height(.middle, scale) + 2 * Self.gap * scale + max(Self.noteLines * captionHeight * max(1, scale), noteHeight)
+        2 * height(.middle, scale) + 2 * ReadoutSizes.gap * scale + max(Self.noteLines * captionHeight * max(1, scale), noteHeight)
     }
 
     /// The height of the instrument while a direction is measured: one
     /// readout large, the other a row.
     private func running(_ scale: CGFloat) -> CGFloat {
-        height(.large, scale) + Self.gap * scale + height(.row, scale)
+        height(.large, scale) + ReadoutSizes.gap * scale + height(.row, scale)
     }
 
-    /// The least space above the readouts, and the space between them and
-    /// above the note.
+    /// The least space above the readouts.
     private static let topMargin: CGFloat = 16
-    private static let gap: CGFloat = 32
+    /// The room the card leaves around the instrument while it lies on it,
+    /// so that its rounded corners clip nothing of the readouts.
+    private static let cardMargin: CGFloat = 16
     /// The share of the spare space that goes above the instrument. Where the
     /// screen folds, the instrument sits in the middle of its side, as the
     /// controls do in theirs.
@@ -397,9 +523,12 @@ extension TestPhase {
 /// below them.
 private struct TestNote: View {
     let state: TestRunner.State
+    /// Whether the note shows a result's numbers: not while the result's
+    /// page, which shows them in its sections, is open.
+    let isShown: Bool
     let growth: CGFloat
-    /// Opens the result's page, once there is a result.
-    let opens: (() -> Void)?
+    /// Opens the result's page.
+    let opens: () -> Void
     let openServers: (ServersSheet.Opening) -> Void
 
     var body: some View {
@@ -411,6 +540,7 @@ private struct TestNote: View {
                     Spacer(minLength: 0)
                     details
                 }
+                .glancePart(shown: isShown)
                 .transition(.arriving)
             case .failed(let failure, let server):
                 VStack(alignment: .leading, spacing: 6) {
@@ -436,9 +566,7 @@ private struct TestNote: View {
     /// The button that opens the result's page, at the end of the row of idle
     /// numbers, in the accent colour.
     private var details: some View {
-        Button {
-            opens?()
-        } label: {
+        Button(action: opens) {
             HStack(spacing: 3 * growth) {
                 Text("Details", comment: "The button on the Test screen, after a test, that opens the full result: every number, the server, the connection and the data used.")
                 Image(systemName: "chevron.forward")
@@ -645,8 +773,13 @@ extension Text {
 /// the controls low, where the thumb is. In a wide window the same
 /// instrument sits in a column in the middle. Where the screen folds, as an
 /// iPhone Duo's does half open, each part keeps to its own side of the fold.
-private struct TestLayout<Instrument: View, Controls: View>: View {
-    @ViewBuilder let instrument: (Fit) -> Instrument
+private struct TestLayout<Slot: View, Controls: View>: View {
+    /// The width of the Test place, which the evidence of the result's page
+    /// shares while it stands beside the page. The instrument's size and its
+    /// arrangement follow the place, so that the page's two speeds keep
+    /// their size beside the evidence.
+    let placeWidth: CGFloat
+    @ViewBuilder let instrument: (Fit) -> Slot
     @ViewBuilder let controls: (Fit) -> Controls
 
     var body: some View {
@@ -654,11 +787,11 @@ private struct TestLayout<Instrument: View, Controls: View>: View {
             let fold = Self.fold(in: proxy)
             let isSideBySide = fold.map { $0.height > $0.width } ?? false
             let isStacked = fold != nil && !isSideBySide
-            let isWide = proxy.size.width >= Column.wideWidth
+            let isWide = placeWidth >= Column.wideWidth
             let layout = isSideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             // In a large window the instrument grows, by one factor for all
             // its sizes, as far as the window's width and height both allow.
-            let room = min((proxy.size.width - 2 * Column.margin) / Column.width, proxy.size.height / Column.height)
+            let room = min((placeWidth - 2 * Column.margin) / Column.width, proxy.size.height / Column.height)
             let growth = fold == nil && isWide ? min(Column.largestGrowth, max(1, room)) : 1
             let fit = Fit(growth: growth, isFolded: fold != nil)
             let width = Column.width * growth + 2 * Column.margin
@@ -681,6 +814,7 @@ private struct TestLayout<Instrument: View, Controls: View>: View {
             .frame(maxHeight: fold == nil && isWide ? Column.height * growth : .infinity)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .coordinateSpace(.named(CardPace.screen))
     }
 
     /// Where the screen folds, in the proxy's space, when it does now: an

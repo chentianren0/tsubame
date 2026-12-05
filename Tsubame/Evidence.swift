@@ -17,8 +17,8 @@ import TsubameEngine
 /// The page of readings takes the evidence's place, in the sheet as in the
 /// column. A button that names the number leads back, and on iPhone so does
 /// the swipe from the screen's leading edge. The evidence does this itself:
-/// the result's page is in a navigation stack already, and on the Mac a stack
-/// inside its inspector pushes onto that one, over the whole window.
+/// a navigation stack inside the Mac's inspector would push onto the window's
+/// own stack, over the whole window.
 struct Evidence: View {
     let metric: Metric
     let result: TestResult
@@ -527,21 +527,21 @@ private struct ReadingsPage: View {
         #if !os(macOS)
         // At the sheet's full height, a swipe from the screen's edge starts
         // on the sheet.
-        .swipeBackFromReadings(isActive: close != nil, back: back)
+        .swipeBack(isActive: close != nil, back: back)
         #endif
     }
 }
 
 #if !os(macOS)
 extension View {
-    /// Where the evidence is a sheet, the swipe from the screen's leading
-    /// edge goes back from a page of readings to the number's evidence, as in
-    /// a navigation stack. At the sheet's half height the sheet stands clear
-    /// of the screen's edge, so the swipe starts on the result's page, whose
-    /// own navigation stack would take it and close the sheet; at its full
-    /// height the swipe starts on the sheet. A strip along the leading edge
-    /// of each takes it first.
-    func swipeBackFromReadings(isActive: Bool, back: @escaping () -> Void) -> some View {
+    /// The swipe from the screen's leading edge that goes back, as in a
+    /// navigation stack: from a test's page that is a card to what it opened
+    /// from, and in the evidence's sheet from a page of readings to the
+    /// number's evidence. At the sheet's half height the sheet stands clear
+    /// of the screen's edge, so the swipe starts on the card, which then goes
+    /// back from the readings; at its full height the swipe starts on the
+    /// sheet. A strip along the leading edge of each takes it first.
+    func swipeBack(isActive: Bool, back: @escaping () -> Void) -> some View {
         overlay(alignment: .leading) {
             if isActive {
                 Color.clear

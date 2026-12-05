@@ -36,8 +36,8 @@ extension InterfaceTests {
             #expect(value(of: "Download").contains("625.7"))
             #expect(value(of: "Upload").contains("505.8"))
 
-            // Where the list stands alone, the page closes back to it.
-            let back = app.navigationBars.buttons["History"]
+            // Where the list stands alone, the page goes back to it.
+            let back = app.buttons["Back"]
             if back.exists {
                 press(back)
                 #expect(result.waitForExistence(timeout: 5))
@@ -59,8 +59,8 @@ extension InterfaceTests {
             press(failed)
             #expect(element(containing: "The server answered, but not as a server of this type does.").waitForExistence(timeout: 5))
             #if !os(macOS)
-            // Where the list stands alone, the page closes back to it.
-            let back = app.navigationBars.buttons["History"]
+            // Where the list stands alone, the page goes back to it.
+            let back = app.buttons["Back"]
             if back.exists {
                 press(back)
             }
