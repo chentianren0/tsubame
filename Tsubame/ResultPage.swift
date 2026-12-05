@@ -10,7 +10,8 @@ import TsubameEngine
 /// Each number opens its evidence in the system's inspector, beside the page:
 /// a trailing column in a wide window, a sheet where the window is narrow.
 /// Choosing another number changes what the inspector shows, so the reader
-/// never goes back and forth.
+/// never goes back and forth. A number chosen while the evidence shows a page
+/// of readings brings back that number's evidence.
 ///
 /// The page shows one result and knows nothing of where it comes from: the
 /// Test screen after a test, and History.
@@ -23,6 +24,9 @@ struct ResultPage: View {
     /// The number whose evidence the inspector shows, or last showed.
     @State private var chosen: Metric?
     @State private var showsEvidence = false
+    /// The series whose readings the evidence shows on their own page, or
+    /// nil for the chosen number's evidence.
+    @State private var openReadings: Metric?
     /// Where the evidence's sheet begins in the window, where it is a sheet.
     @State private var sheetTop: CGFloat = .infinity
 
@@ -134,7 +138,7 @@ struct ResultPage: View {
     }
 
     private var evidence: some View {
-        Evidence(metric: chosen ?? firstMetric, result: result, close: isSheet ? { showsEvidence = false } : nil)
+        Evidence(metric: chosen ?? firstMetric, result: result, openReadings: $openReadings, close: isSheet ? { showsEvidence = false } : nil)
     }
 
     /// Whether the evidence shows in one of its two forms: a column beside
@@ -162,6 +166,7 @@ struct ResultPage: View {
         withAnimation(.smooth(duration: 0.3)) {
             chosen = metric
             showsEvidence = true
+            openReadings = nil
         }
     }
 
@@ -428,8 +433,9 @@ private struct PageReadout: View {
 }
 
 /// A readout as a button: it dims while it is pressed, and while the
-/// inspector shows its evidence it stands on a quiet ground.
-private struct ReadoutButtonStyle: ButtonStyle {
+/// inspector shows its evidence it stands on a quiet ground. The line that
+/// opens a number's readings in its evidence is pressed the same way.
+struct ReadoutButtonStyle: ButtonStyle {
     let isChosen: Bool
 
     func makeBody(configuration: Configuration) -> some View {

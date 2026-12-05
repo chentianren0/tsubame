@@ -634,7 +634,7 @@ private struct InstrumentButtonStyle: ButtonStyle {
 extension Text {
     /// Two texts in one row, with a dot between them.
     static func dotted(_ first: Text, _ second: Text) -> Text {
-        Text("\(first) · \(second)", comment: "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms.")
+        Text("\(first) · \(second)", comment: "Two things in one row, with a dot between them: the server and the kind of connection, such as Apple · Wi-Fi, in the status line on the Test screen and below the title of a result's page; two numbers of a result, such as Ping 12.1 ms · Jitter 0.8 ms; a responsiveness and the time of one round trip, such as 1,153 RPM · 52.0 ms; how many readings a number has and between which values, such as 494 readings · 22 to 81 ms.")
     }
 }
 
