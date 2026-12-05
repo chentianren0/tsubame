@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// About the app (spec 3.7): its icon, its name and version, the address of
-/// its source code, its licence and the way to the privacy policy. On iPhone
-/// and iPad it is the last block of the Settings page. On the Mac it is the
-/// app's own About window, which the app menu opens in place of the system's
-/// About panel, as in Apple's apps.
+/// About the app: its icon, its name and version, the address of its source
+/// code, its licence and the way to the privacy policy. On iPhone and iPad it
+/// is the last block of the Settings page. On the Mac it is the app's own
+/// About window, which the app menu opens in place of the system's About
+/// panel, as in Apple's apps.
 enum About {
     /// The app's name.
     static let name = LocalizedStringResource("Tsubame", comment: "The app's name: in About beside its icon, and on the Mac the title of its main window.")

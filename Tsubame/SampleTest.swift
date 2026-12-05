@@ -3,10 +3,10 @@ import Foundation
 import SwiftData
 import TsubameEngine
 
-/// A sample test (spec 4): the readings of one of the sample results, in
-/// their own time, through the path of a real test, without the network. Its
-/// result is not saved. It is in the debug build only, where it serves the
-/// design work and the interface tests.
+/// A sample test: the readings of one of the sample results, in their own
+/// time, through the path of a real test, without the network. Its result is
+/// not saved. It is in the debug build only, where it serves the design work
+/// and the interface tests.
 enum SampleTest: String {
     /// Apple's test, on Wi-Fi.
     case apple
@@ -111,8 +111,8 @@ enum SampleTest: String {
 }
 
 extension ModelContext {
-    /// Keeps the sample results and failed tests (spec 4), for judging History
-    /// without running tests: History's menu offers them in the debug build.
+    /// Keeps the sample results and failed tests, for judging History without
+    /// running tests: History's menu offers them in the debug build.
     func keepSampleResults() throws {
         let samples = try ResultsExport.samples()
         for sample in samples.results {
@@ -132,9 +132,9 @@ extension StoredFailure {
     }
 }
 
-/// A store of the app's own in memory for this launch (spec 4), which leaves
-/// the store on the device as it was: for the interface tests and for
-/// screenshots. It is in the debug build only.
+/// A store of the app's own in memory for this launch, which leaves the
+/// store on the device as it was: for the interface tests and for screenshots.
+/// It is in the debug build only.
 enum SampleStore: String {
     /// Nothing kept, with the launch argument `-store empty`.
     case empty
