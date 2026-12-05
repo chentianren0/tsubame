@@ -3,8 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// What is done with every test kept (spec 3.5), the results and the failed
-/// tests: Export Results…, which gives them as the export's file, and Delete
-/// All Results…, which asks first. Both take the failed tests also while
+/// tests: Export Results…, which gives them as the export's file, and Clear
+/// History…, which asks first. Both take the failed tests also while
 /// History hides them, because the file is the whole record and Clear History
 /// leaves nothing behind; the question says how many of each go. Both are
 /// dimmed while nothing is kept.

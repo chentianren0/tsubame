@@ -13,7 +13,7 @@ struct StoredResultTests {
         // so that the tests really go through the store. The samples hold
         // every number of both tests, thousands of readings, a number with no
         // value, each kind of server and each kind of connection and none,
-        // and each kind of failure.
+        // and the failures a test can meet.
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }

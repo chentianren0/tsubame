@@ -17,7 +17,8 @@ import TsubameEngine
 ///   the same form, and the Test screen reads every stored server, so a
 ///   stored server that no longer decodes stops the app at every launch.
 /// `SampleResults.json` is the guard: the store test decodes it, and it holds
-/// each kind of server, so keep the file of the shipped version as it is.
+/// each kind of server, so once the app has shipped, keep its results as they
+/// are.
 @Model
 final class StoredResult {
     // What History's list shows, copied from the result into properties of
