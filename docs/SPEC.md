@@ -69,7 +69,7 @@ A test can move hundreds of megabytes, and more than a gigabyte on a very fast l
 - **A failed test is recorded too:** the date and time, the server, the kind of connection, why it failed and how long it ran. It has no numbers: a test that fails gives none. A history of only the tests that finished would paint the connection better than it was.
 - **A stopped test keeps nothing:** the user ended it.
 - **A result and a failed test keep their own copy of the server's details,** so that editing or deleting a server does not change them.
-- **History.** The user can review results and failed tests, delete one or all, and export them as JSON. The export carries a version number. History's menu can hide the failed tests, which are shown until the user hides them; the export and Delete All take them whether they are shown or not.
+- **History.** The user can review results and failed tests, delete one or all, and export them as JSON. The export carries a version number. History's menu can hide the failed tests, which are shown until the user hides them; the export and Clear History take them whether they are shown or not.
 
 ### 3.6 Interface
 

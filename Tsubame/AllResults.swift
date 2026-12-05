@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// What is done with every test kept (spec 3.5), the results and the failed
 /// tests: Export Results…, which gives them as the export's file, and Delete
 /// All Results…, which asks first. Both take the failed tests also while
-/// History hides them, because the file is the whole record and Delete All
+/// History hides them, because the file is the whole record and Clear History
 /// leaves nothing behind; the question says how many of each go. Both are
 /// dimmed while nothing is kept.
 ///
@@ -29,7 +29,7 @@ struct AllResults: Equatable {
     /// Asks before every test kept is deleted, saying how many results and
     /// failed tests there are. The tests it counts are the ones that go: a
     /// test that ends while the question is open keeps what it ended with.
-    func deleteAll() {
+    func clearHistory() {
         let store = store.mainContext
         requests.deletion = Counted(
             results: (try? store.fetchIdentifiers(FetchDescriptor<StoredResult>())).map(Set.init) ?? [],
@@ -48,7 +48,7 @@ struct AllResults: Equatable {
         a.keepsAny == b.keepsAny && a.requests === b.requests && a.store === b.store
     }
 
-    /// The tests that the question before Delete All counts, by kind.
+    /// The tests that the question before Clear History counts, by kind.
     fileprivate struct Counted {
         let results: Set<PersistentIdentifier>
         let failedTests: Set<PersistentIdentifier>
@@ -56,7 +56,7 @@ struct AllResults: Equatable {
 
     /// What the window has been asked to present.
     @Observable fileprivate final class Requests {
-        /// The tests that the question before Delete All counts, while it is
+        /// The tests that the question before Clear History counts, while it is
         /// asked.
         var deletion: Counted?
         var exports = false
@@ -64,16 +64,16 @@ struct AllResults: Equatable {
     }
 
     static let exportTitle = LocalizedStringResource("Export Results…", comment: "Gives every result and failed test kept as a JSON file, through the share sheet on iPhone and iPad and a save panel on the Mac: an item in the menu of History's toolbar, and on the Mac in the File menu.")
-    static let deleteAllTitle = LocalizedStringResource("Delete All Results…", comment: "Deletes every result and failed test kept, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu.")
+    static let clearHistoryTitle = LocalizedStringResource("Clear History…", comment: "Deletes every result and failed test kept in History, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu.")
 }
 
 extension EnvironmentValues {
-    /// Export Results… and Delete All Results…, for the window's views.
+    /// Export Results… and Clear History…, for the window's views.
     @Entry var allResults: AllResults?
 }
 
 extension View {
-    /// Holds Export Results… and Delete All Results… for the window, and
+    /// Holds Export Results… and Clear History… for the window, and
     /// offers them to its views and, on the Mac, to the menus.
     func offersAllResults() -> some View {
         modifier(AllResultsHost())
@@ -92,13 +92,13 @@ private struct AllResultsHost: ViewModifier {
         let actions = AllResults(keepsAny: !anyResult.isEmpty || !anyFailure.isEmpty, store: store.container, requests: requests)
         content
             .environment(\.allResults, actions)
-            .alert(Text("Delete All Results?", comment: "The title of the question before every result and failed test kept is deleted."), isPresented: isAsking, presenting: requests.deletion) { counted in
+            .alert(Text("Clear History?", comment: "The title of the question before every result and failed test kept in History is deleted."), isPresented: isAsking, presenting: requests.deletion) { counted in
                 Button(role: .destructive) {
                     // A test that cannot be deleted stays, and so does its
                     // row: what the list shows is what is kept.
                     try? store.deleteTests(counted.results.union(counted.failedTests))
                 } label: {
-                    Text("Delete All Results", comment: "The button in the question before every result and failed test kept is deleted, which deletes them.")
+                    Text("Clear History", comment: "The button in the question before every result and failed test kept in History is deleted, which deletes them.")
                 }
             } message: { counted in
                 Self.message(counted)
@@ -117,7 +117,7 @@ private struct AllResultsHost: ViewModifier {
             #endif
     }
 
-    /// What the question before Delete All says: how many results and how
+    /// What the question before Clear History says: how many results and how
     /// many failed tests go.
     private static func message(_ counted: AllResults.Counted) -> Text {
         let results = counted.results.count
@@ -131,7 +131,7 @@ private struct AllResultsHost: ViewModifier {
         }
     }
 
-    /// Whether the question before Delete All is asked.
+    /// Whether the question before Clear History is asked.
     private var isAsking: Binding<Bool> {
         Binding {
             requests.deletion != nil
@@ -153,7 +153,7 @@ extension FetchDescriptor {
 }
 
 #if os(macOS)
-/// Export Results… in the File menu and Delete All Results… in the Edit menu
+/// Export Results… in the File menu and Clear History… in the Edit menu
 /// (issue 71), for the focused window, in whichever place it shows.
 struct ResultsCommands: Commands {
     @FocusedValue(\.allResults) private var all
@@ -170,9 +170,9 @@ struct ResultsCommands: Commands {
         CommandGroup(after: .pasteboard) {
             Divider()
             Button {
-                all?.deleteAll()
+                all?.clearHistory()
             } label: {
-                Text(AllResults.deleteAllTitle)
+                Text(AllResults.clearHistoryTitle)
             }
             .disabled(all?.keepsAny != true)
         }
@@ -180,7 +180,7 @@ struct ResultsCommands: Commands {
 }
 
 extension FocusedValues {
-    /// Export Results… and Delete All Results…, in the focused window.
+    /// Export Results… and Clear History…, in the focused window.
     @Entry var allResults: AllResults?
 }
 #endif

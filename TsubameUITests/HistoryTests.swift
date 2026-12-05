@@ -8,7 +8,7 @@ extension InterfaceTests {
     /// store on the device as it was (spec 4). None of these mistakes shows
     /// without the screen: a result or a failed test whose page cannot be
     /// reached from History, failed tests that can't be hidden or brought
-    /// back, a delete that takes another result or none, and a Delete All
+    /// back, a delete that takes another result or none, and a Clear History
     /// that leaves results behind.
     @MainActor
     struct HistoryTests {
@@ -74,7 +74,7 @@ extension InterfaceTests {
             #expect(failed.waitForExistence(timeout: 5))
         }
 
-        @Test func aDeleteTakesThatResultAndDeleteAllTakesEveryResult() {
+        @Test func aDeleteTakesThatResultAndClearHistoryTakesEveryTest() {
             press(app.place("History"))
 
             // The third result, between two others: on the Mac with the
@@ -94,12 +94,12 @@ extension InterfaceTests {
             #expect(row("Download 625.7").exists)
 
             #if os(macOS)
-            app.menuBars.menuItems["Delete All Results…"].click()
+            app.menuBars.menuItems["Clear History…"].click()
             #else
             press(app.buttons["More"])
-            press(app.buttons["Delete All Results…"])
+            press(app.buttons["Clear History…"])
             #endif
-            press(app.buttons["Delete All Results"])
+            press(app.buttons["Clear History"])
             #expect(app.staticTexts["No Results"].waitForExistence(timeout: 5))
         }
 

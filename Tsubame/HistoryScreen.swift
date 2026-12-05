@@ -34,7 +34,7 @@ import SwiftUI
 /// a wide window the test that takes its place in the list is chosen, and
 /// where the list stands alone its page closes. With nothing to list, History
 /// is the system's empty state. The toolbar's menu holds Show Failed Tests,
-/// and Export Results… and Delete All Results…, which the window holds
+/// and Export Results… and Clear History…, which the window holds
 /// (`AllResults`).
 ///
 /// The list reads only what `StoredResult` keeps for it, never a result's
@@ -382,7 +382,7 @@ private struct NoResults: View {
 }
 
 /// The menu of History's toolbar: Show Failed Tests, then Export Results… and
-/// Delete All Results…, which the window holds (`AllResults`), and in the
+/// Clear History…, which the window holds (`AllResults`), and in the
 /// debug build the sample results.
 private struct HistoryMenu: View {
     @Environment(\.allResults) private var all
@@ -404,10 +404,10 @@ private struct HistoryMenu: View {
             export
                 .disabled(all?.keepsAny != true)
             Button(role: .destructive) {
-                all?.deleteAll()
+                all?.clearHistory()
             } label: {
                 Label {
-                    Text(AllResults.deleteAllTitle)
+                    Text(AllResults.clearHistoryTitle)
                 } icon: {
                     Image(systemName: "trash")
                 }
@@ -428,7 +428,7 @@ private struct HistoryMenu: View {
             #endif
         } label: {
             Label {
-                Text("More", comment: "The menu in History's toolbar, which holds Show Failed Tests, Export Results… and Delete All Results…: what VoiceOver says of its button.")
+                Text("More", comment: "The menu in History's toolbar, which holds Show Failed Tests, Export Results… and Clear History…: what VoiceOver says of its button.")
             } icon: {
                 Image(systemName: "ellipsis")
             }

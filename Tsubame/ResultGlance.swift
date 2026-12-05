@@ -84,9 +84,10 @@ struct ResultGlance: View {
 
 /// A failed test in History as a glance (issue 90), quieter than a result's:
 /// where a result's speeds would be, the title that the Test screen gave the
-/// failure, after a symbol of its own, in the secondary colour. Below, as for
-/// a result, the time, the server's short name and the kind of connection. It
-/// has no number, and shows none.
+/// failure, after a symbol of its own, in the secondary colour, and in the
+/// text's own colour on a chosen row's highlight, where the secondary would
+/// fade into it. Below, as for a result, the time, the server's short name
+/// and the kind of connection. It has no number, and shows none.
 ///
 /// To VoiceOver it is one element, which says first that the test failed:
 /// some titles, such as Unexpected Answer, don't.
@@ -100,7 +101,7 @@ struct FailureGlance: View {
                     .font(.subheadline.weight(.semibold))
                 Text(failure.reason.title(for: failure.server))
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(OnHighlight(HierarchicalShapeStyle.secondary))
             GlanceDetails(date: failure.date, server: failure.server, connection: failure.connection)
         }
         .accessibilityElement(children: .ignore)
@@ -157,7 +158,7 @@ private struct GlanceSpeed: View {
             Image(systemName: direction.symbol)
                 .font(.subheadline.weight(.semibold))
                 .imageScale(.small)
-                .foregroundStyle(DirectionStyle(color: direction.color))
+                .foregroundStyle(OnHighlight(direction.color))
             ZStack(alignment: .trailing) {
                 // Four digits with a decimal, such as 888.8: what most speeds
                 // take. A speed of 1,000 Mbps or more has no decimal.
@@ -177,13 +178,18 @@ private struct GlanceSpeed: View {
     }
 }
 
-/// A direction's colour, or the system's monochrome style on a prominent
-/// background, such as a chosen row on the Mac, whose highlight is the
-/// download's blue.
-private nonisolated struct DirectionStyle: ShapeStyle {
-    let color: Color
+/// A style of a glance, or the text's own colour on a prominent background,
+/// such as a chosen row's highlight on iPad and the Mac: a direction's colour,
+/// whose blue is the highlight's, or the secondary colour of a failed test's
+/// reason, which fades into it.
+private nonisolated struct OnHighlight<Style: ShapeStyle>: ShapeStyle {
+    let style: Style
+
+    init(_ style: Style) {
+        self.style = style
+    }
 
     func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
-        environment.backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
+        environment.backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(style)
     }
 }

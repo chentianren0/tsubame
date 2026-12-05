@@ -8,7 +8,7 @@ import TsubameEngine
 /// deleted, a result with its readings, and nothing else. Neither mistake
 /// shows on the screen: another test gone among many looks like the rest, and
 /// readings left behind stay on the device after the user deleted them, as
-/// the privacy policy says they can. Nor would a failed test that Delete All
+/// the privacy policy says they can. Nor would a failed test that Clear History
 /// left behind while History hides the failed tests.
 ///
 /// The tests go through a store in a file: written by one container, deleted
@@ -34,10 +34,10 @@ struct DeletingResultsTests {
         #expect(try reader.mainContext.fetchCount(FetchDescriptor<StoredTestResult>()) == expected.count)
     }
 
-    /// Delete All deletes the tests its question counted, results with their
+    /// Clear History deletes the tests its question counted, results with their
     /// readings and failed tests: a test that ends while the question is open
     /// keeps what it ended with, which the question did not count.
-    @Test func deleteAllTakesWhatItCountedWithTheirReadings() throws {
+    @Test func clearHistoryTakesWhatItCountedWithTheirReadings() throws {
         let store = try SampleFileStore(samples)
         defer { store.remove() }
 

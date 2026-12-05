@@ -7,7 +7,7 @@ import SwiftUI
 /// The window opens on Test, whichever place was shown last. Each place keeps
 /// its state while another is shown. The test belongs to the app's
 /// `TestRunner`, not to a place, so it runs on wherever the user is. So do
-/// Export Results… and Delete All Results…, which the window holds.
+/// Export Results… and Clear History…, which the window holds.
 ///
 /// On the first launch the welcome stands over the window.
 struct Places: View {

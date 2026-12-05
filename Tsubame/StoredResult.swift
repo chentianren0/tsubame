@@ -125,7 +125,7 @@ extension ModelContext {
     }
 
     /// Deletes these tests for good, the results with what they measured: the
-    /// ones that Delete All counted. A test kept since stays. If they cannot
+    /// ones that Clear History counted. A test kept since stays. If they cannot
     /// be deleted, they stay.
     func deleteTests(_ counted: Set<PersistentIdentifier>) throws {
         // Each one is deleted, as one test is, so that a result's readings go

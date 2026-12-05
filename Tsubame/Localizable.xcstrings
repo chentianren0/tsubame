@@ -289,6 +289,15 @@
     "Chooses the server to test against." : {
       "comment" : "What VoiceOver says of the status line on the Test screen at rest, a button that opens the Servers sheet."
     },
+    "Clear History" : {
+      "comment" : "The button in the question before every result and failed test kept in History is deleted, which deletes them."
+    },
+    "Clear History?" : {
+      "comment" : "The title of the question before every result and failed test kept in History is deleted."
+    },
+    "Clear History…" : {
+      "comment" : "Deletes every result and failed test kept in History, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu."
+    },
     "Close" : {
       "comment" : "The button that closes the evidence of a number, where it is a sheet over a result's page."
     },
@@ -324,15 +333,6 @@
     },
     "Delete" : {
       "comment" : "Deletes one result or failed test in History: the button of a row's swipe and the item of its context menu."
-    },
-    "Delete All Results" : {
-      "comment" : "The button in the question before every result and failed test kept is deleted, which deletes them."
-    },
-    "Delete All Results?" : {
-      "comment" : "The title of the question before every result and failed test kept is deleted."
-    },
-    "Delete All Results…" : {
-      "comment" : "Deletes every result and failed test kept, after a question: an item in the menu of History's toolbar, and on the Mac in the Edit menu."
     },
     "Details" : {
       "comment" : "The button on the Test screen, after a test, that opens the full result: every number, the server, the connection and the data used."
@@ -468,7 +468,7 @@
       "comment" : "The kind of connection, mobile data, in the status line on the Test screen, as in Apple · Mobile, and in a result."
     },
     "More" : {
-      "comment" : "The menu in History's toolbar, which holds Show Failed Tests, Export Results… and Delete All Results…: what VoiceOver says of its button."
+      "comment" : "The menu in History's toolbar, which holds Show Failed Tests, Export Results… and Clear History…: what VoiceOver says of its button."
     },
     "ms" : {
       "comment" : "The unit of a time, milliseconds, beside the axis of a chart."
