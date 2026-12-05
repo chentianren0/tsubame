@@ -6,10 +6,12 @@ import TsubameEngine
 /// The JSON file that History exports.
 @MainActor
 struct ResultsExportTests {
-    /// The file's form, written out by hand. When this test fails because the
-    /// form changed, raise the version in `ResultsExport`. Once the app has
-    /// shipped, such a change may also break results already stored, which a
-    /// new version does not mend: see `StoredResult`.
+    /// The file's form, written out by hand: version 2, whose results keep the
+    /// form of version 1, and whose failed tests are apart from them. When
+    /// this test fails because the form changed, raise the version in
+    /// `ResultsExport`. Once the app has shipped, such a change may also break
+    /// tests already stored, which a new version does not mend: see
+    /// `StoredResult`.
     @Test func exportHasItsDocumentedForm() throws {
         let newer = StoredResult(
             TestResult(
@@ -37,9 +39,39 @@ struct ResultsExportTests {
             connection: nil
         )
 
-        let exported = try JSONSerialization.jsonObject(with: ResultsExport([newer, older]).json()) as? NSDictionary
+        let failedLater = StoredFailure(.unreachable, server: .apple, date: Date(timeIntervalSince1970: 1_794_600_000), duration: 10, connection: nil)
+        let failedEarlier = StoredFailure(
+            .certificateNotVerified,
+            server: Server(.appleFormat(settings: URL(string: "https://192.168.1.20:4043/nq")!), skipsCertificateCheck: true),
+            date: Date(timeIntervalSince1970: 1_794_500_000.5),
+            duration: 0.25,
+            connection: .wifi
+        )
+
+        let exported = try JSONSerialization.jsonObject(with: ResultsExport(results: [newer, older], failedTests: [failedLater, failedEarlier]).json()) as? NSDictionary
         let expected = try JSONSerialization.jsonObject(with: Data("""
             {
+              "failedTests": [
+                {
+                  "connection": "wifi",
+                  "date": "2026-11-12T16:13:20.500Z",
+                  "duration": 0.25,
+                  "reason": "certificateNotVerified",
+                  "server": {
+                    "kind": { "appleFormat": { "settings": "https://192.168.1.20:4043/nq" } },
+                    "skipsCertificateCheck": true
+                  }
+                },
+                {
+                  "date": "2026-11-13T20:00:00.000Z",
+                  "duration": 10,
+                  "reason": "unreachable",
+                  "server": {
+                    "kind": { "apple": {} },
+                    "skipsCertificateCheck": false
+                  }
+                }
+              ],
               "results": [
                 {
                   "test": {
@@ -74,7 +106,7 @@ struct ResultsExportTests {
                   }
                 }
               ],
-              "version": 1
+              "version": 2
             }
             """.utf8)) as? NSDictionary
         #expect(exported == expected)

@@ -96,8 +96,8 @@ extension Server {
 
 /// What the app says when a server fails, when it is tried before it is kept
 /// (issue 25, `CheckFailure`) and when a test fails (issue 26), so that one
-/// kind of failure reads the same in both. The engine gives the kind and holds
-/// no text.
+/// kind of failure reads the same in both. History says it again for a failed
+/// test it kept (issue 90). The engine gives the kind and holds no text.
 extension TestFailure {
     /// The failure's title. A certificate refused for a server whose
     /// certificate is not checked is the system's second refusal: it accepts
@@ -105,15 +105,15 @@ extension TestFailure {
     func title(for server: Server) -> LocalizedStringResource {
         switch self {
         case .unreachable:
-            LocalizedStringResource("Couldn't Reach the Server", comment: "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
+            LocalizedStringResource("Couldn't Reach the Server", comment: "The title shown when a server could not be reached: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         case .plainHTTPRefused:
-            LocalizedStringResource("This Address Needs HTTPS", comment: "The title shown when the system refused plain HTTP for a server's address: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
+            LocalizedStringResource("This Address Needs HTTPS", comment: "The title shown when the system refused plain HTTP for a server's address: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         case .certificateNotVerified where server.skipsCertificateCheck:
-            LocalizedStringResource("Certificate Refused", comment: "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
+            LocalizedStringResource("Certificate Refused", comment: "The title shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         case .certificateNotVerified:
-            LocalizedStringResource("Can't Verify the Server's Certificate", comment: "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, and on the Test screen when a test fails.")
+            LocalizedStringResource("Can't Verify the Server's Certificate", comment: "The title shown when a server's certificate could not be verified: in the alert of the page that adds or edits a server, when it tries the server, which offers Use Anyway, on the Test screen when a test fails, and in History for a failed test.")
         case .wrongAnswer:
-            LocalizedStringResource("Unexpected Answer", comment: "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
+            LocalizedStringResource("Unexpected Answer", comment: "The title shown when a server answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         }
     }
 
@@ -127,19 +127,19 @@ extension TestFailure {
         let isBuiltIn = ServerKind(server.kind) == nil
         switch self {
         case .unreachable where isBuiltIn:
-            return LocalizedStringResource("Check that you are connected, then try again.", comment: "On the Test screen, when a test against Apple's servers failed because they could not be reached: the device may have no connection.")
+            return LocalizedStringResource("Check that you are connected, then try again.", comment: "On the Test screen and in History, when a test against Apple's servers failed because they could not be reached: the device may have no connection.")
         case .unreachable:
-            return LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "Shown when a server the user added could not be reached, in the alert of the page that adds or edits it, when it tries the server and on the Test screen when a test fails: the address may be wrong, the server may be down, or the device may have no connection.")
+            return LocalizedStringResource("Check the address, that the server is running and that you are connected, then try again.", comment: "Shown when a server the user added could not be reached, in the alert of the page that adds or edits it, when it tries the server, on the Test screen when a test fails and in History for a failed test: the address may be wrong, the server may be down, or the device may have no connection.")
         case .plainHTTPRefused:
-            return LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "Shown when the system refused plain HTTP for a server's address, in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
+            return LocalizedStringResource("A server on your local network can use plain HTTP when you give it by its IP address.", comment: "Shown when the system refused plain HTTP for a server's address, in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         case .certificateNotVerified where server.skipsCertificateCheck:
-            return LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, and on the Test screen when a test fails.")
+            return LocalizedStringResource("The system accepts a certificate that can't be verified only from a server on your local network, given by its IP address.", comment: "Shown when the user chose to use a server whose certificate could not be verified, and the system refused the certificate again: in the alert of the page that adds or edits a server, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         case .certificateNotVerified where isBuiltIn, .wrongAnswer where isBuiltIn:
-            return LocalizedStringResource("Sign in to the network if it asks you to, or use another network, then try again.", comment: "On the Test screen, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers.")
+            return LocalizedStringResource("Sign in to the network if it asks you to, or use another network, then try again.", comment: "On the Test screen and in History, when a test against Apple's servers failed because their certificate could not be verified or they answered wrongly: most often the network shows a sign-in page first, or stands between the device and the servers.")
         case .certificateNotVerified:
-            return LocalizedStringResource("Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again.", comment: "On the Test screen, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network.")
+            return LocalizedStringResource("Check the server's certificate. A server on your local network, given by its IP address, can be used without the check: remove it and add it again.", comment: "On the Test screen and in History, when the certificate of a server the user added could not be verified, though it could when the server was added. Adding the server again offers to use it without checking its certificate, which the system allows only for a server on the local network.")
         case .wrongAnswer:
-            return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits it, when it tries the server, and on the Test screen when a test fails.")
+            return LocalizedStringResource("The server answered, but not as a server of this type does. Check the address and the type.", comment: "Shown when a server the user added answered with an error, a redirect or an answer that is not of its type: in the alert of the page that adds or edits it, when it tries the server, on the Test screen when a test fails, and in History for a failed test.")
         }
     }
 }

@@ -720,7 +720,7 @@ enum Column {
 }
 
 #Preview {
-    let store = try! ModelContainer(for: StoredResult.self, StoredServer.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let store = try! ModelContainer(for: .app, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     TestScreen()
         .environment(TestRunner(store: store.mainContext))
         .modelContainer(store)

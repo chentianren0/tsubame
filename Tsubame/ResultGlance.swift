@@ -13,7 +13,8 @@ import TsubameEngine
 /// the upload goes under the download, and the second line wraps.
 ///
 /// It reads only what `StoredResult` keeps for the list, never the result with
-/// its readings. To VoiceOver it is one element.
+/// its readings. To VoiceOver it is one element. A failed test has a glance of
+/// its own (`FailureGlance`).
 struct ResultGlance: View {
     let result: StoredResult
 
@@ -38,9 +39,7 @@ struct ResultGlance: View {
                     }
                 }
             }
-            Text.dotted(.dotted(time, Text(result.server.shortName)), result.connection.map { Text($0.name) })
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            GlanceDetails(date: result.date, server: result.server, connection: result.connection)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
@@ -56,11 +55,6 @@ struct ResultGlance: View {
             .foregroundStyle(.secondary)
     }
 
-    /// The time of the test, as the device writes it: in 12 or 24 hours.
-    private var time: Text {
-        Text(result.date, format: .dateTime.hour().minute())
-    }
-
     private func value(of direction: TestDirection) -> Double? {
         switch direction {
         case .download: result.downloadSpeed
@@ -74,6 +68,7 @@ struct ResultGlance: View {
         let speeds = [TestDirection.download, .upload].map { direction in
             Measured.named(Text(direction.title), direction.speed.spokenText(value(of: direction)))
         }
+        let time = GlanceDetails.time(result.date)
         let server = Text(result.server.shortName)
         guard let connection = result.connection else {
             return Text("\(speeds[0]), \(speeds[1]), \(time), \(server)", comment: "What VoiceOver reads of a result in History, without a kind of connection: both speeds after their directions, the time and the server's short name, such as Download 412.3 megabits per second, Upload 38.0 megabits per second, 21:04, Apple.")
@@ -85,6 +80,68 @@ struct ResultGlance: View {
     private static let gap: CGFloat = 12
     /// The weight of a speed: that of the instrument's numbers at rest.
     private static let weight: CGFloat = 0.3
+}
+
+/// A failed test in History as a glance (issue 90), quieter than a result's:
+/// where a result's speeds would be, the title that the Test screen gave the
+/// failure, after a symbol of its own, in the secondary colour. Below, as for
+/// a result, the time, the server's short name and the kind of connection. It
+/// has no number, and shows none.
+///
+/// To VoiceOver it is one element, which says first that the test failed:
+/// some titles, such as Unexpected Answer, don't.
+struct FailureGlance: View {
+    let failure: StoredFailure
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: StoredFailure.symbol)
+                    .font(.subheadline.weight(.semibold))
+                Text(failure.reason.title(for: failure.server))
+            }
+            .foregroundStyle(.secondary)
+            GlanceDetails(date: failure.date, server: failure.server, connection: failure.connection)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// What VoiceOver reads: that the test failed and why, then the time, the
+    /// server and the connection.
+    private var spoken: Text {
+        let reason = Text(failure.reason.title(for: failure.server))
+        let time = GlanceDetails.time(failure.date)
+        let server = Text(failure.server.shortName)
+        guard let connection = failure.connection else {
+            return Text("Failed Test, \(reason), \(time), \(server)", comment: "What VoiceOver reads of a failed test in History, without a kind of connection: why it failed, the time and the server's short name, such as Failed Test, Couldn't Reach the Server, 21:04, nas.local.")
+        }
+        return Text("Failed Test, \(reason), \(time), \(server), \(Text(connection.name))", comment: "What VoiceOver reads of a failed test in History: why it failed, the time, the server's short name and the kind of connection, such as Failed Test, Couldn't Reach the Server, 21:04, Apple, Wi-Fi.")
+    }
+}
+
+extension StoredFailure {
+    /// The symbol of a failed test, before its reason in History.
+    static let symbol = "exclamationmark.circle"
+}
+
+/// The line below a glance, in the secondary colour: the time of the test, the
+/// server's short name and the kind of connection.
+private struct GlanceDetails: View {
+    let date: Date
+    let server: Server
+    let connection: ConnectionKind?
+
+    var body: some View {
+        Text.dotted(.dotted(Self.time(date), Text(server.shortName)), connection.map { Text($0.name) })
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+    }
+
+    /// The time of a test, as the device writes it: in 12 or 24 hours.
+    static func time(_ date: Date) -> Text {
+        Text(date, format: .dateTime.hour().minute())
+    }
 }
 
 /// One speed of a glance: its direction's arrow, then the number, at the

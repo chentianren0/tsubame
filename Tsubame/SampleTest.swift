@@ -111,13 +111,24 @@ enum SampleTest: String {
 }
 
 extension ModelContext {
-    /// Keeps the sample results (spec 4), for judging History without
-    /// running tests: History's menu offers them in the debug build.
+    /// Keeps the sample results and failed tests (spec 4), for judging History
+    /// without running tests: History's menu offers them in the debug build.
     func keepSampleResults() throws {
-        for sample in try ResultsExport.samples().results {
+        let samples = try ResultsExport.samples()
+        for sample in samples.results {
             insert(StoredResult(sample.test, connection: sample.connection))
         }
+        for failed in samples.failedTests {
+            insert(StoredFailure(failed))
+        }
         try save()
+    }
+}
+
+extension StoredFailure {
+    /// A failed test of the sample file, to be kept.
+    convenience init(_ failed: ResultsExport.FailedTest) {
+        self.init(failed.reason, server: failed.server, date: failed.date, duration: failed.duration, connection: failed.connection)
     }
 }
 
@@ -125,9 +136,10 @@ extension ModelContext {
 /// the store on the device as it was: for the interface tests and for
 /// screenshots. It is in the debug build only.
 enum SampleStore: String {
-    /// No result, with the launch argument `-store empty`.
+    /// Nothing kept, with the launch argument `-store empty`.
     case empty
-    /// The sample results, with the launch argument `-store samples`.
+    /// The sample results and failed tests, with the launch argument
+    /// `-store samples`.
     case samples
 
     /// The store that the launch argument chooses, or nil for the store on

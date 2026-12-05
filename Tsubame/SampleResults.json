@@ -1,4 +1,59 @@
 {
+  "failedTests": [
+    {
+      "date": "2026-11-18T09:12:33.904Z",
+      "duration": 0.318,
+      "reason": "plainHTTPRefused",
+      "server": {
+        "kind": {
+          "appleFormat": {
+            "settings": "https://nq.example.org/config"
+          }
+        },
+        "skipsCertificateCheck": false
+      }
+    },
+    {
+      "connection": "wifi",
+      "date": "2026-11-22T16:28:51.067Z",
+      "duration": 1.236,
+      "reason": "wrongAnswer",
+      "server": {
+        "kind": {
+          "libreSpeed": {
+            "address": "http://nas.local/"
+          }
+        },
+        "skipsCertificateCheck": false
+      }
+    },
+    {
+      "connection": "wired",
+      "date": "2026-11-25T21:13:20.218Z",
+      "duration": 0.412,
+      "reason": "certificateNotVerified",
+      "server": {
+        "kind": {
+          "appleFormat": {
+            "settings": "https://192.168.1.20:4043/.well-known/nq"
+          }
+        },
+        "skipsCertificateCheck": true
+      }
+    },
+    {
+      "connection": "wifi",
+      "date": "2026-11-26T19:41:02.640Z",
+      "duration": 10.004,
+      "reason": "unreachable",
+      "server": {
+        "kind": {
+          "apple": {}
+        },
+        "skipsCertificateCheck": false
+      }
+    }
+  ],
   "results": [
     {
       "connection": "wifi",
@@ -11448,5 +11503,5 @@
       }
     }
   ],
-  "version": 1
+  "version": 2
 }
